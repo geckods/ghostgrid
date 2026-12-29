@@ -100,7 +100,8 @@ class Clip:
         return float(fit.sum() - missing), float(fit.sum())
 
     def paint_inside(self, i, axes, obs, white=195):
-        """True where the road just inside a supposed track edge is itself painted: then it is not the edge."""
+        """True where the road just inside a supposed track edge is itself painted: then it is not the edge.
+        Painted means nearly as bright as the line itself: sunlit asphalt can be brighter than ``white``."""
         bad = np.zeros(len(obs), bool)
         for side in (1, -1):
             q = np.flatnonzero(obs[:, 0] == side)
@@ -114,7 +115,7 @@ class Clip:
                 xy = xy + obs[q, 2:4] * obs[q, 4:5]
                 ok = np.isfinite(xy).all(1) & (xy[:, 0] > 0) & (xy[:, 0] < W - 1) & (xy[:, 1] > 0) & (xy[:, 1] < H - 1)
                 k = np.nan_to_num(xy).clip(0, [W - 1, H - 1]).astype(int)
-                lit += ok & ~self.mask[k[:, 1], k[:, 0]] & (self.img[i][k[:, 1], k[:, 0]] > white)
+                lit += ok & ~self.mask[k[:, 1], k[:, 0]] & (self.img[i][k[:, 1], k[:, 0]] > np.maximum(white, obs[q, 7] - .4 * obs[q, 6]))
             bad[q] = lit >= 2
         return bad
 

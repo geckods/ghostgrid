@@ -9,6 +9,7 @@ from . import race_solve as rs
 from .onboard_merge import CAMERA_LEFT
 from .sightings import FOLDER, REAR
 
+KEY = 11315
 SEEN = .3                  # smoother weight above which a picture counts as having placed the car
 BULGE = .34                # m: a tyre's outer edge is seen at its rearmost point, this much nearer than the axle
 MAX_SD = .5                # m: more uncertain than this is not called measured
@@ -20,7 +21,7 @@ def track(args):
     c = rs.load(tag, code, start, stop)
     if c is None:
         return code, None
-    pick = rs.chain(c, **{k: v for k, v in kw.items() if k in ("link", "window", "brk")})
+    pick = rs.chain(c, lmap=race.race_map(KEY), **{k: v for k, v in kw.items() if k in ("link", "window", "brk", "out")})
     pick = pick[rs.runs(c["t"][c["which"][pick]])]
     t, m, sd, w = rs.smooth(c, pick, **{k: v for k, v in kw.items() if k in ("paint", "rounds")})
     pic = c["which"][pick]
@@ -28,7 +29,18 @@ def track(args):
     out = dict(t=t, s=m[:, 0] + c["s"][pic], ds=m[:, 0], d=m[:, 1], yaw=m[:, 2], pitch=m[:, 3], roll=m[:, 4], sd=sd[:, 1], sds=sd[:, 0], w=w,
                       v=c["v"][pic], raw=c["rows"][pick][:, 2], score=c["rows"][pick][:, 11], n=n, all_t=c["t"], all_s=c["s"], all_v=c["v"], lost=c["lost"])
     out["rear"] = np.zeros(len(t), bool)
+    away = other_view(c["t"], c["lost"])
+    bad = away[np.clip(np.searchsorted(c["t"], t - .01), 0, len(away) - 1)]
+    out = {k: v if k.startswith("all_") or k == "lost" else v[~bad] for k, v in out.items()}
+    out["all_away"] = away
     return code, with_rear(code, out, start, stop)
+
+
+def other_view(t, lost, width=20.0, share=.7):
+    """True in long stretches where the front-camera model finds next to nothing: the channel shows the rear camera or the one in
+    the helmet. The few answers in there are chance fits."""
+    n = max(int(width / np.median(np.diff(t))), 1)
+    return np.convolve(np.pad(lost.astype(float), n, mode="edge"), np.ones(n) / n, "same")[n:-n] > share
 
 
 def with_rear(code, front, start, stop):

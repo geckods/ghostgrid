@@ -18,11 +18,12 @@ from .session import output_dir
 RATE = 10
 BOX = (1.0, 2.0)           # s before and after standing still in the pit lane that are left empty: the crew hides the lines
 BRIDGE = 1.0
+WHOLE = 0.95 + .24         # m: half the car's width and the line's: the car centre when the whole car is outside
 SIGMA = (0.17, 1.5)        # m, factor: sigma = hypot(floor, factor x smoother sd); set from the car-sees-car differences
 VSC = ((1772.3, 1942.3), (3821.3, 3865.3))
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "route", "lateral_offset_m", "lateral_basis", "sigma_m", "to_left_line_m", "to_right_line_m",
           "heading_rad", "speed_mps", "regime", "nearest_car", "nearest_along_m", "gap_reason")
-REGIMES = ("start", "pit", "box", "side_by_side", "close_behind", "off_track", "vsc", "stopped", "lone", "traffic")
+REGIMES = ("start", "pit", "box", "side_by_side", "close_behind", "over_line", "off_track", "vsc", "stopped", "lone", "traffic")
 
 
 def solve_route(args):
@@ -117,6 +118,8 @@ def table(key, code, tr, pits, grid, near, feed, lmap):
     j = np.clip(np.searchsorted(tr["all_t"], t), 0, len(tr["all_t"]) - 1)
     none = basis == "gap"
     reason[none] = np.where(np.abs(tr["all_t"][j] - t)[none] > .2, "not_processed", np.where(has[j][none], "guess_not_consistent_or_uncertain", "no_lines_found"))
+    if "all_away" in tr:
+        reason[none & (reason == "no_lines_found") & tr["all_away"][j]] = "other_camera_view"
     reason[boxed] = "in_box_lines_hidden"
     d = val[:, 1] - CAMERA_LEFT * np.cos(np.nan_to_num(val[:, 2]))
     left, right = val[:, 4] + CAMERA_LEFT, val[:, 5] - CAMERA_LEFT
@@ -142,7 +145,9 @@ def label(tabs):
                 side[k] = r["d"][k] - index[o]["d"][k]
         r["side"] = side
         g[(np.abs(r["gap"]) < 5.5)] = "side_by_side"
-        g[(np.fmin(r["left"], r["right"]) < -.2) & (r["route"] == "track")] = "off_track"      # car centre more than 0.2 m outside a line
+        out = np.fmin(r["left"], r["right"])
+        g[(out < -.2) & (r["route"] == "track")] = "over_line"       # car centre more than 0.2 m outside a line: wheels on the kerb
+        g[(out < -WHOLE) & (r["route"] == "track")] = "off_track"     # no part of the car touches the line
         g[r["v"] < 4] = "stopped"
         g[r["t"] < 12] = "start"
         g[r["route"] == "pit"] = "pit"

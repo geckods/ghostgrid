@@ -6,7 +6,8 @@ from multiprocessing import Pool
 import numpy as np
 
 from . import channels as ch
-from . import race, race_rear, race_score
+from . import race, race_score
+from . import race_solve as rs
 from .fast import OUT, Fitter
 from .onboard import car_mask
 
@@ -49,11 +50,12 @@ def job(args):
     fit = Fitter(lmap, cam, car_mask())
     f0 = int(round(float(race.frame_of(code, c["t"][0]))))
     rows, which, lost, before = [], [], c["lost"].copy(), np.zeros((0, OUT))
-    rear = race_rear.spans(c["t"], c["lost"], share=.9)
+    rear = race_score.other_view(c["t"], c["lost"])
     old = np.split(np.arange(len(c["which"])), np.searchsorted(c["which"], np.arange(1, len(c["t"]))))
     for n, img in enumerate(race.stream(code, f0, len(c["t"]))):
         have, white = c["rows"][old[n]].astype(float), DIM if c["lost"][n] else 165
-        if c["lost"][n] and not rear[n]:
+        off = len(have) and rs.outside(have, lmap)[0] > 0
+        if (c["lost"][n] or off) and not rear[n]:
             more, _ = race.candidates(fit, lmap, img, c["s"][n], c["v"][n], race.EVERY / ch.FPS, before, yaw0, white, c["s"][max(n - 1, 0)], wide=False)
             have = race.prune(np.vstack([have, more]))
         before = have

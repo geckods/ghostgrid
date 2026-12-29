@@ -190,12 +190,13 @@ static void score(const uint8_t *img, const uint8_t *mask, const Cam *cam, const
         double e = b[i].off / b[i].sig / 1.5, c = b[i].step / 60; c = c < .3 ? .3 : c > 1 ? 1 : c;
         double fit = b[i].share / ((1 + e * e) * (1 + e * e)) * c;
         if (b[i].side < 2) {
-            int lit = 0; double base = at(m, b[i].side, b[i].s, 0); static const double in[3] = {.3, .45, .6};
+            int lit = 0; double lim = b[i].white - .4 * b[i].step; lim = lim > 195 ? lim : 195;   /* sunlit asphalt can be brighter than 195 */
+            double base = at(m, b[i].side, b[i].s, 0); static const double in[3] = {.3, .45, .6};
             for (int j = 0; j < 3; j++) {
                 double d = base - CODE[b[i].side] * in[j], p[3]; point(m, b[i].s, d, p); p[2] = ground(m, b[i].s, d);
                 if (!proj(cam, &A, p, q, &z)) continue;
                 double u = q[0] + b[i].nx * b[i].off, v = q[1] + b[i].ny * b[i].off;
-                if (u > 0 && u < W - 1 && v > 0 && v < H - 1 && !mask[(int)v * W + (int)u] && img[(int)v * W + (int)u] > 195) lit++;
+                if (u > 0 && u < W - 1 && v > 0 && v < H - 1 && !mask[(int)v * W + (int)u] && img[(int)v * W + (int)u] > lim) lit++;
             }
             if (lit >= 2) fit = -.5 * b[i].share;
         }
