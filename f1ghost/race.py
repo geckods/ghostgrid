@@ -1,0 +1,172 @@
+"""Every car, the whole race: candidate poses for each picture (slow, needs the video), kept on disk so that
+choosing among them (``race_solve``) can be improved and repeated without decoding anything again."""
+import json
+import os
+import subprocess
+import time
+from multiprocessing import Pool
+
+import numpy as np
+
+from . import channels as ch
+from . import line_map
+from .fast import OUT, PARTS, Fitter, min_rgb
+from .onboard import Camera, H, W, car_mask
+from .onboard_track import CAMERA, YAW0
+from .pipeline import load_timeline
+from .session import Session
+
+RACE = ch.WORK / "race"
+CARS = ("NOR VER PIA HAD ANT BOR GAS LEC HAM RUS LAW LIN HUL BEA COL OCO ALB ALO STR SAI PER BOT").split()
+EVERY = 4                       # video frames per picture: 12.5 pictures a second
+CHUNK = 100.0                   # s of race per job
+KEEP = 8                        # candidates kept per picture
+SIGMA = np.array([4.0, 1.5, .06, .009, .009])
+X, SC, EX = PARTS["x"], PARTS["score"], PARTS["explained"]
+
+
+class Feed:
+    """The car's place along the track from the timing feed, on the timeline clock."""
+
+    def __init__(self, key, code, lmap):
+        t, dist, _ = load_timeline(key, code)
+        ok = ~np.isnan(dist)
+        t, dist = t[ok], dist[ok]
+        rt, xyz = Session(key).location(ch.number(key, code))
+        early = (rt > -8) & (rt < t[0])
+        length = lmap.track.length
+        rs = (lmap.track.project(xyz[early][:, :2])[0] + length / 2) % length - length / 2
+        self.t, self.dist = np.r_[rt[early], t], np.r_[rs, dist]
+        self.end = float(self.t[-1])
+
+    def at(self, t):
+        t = np.asarray(t, float)
+        s = np.interp(t, self.t, self.dist)
+        v = np.maximum(np.interp(t + .08, self.t, self.dist) - np.interp(t - .08, self.t, self.dist), 0) / .16
+        return s, v
+
+
+def frame_of(code, t):
+    return ch.lights(code) + (np.asarray(t) - ch.LIGHTS_T) * ch.FPS
+
+
+def stream(code, first, count, every=EVERY, threads=1):
+    """min(R,G,B) pictures: frames first, first + every, ... of one channel."""
+    vf = f"select='not(mod(n,{every}))',scale=1812:1017,crop=1812:791:0:0,pad={W}:{H}:6:9"
+    cmd = ["ffmpeg", "-v", "error", "-threads", str(threads), "-ss", f"{(first + .5) / ch.FPS:.4f}", "-i", str(ch.SOURCE / f"{code}.mp4"),
+           "-frames:v", str(count), "-vf", vf, "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    size = W * H * 3
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size) as proc:
+        try:
+            for _ in range(count):
+                b = proc.stdout.read(size)
+                if len(b) < size:
+                    break
+                yield min_rgb(b).reshape(H, W)
+        finally:
+            proc.kill()
+
+
+def bend(lmap, s):
+    a = np.interp([(s - 8) % lmap.track.length, (s + 25) % lmap.track.length], lmap._arc, lmap._h)
+    return abs((a[1] - a[0] + np.pi) % (2 * np.pi) - np.pi) / 33
+
+
+def prune(rows, keep=KEEP):
+    out = []
+    for r in rows[np.argsort(-rows[:, SC])]:
+        if all(abs(r[2] - q[2]) > .12 or abs(r[3] - q[3]) > .03 for q in out):
+            out.append(r)
+        if len(out) == keep:
+            break
+    return np.array(out).reshape(-1, OUT)
+
+
+def usable(rows, left, right, room=1.6, yaw=.5):
+    return rows[(rows[:, 0] == 1) & (rows[:, EX] >= 4) & (np.abs(rows[:, 3]) < yaw) & (rows[:, 7] < .8)
+                & (rows[:, 2] > right - room) & (rows[:, 2] < left + room)]
+
+
+def candidates(fit, lmap, img, s, v, dt, before, yaw0, min_white=165.0):
+    """Pose guesses for one picture: from a grid over the road, and from the last picture's guesses moved on."""
+    left, right = float(lmap.at(1, s, 0)), float(lmap.at(-1, s, 0))
+    tight = bend(lmap, s) > .006
+    yaws = (-.3, -.18, -.06, .06, .18, .3) if tight else (-.08, 0, .08)
+    starts = [[s, d, y, 0, 0] for d in np.arange(right + .2, left + .3, 1.6) for y in yaws]
+    rows = [usable(fit.fit(img, starts, SIGMA * [1, 1, 2 if tight else 1, 1, 1], (36, 18, 9), min_white=min_white), left, right)]
+    if len(before):
+        b = before[:4, X]
+        go = np.column_stack([np.full(len(b), s), b[:, 1] + v * np.sin(b[:, 2] - yaw0) * dt, b[:, 2], .7 * b[:, 3:5]])
+        go = np.vstack([go + [0, 0, q, 0, 0] for q in (-.04, .04)])
+        rows.append(usable(fit.fit(img, go, SIGMA * [1, .7, 1, 1, 1], (16, 9), means=go * [1, 1, 1, 0, 0], min_white=min_white), left, right))
+    out = prune(np.vstack(rows))
+    lost = not len(out) or out[0, SC] < 5
+    if lost:                    # off the road or turned round: look everywhere
+        yaws = np.arange(-3, 3.01, .3) if v < 45 else np.arange(-.9, .91, .2)
+        starts = [[s, d, y, 0, 0] for d in np.arange(right - 12, left + 12.1, 2.4) for y in yaws]
+        wide = usable(fit.fit(img, starts, SIGMA * [1, 1, 2, 1, 1], (36, 18, 9), min_white=min_white), left, right, 14, 3.2)
+        out = prune(np.vstack([out, wide]))
+    return out, lost
+
+
+def setup(key, code):
+    lmap = line_map.load(key)
+    saved = ch.calibrations().get(code, {})
+    cam = Camera(**saved["camera"]) if saved else CAMERA
+    return lmap, cam, saved.get("yaw0", YAW0)
+
+
+def job(args):
+    """One car, one stretch of the race. Writes ``<tag>/<CODE>_<start>.npz``; skipped if it exists."""
+    key, code, t0, tag, every = args
+    out = RACE / tag / f"{code}_{int(t0):05d}.npz"
+    if out.exists():
+        return None
+    began = time.time()
+    lmap, cam, yaw0 = setup(key, code)
+    fit, feed = Fitter(lmap, cam, car_mask()), Feed(key, code, lmap)
+    f0 = int(np.ceil(frame_of(code, t0) / every)) * every          # same pictures whatever the chunk length
+    f1 = frame_of(code, min(t0 + CHUNK, feed.end))
+    count = int(np.ceil((f1 - f0) / every))
+    if count <= 0:
+        return None
+    t = (f0 + every * np.arange(count) - ch.lights(code)) / ch.FPS + ch.LIGHTS_T
+    s, v = feed.at(t)
+    rows, which, lost, bright, before, n = [], [], np.zeros(count, bool), np.zeros(count, np.uint8), np.zeros((0, OUT)), 0
+    for n, img in enumerate(stream(code, f0, count, every)):
+        before, lost[n] = candidates(fit, lmap, img, s[n], v[n], every / ch.FPS, before, yaw0)
+        bright[n] = np.median(img[200:560:8, 200:1600:8])
+        rows.append(before.astype(np.float32))
+        which.append(np.full(len(before), n, np.int32))
+    done = len(rows)
+    tmp = out.with_suffix(f".{os.getpid()}.tmp.npz")
+    np.savez_compressed(tmp, t=t[:done], s=s[:done], v=v[:done], lost=lost[:done], bright=bright[:done], which=np.concatenate(which),
+                        rows=np.vstack(rows), camera=np.array([cam.f, cam.k1, cam.h, cam.pitch, cam.roll, yaw0]))
+    tmp.rename(out)
+    return f"{code} {t0:.0f}: {done}/{count} pictures, {np.mean(~lost[:done]):.0%} found, {time.time() - began:.0f} s"
+
+
+def jobs(key, tag, every=EVERY, cars=CARS, start=-3.0, stop=1e9):
+    """All stretches in race order, all cars side by side: stopping at any time leaves complete laps for every car."""
+    lmap = line_map.load(key)
+    ends = {c: Feed(key, c, lmap).end for c in cars}
+    k = [(t, i, c) for i, c in enumerate(cars) for t in np.arange(start, min(ends[c], stop), CHUNK)]
+    return [(key, c, float(t), tag, every) for t, _, c in sorted(k)]
+
+
+def run(key, tag, workers=14, log=print, **kw):
+    (RACE / tag).mkdir(parents=True, exist_ok=True)
+    todo = jobs(key, tag, **kw)
+    log(f"{len(todo)} stretches")
+    with Pool(workers) as pool:
+        for k, m in enumerate(pool.imap_unordered(_safe, todo)):
+            if m:
+                log(f"{time.strftime('%H:%M:%S')} {k + 1}/{len(todo)} {m}", flush=True)
+    (RACE / tag / "DONE").write_text(time.strftime("%F %T"))
+
+
+def _safe(a):
+    try:
+        return job(a)
+    except Exception as e:                                  # one bad stretch must not end the night
+        return f"FAILED {a[1]} {a[2]:.0f}: {e!r}"

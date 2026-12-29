@@ -33,7 +33,7 @@ New table: `out/11315/onboard/NOR_lap1_multi.csv`. The finished table is left as
 - Still synthetic: t 7.7-8.8 s (T1; one filled sample inside was rejected as a lone reading) and t 66.6-67.5 s (T9).
 - New columns: `sources`, and the difference between the two runs on NOR's camera (`repeat_offset_diff_m`, `repeat_line_diff_m`).
 
-**A fault found in the finished result.** At T4, t 22.0-22.8 s, the two runs on NOR's camera differ by up to 1.3 m, while the
+**A fault found in the finished result.** At Turn 3 (called T4 in an earlier version), t 22.0-22.8 s, the two runs on NOR's camera differ by up to 1.3 m, while the
 finished table claims 0.32-0.38 m for t 22.2-22.6 s. Reading the paint by hand did not settle it: NOR was between 4.6 and 5.9 m
 from the right line at t 22.3 s (measured). The new table widens sigma and marks these samples suspect.
 
