@@ -7,6 +7,8 @@ The PASS/FAIL verdict uses one timing line for track and pit lane. The diagnosti
 printed after it were added *after* seeing the first result; they explain the errors
 and never change the verdict.
 """
+import contextlib
+import io
 import json
 
 import numpy as np
@@ -60,6 +62,16 @@ def lap_rows(session, name_number, length, t, dist, offset=None, pit_shift=None)
 
 
 def run_verify(key):
+    """Print the report and keep a copy in ``verify.txt``."""
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        passed = _verify(key)
+    print(buffer.getvalue(), end="")
+    (output_dir(key) / "verify.txt").write_text(buffer.getvalue())
+    return passed
+
+
+def _verify(key):
     session = Session(key)
     length = load_track(key).length
     print(f"Tolerance: median |error| <= {MEDIAN_TOL}% and max |error| <= {MAX_TOL}% per driver\n")
@@ -164,6 +176,17 @@ def run_diagnostics(session, track, strict_rows):
     print(f"   one line (verdict):  {_summary(strict_rows)}")
     print(f"   with pit boundary:   {_summary(rows)}  -> {passing}/{len(data)} drivers within tolerance")
     out["pit_boundary"] = dict(shift_m=shift, drivers_within=passing)
+
+    errs = {(r["car"], r["lap"]): r["err"] for r in strict_rows}
+    both = []
+    for name, (number, _) in data.items():
+        for lap, info in session.laps.get(number, {}).items():
+            if info["is_pit_out_lap"] and (name, lap) in errs and (name, lap - 1) in errs:
+                both.append(abs(errs[name, lap] + errs[name, lap - 1]))
+    print(f"   in-lap + out-lap added together (one line): n={len(both)} median "
+          f"{np.median(both):.3f} s, max {max(both):.3f} s")
+    out["pit_boundary"].update(pairs=len(both), pair_median_s=float(np.median(both)),
+                               pair_max_s=float(max(both)))
 
     # B. Virtual safety car periods.
     windows = vsc_windows(session)
