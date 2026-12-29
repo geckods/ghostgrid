@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 """Fit our OpenF1-frame reference line onto an Assetto Corsa AI spline (read-only).
-
-The .ai layout assumed here is the community-documented one, not an official spec:
-int32 version, count, lapTime, sampleCount; then count * (float x, y, z, length; int32 id).
 """
 import argparse
 import json
-import struct
 import sys
 from pathlib import Path
 
@@ -14,21 +10,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from f1ghost.ac_files import AC_TRACK, read_spline  # noqa: E402
 from f1ghost.pipeline import load_timeline, load_track  # noqa: E402
 from f1ghost.session import Session, output_dir  # noqa: E402
 from f1ghost.transform import fit_loops, fit_similarity  # noqa: E402
-
-AC_TRACK = Path("/mnt/data/SteamLibrary/steamapps/common/assettocorsa/content/tracks/"
-                "ks_red_bull_ring/layout_gp")
-
-
-def read_spline(path):
-    with open(path, "rb") as fh:
-        version, count, _, _ = struct.unpack("<4i", fh.read(16))
-        rec = np.frombuffer(fh.read(20 * count), dtype=[("p", "<f4", 3), ("len", "<f4"), ("id", "<i4")])
-    assert np.all(np.diff(rec["len"]) >= 0), "unexpected .ai layout"
-    return version, rec["p"].astype(float), float(rec["len"][-1])
-
 
 def nearest(points, line):
     return np.array([np.min(np.hypot(*(line - p).T)) for p in points])
@@ -40,7 +25,7 @@ def main():
     parser.add_argument("--track", type=Path, default=AC_TRACK)
     args = parser.parse_args()
     track = load_track(args.session)
-    version, xyz, length = read_spline(args.track / "ai" / "fast_lane.ai")
+    version, xyz, length, _, _ = read_spline(args.track / "ai" / "fast_lane.ai")
     plan = xyz[:, [0, 2]]  # AC is y-up, so the ground plane is x/z
     tf, rms, reverse = fit_loops(track.xy, plan, n=2000)
 
@@ -63,7 +48,7 @@ def main():
     print(f"our s=0 is nearest spline point {i} of {len(plan)}, "
           f"{np.hypot(*(plan[i] - start)):.1f} m away")
 
-    _, pit_xyz, _ = read_spline(args.track / "ai" / "pit_lane.ai")
+    pit_xyz = read_spline(args.track / "ai" / "pit_lane.ai")[1]
     session = Session(args.session)
     pit = []
     for drv in session.drivers:

@@ -138,7 +138,9 @@ rows:   t_s, x, y, z, dir_x, dir_y, dir_z, speed_mps, lap, valid
 
 - **No racing lines.** OpenF1 positions on track sit on a single line (see README). All ghosts
   follow the same path, side-by-side moments are lost, and close cars will overlap visually.
-  Lateral separation would have to be invented, and should be labelled as such.
+  `python3 scripts/run.py lateral` now writes a *synthetic* offset for cars alongside each other,
+  kept inside this track's own asphalt edges. See [LATERAL.md](LATERAL.md); export its
+  `offset_basis` column too, so the app can show what is guessed.
 - The pit lane does carry a real offset.
 - Timing is good to about 0.05 s per lap at the median, but not at pit boundaries or under VSC
   (see README).

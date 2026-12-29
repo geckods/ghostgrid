@@ -1,0 +1,12 @@
+lap,turn,attacker,defender,side,source,evidence
+1,4,HAM,LEC,outside,total-motorsport live blog,"Lewis Hamilton goes around the outside of Charles Leclerc at Turn 4"
+7,4,ANT,LEC,outside,planetf1 report,"Antonelli had a look around the outside of T4, again through T5/6"
+11,3,VER,HAM,inside,total-motorsport live blog; tsn.ca (turn),"He goes down the inside and runs the Ferrari to the edge of the track"
+11,6,VER,HAM,outside,tsn.ca,"With the Red Bull on the outside, Hamilton claimed the apex of the corner"
+22,3,VER,HAM,inside,motorsport.com report (read through a fetch tool; direct re-check was blocked),"again going down the inside of the Turn 3 hairpin on lap 22"
+22,6,VER,HAM,inside,tsn.ca; planetf1 report,"positioned his car to the inside of Turn 6, leaving the Ferrari with nowhere to go on the outside"
+30,4,ANT,LEC,inside,planetf1 report (gives lap 31),"A T4 move down the inside of Leclerc worked a charm"
+30,6,HAM,HAD,outside,total-motorsport live blog,"manages to go around the outside of Isack Hadjar at Turn 6"
+37,6,HAM,LEC,outside,planetf1 report (lap from context),"Hamilton was through on Leclerc around the outside of T6"
+48,3,PIA,LEC,inside,planetf1 report (lap from context: after lap 47),"Piastri made a simple pass on Leclerc down the inside of T3"
+59,3,NOR,LEC,inside,planetf1 report (lap from context),"caught and passed Leclerc down the inside of T3"

@@ -5,7 +5,8 @@ track, checks the result against the official lap times, and draws it.
 
 **Current status: the acceptance test FAILS (0 of 22 drivers), mainly on pit laps.** Ordinary
 laps reproduce to a median 0.05 s. Details below. The Assetto Corsa side is scoped, not built:
-[AC_SIDE.md](AC_SIDE.md).
+[AC_SIDE.md](AC_SIDE.md). OpenF1 has **no sideways position**; a labelled synthetic model that puts
+battling cars side by side is described in [LATERAL.md](LATERAL.md).
 
 ## Run it
 
@@ -16,6 +17,9 @@ scipy 1.8.0, matplotlib 3.5.1). No API key.
 export F1GHOST_DATA=/mnt/data/f1-ghost-pack   # default; put it anywhere with ~300 MB free
 python3 scripts/run.py all                    # fetch centerline timeline verify render
 python3 scripts/ac_align.py                   # optional, needs Assetto Corsa installed
+python3 scripts/lateral_evidence.py           # tests behind LATERAL.md; downloads small public files
+python3 scripts/run.py lateral                # synthetic sideways model (after the two above)
+python3 scripts/run.py battle                 # close-up video of lap 11
 python3 -m unittest discover -s tests -v      # offline tests
 ```
 
@@ -37,6 +41,8 @@ repeated.
 | `out/11315/timeline_report.json` | per-car cleaning, reversals, speed glitches |
 | `out/11315/verify.json`, `verify.txt` | test results (`verify.txt` is saved console output) |
 | `out/11315/render/race.png`, `lap19.mp4` | track map + race trace; one lap, real time |
+| `out/11315/lateral/<ACR>.csv`, `episodes.json` | **synthetic** sideways offsets, each row labelled with its basis |
+| `out/11315/render/lap11_lateral_SYNTHETIC.mp4` | close-up of the VER/HAM battle |
 | `out/11315/ac_transform.json` | OpenF1 frame to AC world transform |
 
 `t_s` counts from the start of lap 1. `s_m` is distance from the timing line, `offset_m` is
@@ -171,7 +177,7 @@ It checks one point per lap. Two further checks, also printed by `verify`:
 ## Code
 
 `f1ghost/`: `fetch`, `session`, `centerline`, `timeline`, `pipeline`, `verify`, `render`,
-`transform`. Tests cover the transform fit, projection, centreline outlier rejection, distance
+`transform`, `ac_files`, `lateral`, `battle`. Tests cover the transform fit, projection, centreline outlier rejection, distance
 interpolation, gap handling and the start/finish wrap. They do not cover `fetch`, `render` or the
 verify report.
 
