@@ -21,7 +21,7 @@ BRIDGE = 1.0
 WHOLE = 0.95 + .24         # m: half the car's width and the line's: the car centre when the whole car is outside
 SIGMA = (0.17, 1.5)        # m, factor: sigma = hypot(floor, factor x smoother sd); set from the car-sees-car differences
 VSC = ((1772.3, 1942.3), (3821.3, 3865.3))
-FIELDS = ("t_s", "lap", "s_m", "dist_m", "route", "lateral_offset_m", "lateral_basis", "sigma_m", "to_left_line_m", "to_right_line_m",
+FIELDS = ("t_s", "lap", "s_m", "dist_m", "route", "lateral_offset_m", "lateral_basis", "source", "sigma_m", "to_left_line_m", "to_right_line_m",
           "heading_rad", "speed_mps", "regime", "nearest_car", "nearest_along_m", "gap_reason")
 REGIMES = ("start", "pit", "box", "side_by_side", "close_behind", "over_line", "off_track", "vsc", "stopped", "lone", "traffic")
 
@@ -121,11 +121,37 @@ def table(key, code, tr, pits, grid, near, feed, lmap):
     if "all_away" in tr:
         reason[none & (reason == "no_lines_found") & tr["all_away"][j]] = "other_camera_view"
     reason[boxed] = "in_box_lines_hidden"
+    source = np.where(basis == "gap", "", np.where(route == "pit", "own_front_pit_map", "own_front")).astype(object)
+    if "rear" in tr and len(tr["t"]):
+        back = tr["rear"][np.clip(np.searchsorted(tr["t"], t), 0, len(tr["t"]) - 1)]
+        source[back & (source == "own_front")] = "own_rear"
     d = val[:, 1] - CAMERA_LEFT * np.cos(np.nan_to_num(val[:, 2]))
     left, right = val[:, 4] + CAMERA_LEFT, val[:, 5] - CAMERA_LEFT
-    return dict(t=t, lap=lap, s=np.where(basis == "gap", fs, val[:, 0]), feed_s=fs, v=fv, route=route, basis=basis, reason=reason, d=d, yaw=val[:, 2],
+    return dict(t=t, lap=lap, s=np.where(basis == "gap", fs, val[:, 0]), feed_s=fs, v=fv, route=route, basis=basis, source=source, reason=reason, d=d, yaw=val[:, 2],
                 sigma=np.where(basis == "gap", np.nan, np.hypot(SIGMA[0], SIGMA[1] * val[:, 3])), left=left, right=right,
                 gap=near[0][:n], other=near[1][:n])
+
+
+def fill_from_others(key, tabs, tr, folder=None):
+    """Gaps on the track that a placed car behind looks into. Returns the agreement of such sightings with cars that place themselves."""
+    from . import race_other
+    lmap = race.race_map(key)
+    seen = race_other.place(key, tr, folder)
+    quality = race_other.calibrate(key, tr, seen)
+    for c, rows in seen.items():
+        q = race_other.smooth(rows)
+        if c not in tabs or not len(q):
+            continue
+        r = tabs[c]
+        j = np.clip(np.searchsorted(q[:, 0], r["t"]), 0, len(q) - 1)
+        i = np.maximum(j - 1, 0)
+        j = np.where(np.abs(q[i, 0] - r["t"]) < np.abs(q[j, 0] - r["t"]), i, j)
+        k = np.flatnonzero((np.abs(q[j, 0] - r["t"]) <= .06) & (r["basis"] == "gap") & (r["route"] == "track"))
+        s, d = q[j[k], 1] + r["v"][k] * (r["t"][k] - q[j[k], 0]), q[j[k], 2]
+        r["s"][k], r["d"][k], r["sigma"][k] = s, d - CAMERA_LEFT, q[j[k], 3]
+        r["left"][k], r["right"][k] = lmap.at(1, s, 0) - d + CAMERA_LEFT, d - CAMERA_LEFT - lmap.at(-1, s, 0)
+        r["basis"][k], r["source"][k], r["reason"][k] = "measured", "other_camera", ""
+    return quality
 
 
 def label(tabs):
@@ -161,26 +187,26 @@ def write(key, tabs, folder="positions"):
     out.mkdir(exist_ok=True)
     f = lambda v, p: "" if not np.isfinite(v) else f"{v:.{p}f}"  # noqa: E731
     L = race.race_map(key).track.length
-    manifest = {}
+    manifest, kinds = {}, ("own_front", "own_rear", "own_front_pit_map", "other_camera")
     for c, r in tabs.items():
         with (out / f"{c}.csv").open("w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(FIELDS)
             for k in range(len(r["t"])):
-                w.writerow((f"{r['t'][k]:.1f}", r["lap"][k], f"{r['s'][k] % L:.2f}", f"{r['s'][k]:.2f}", r["route"][k], f(r["d"][k], 2), r["basis"][k], f(r["sigma"][k], 2),
+                w.writerow((f"{r['t'][k]:.1f}", r["lap"][k], f"{r['s'][k] % L:.2f}", f"{r['s'][k]:.2f}", r["route"][k], f(r["d"][k], 2), r["basis"][k], r["source"][k], f(r["sigma"][k], 2),
                             f(r["left"][k], 2), f(r["right"][k], 2), f(r["yaw"][k], 4), f"{r['v'][k]:.1f}", r["regime"][k], r["other"][k], f(r["gap"][k], 1), r["reason"][k]))
         laps = {}
         for lap in range(1, int(r["lap"].max()) + 1):
             q = r["lap"] == lap
             if q.any():
                 laps[lap] = {b: round(float(np.mean(r["basis"][q] == b)), 3) for b in ("measured", "inferred", "gap")} | {"processed": round(float(np.mean(r["reason"][q] != "not_processed")), 3)}
-        manifest[c] = dict(samples=len(r["t"]), **{b: round(float(np.mean(r["basis"] == b)), 4) for b in ("measured", "inferred", "gap")},
+        manifest[c] = dict(samples=len(r["t"]), sources={k: round(float(np.mean(r["source"] == k)), 4) for k in kinds}, **{b: round(float(np.mean(r["basis"] == b)), 4) for b in ("measured", "inferred", "gap")},
                            not_processed=round(float(np.mean(r["reason"] == "not_processed")), 4), median_sigma_m=round(float(np.nanmedian(r["sigma"])), 3) if np.isfinite(r["sigma"]).any() else None, laps=laps)
     (out / "manifest.json").write_text(json.dumps(dict(session=key, rate_hz=RATE, bridge_s=BRIDGE, basis=dict(measured="placed picture within 0.13 s", inferred="between two placed pictures at most 1 s apart", gap="no value; see gap_reason", synthetic="never used in these files"), cars=manifest), indent=1))
     return manifest
 
 
-def assemble(key, tag="m1", pit="pit", start=-1e9, stop=1e9, workers=8, tr=None):
+def assemble(key, tag="m1", pit="pit", start=-1e9, stop=1e9, workers=8, tr=None, others=None):
     tr = tr or score.tracks(tag, start, stop, workers)
     lmap = race.race_map(key)
     grid, near, feeds = neighbours(key, tr)
@@ -194,6 +220,8 @@ def assemble(key, tag="m1", pit="pit", start=-1e9, stop=1e9, workers=8, tr=None)
     for c, a, b, _ in visits:
         pits[c].append(((a + 2.5, b - 2.5), got.get((c, f"{c}_{int(a):05d}"))))
     tabs = {c: table(key, c, tr[c], pits[c], grid[grid <= stop], near[c], feeds[c], lmap) for c in tr}
+    if others is not None:
+        print("sightings by other cars against own tracks:", fill_from_others(key, tabs, tr, others), flush=True)
     return label(tabs), tr
 
 

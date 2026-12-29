@@ -122,9 +122,22 @@ def coverage(tr, step=.1):
     return out
 
 
+def without_pits(key, tr, tag="pit"):
+    """Drops what the track map made of cars in the pit lane: it is not used, so it must not be judged."""
+    path = race.RACE / tag / "visits.json"
+    if path.exists():
+        for c, a, b, _ in json.loads(path.read_text()):
+            if c in tr:
+                r = tr[c]
+                k = (r["t"] < a + 2.5) | (r["t"] > b - 2.5)
+                n = len(r["t"])
+                tr[c] = {q: (v[k] if not q.startswith("all_") and q != "lost" and np.ndim(v) and len(v) == n else v) for q, v in r.items() if q not in ("good", "tg", "G")}
+    return tr
+
+
 def objective(key, tag, log=print, start=-1e9, stop=1e9, tr=None, rows=None, **kw):
     """share of time placed x share of car-sees-car checks within 0.5 m sideways."""
-    tr = tr or tracks(tag, start, stop, **kw)
+    tr = without_pits(key, tr or tracks(tag, start, stop, **kw))
     rows = json.loads((FOLDER / "sightings.json").read_text()) if rows is None else rows
     cov = coverage(tr)
     placed = np.concatenate([v[1] for v in cov.values()]).mean()

@@ -3,24 +3,34 @@
 import argparse
 import json
 import os
+import pickle
 import sys
 from pathlib import Path
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import pitlane, race, race_cameras, race_export, race_rear, race_refine, race_score, sightings  # noqa: E402
+from f1ghost import pitlane, race, race_cameras, race_export, race_other, race_rear, race_refine, race_score, sightings  # noqa: E402
 
 
 def export(key, tag):
-    rows = [r for r in json.loads((sightings.FOLDER / "sightings.json").read_text()) if r[6] > 45]
-    tabs, tr = race_export.assemble(key, tag)
-    result, _, checks = race_score.objective(key, tag, tr=tr, rows=rows)
+    """The dataset, its manifest, the regime report and the score. The newer judge (``netcars.py``) is used when it has been run."""
+    net, old = sightings.FOLDER / "sightings_net.json", sightings.FOLDER / "sightings.json"
+    others = race.RACE / race_other.FOLDER
+    tabs, tr = race_export.assemble(key, tag, others=others if (others / "DONE").exists() else None)
+    out = race_export.output_dir(key) / "positions"
+    out.mkdir(exist_ok=True)
+    result = {}
+    for name, path in (("tyres", old), ("net", net)):
+        if path.exists():
+            rows = [r for r in json.loads(path.read_text()) if name == "net" or r[6] > 45]
+            result[name], _, checks = race_score.objective(key, tag, tr=tr, rows=rows)
     race_export.write(key, tabs)
     regimes = race_export.regimes(tabs, checks)
-    out = race_export.output_dir(key) / "positions"
-    (out / "score.json").write_text(json.dumps(dict(tag=tag, **result, regimes=regimes), indent=1))
+    (out / "score.json").write_text(json.dumps(dict(tag=tag, judges=result, regimes=regimes), indent=1))
     (out / "checks.json").write_text(json.dumps(checks))
+    with (out / "tables.pkl").open("wb") as fh:
+        pickle.dump(tabs, fh)
 
 
 def rear(key, workers):

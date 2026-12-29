@@ -84,7 +84,7 @@ def grab_all(key, workers=6, log=print):
 _mask = np.ascontiguousarray(car_mask()[ROWS[0]:ROWS[1]].astype(np.uint8))
 
 
-def detect(img, cam, gap=None, width=WIDTH):
+def detect(img, cam, gap=None, width=WIDTH, reach=None):
     """(forward distance to the rear axle, metres left of the camera, contrast, two outer tyre edges in x, row of contact), or None.
 
     Looks for dark tyres just inside both outer edges at 0.15-0.45 m above the road, lighter background just outside, a dark body
@@ -92,6 +92,7 @@ def detect(img, cam, gap=None, width=WIDTH):
     """
     out = np.zeros(7)
     near, far = (3.0, 27.0) if gap is None else (max(3.0, gap - REAR - 12), min(27.0, gap - REAR + 12))
+    near, far = reach or (near, far)
     c = _Cam(cam.f, cam.k1, cam.h, cam.pitch, cam.roll)
     img = np.ascontiguousarray(img)
     if near >= far or not LIB.find_car(_p(img, _U), _p(_mask, _U), ROWS[0], len(img), ct.byref(c), ct.c_double(width), ct.c_double(near), ct.c_double(far), _p(out)):

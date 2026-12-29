@@ -23,11 +23,17 @@ def _moving(xyz):
     return np.r_[False, step > 1.0]
 
 
+def _covered(t, start, duration):
+    """The position feed can end long before the race does (Monaco 2026: lap 44 of 78)."""
+    return start is not None and np.sum((t >= start) & (t < start + duration)) > 2 * duration
+
+
 def _seed_lap(session, samples):
     """Samples of the fastest ordinary lap: only used to put the cloud in order."""
     best = min((lap["lap_duration"], n, k) for n, laps in session.laps.items()
                for k, lap in laps.items()
-               if k > 1 and lap["lap_duration"] and not lap["is_pit_out_lap"])
+               if k > 1 and lap["lap_duration"] and not lap["is_pit_out_lap"]
+               and _covered(samples[n][0], session.lap_start(n, k), lap["lap_duration"]))
     duration, number, lap = best
     start = session.lap_start(number, lap)
     t, xyz, _ = samples[number]
