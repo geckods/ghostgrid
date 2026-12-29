@@ -1,0 +1,122 @@
+{
+ "tag": "m1",
+ "judges": {
+  "tyres": {
+   "J": 0.5783454732137351,
+   "placed": 0.8000194039389996,
+   "within": 0.7229143072857682,
+   "n": 2649,
+   "median_abs": 0.27683391690015535,
+   "p90": 1.067602237137233
+  },
+  "net": {
+   "J": 0.545050553657949,
+   "placed": 0.8000194039389996,
+   "within": 0.6812966672737206,
+   "n": 5491,
+   "median_abs": 0.2929882344832293,
+   "p90": 1.4082294390876986
+  }
+ },
+ "regimes": {
+  "start": {
+   "car_seconds": 264.0,
+   "measured": 0.821,
+   "inferred": 0.048,
+   "checks": 312,
+   "median_abs_m": 0.41,
+   "within_half_m": 0.567,
+   "over_1_5_m": 0.183
+  },
+  "pit": {
+   "car_seconds": 1341.9,
+   "measured": 0.752,
+   "inferred": 0.051,
+   "checks": 0,
+   "median_abs_m": null,
+   "within_half_m": null,
+   "over_1_5_m": null
+  },
+  "box": {
+   "car_seconds": 164.2,
+   "measured": 0.0,
+   "inferred": 0.0,
+   "checks": 0,
+   "median_abs_m": null,
+   "within_half_m": null,
+   "over_1_5_m": null
+  },
+  "side_by_side": {
+   "car_seconds": 1734.1,
+   "measured": 0.775,
+   "inferred": 0.038,
+   "checks": 452,
+   "median_abs_m": 0.472,
+   "within_half_m": 0.511,
+   "over_1_5_m": 0.159
+  },
+  "close_behind": {
+   "car_seconds": 2021.6,
+   "measured": 0.769,
+   "inferred": 0.074,
+   "checks": 887,
+   "median_abs_m": 0.324,
+   "within_half_m": 0.641,
+   "over_1_5_m": 0.1
+  },
+  "over_line": {
+   "car_seconds": 4883.7,
+   "measured": 0.951,
+   "inferred": 0.049,
+   "checks": 165,
+   "median_abs_m": 0.248,
+   "within_half_m": 0.752,
+   "over_1_5_m": 0.115
+  },
+  "off_track": {
+   "car_seconds": 419.9,
+   "measured": 0.9,
+   "inferred": 0.1,
+   "checks": 5,
+   "median_abs_m": 7.942,
+   "within_half_m": 0.0,
+   "over_1_5_m": 1.0
+  },
+  "vsc": {
+   "car_seconds": 3782.9,
+   "measured": 0.847,
+   "inferred": 0.02,
+   "checks": 64,
+   "median_abs_m": 0.208,
+   "within_half_m": 0.781,
+   "over_1_5_m": 0.078
+  },
+  "stopped": {
+   "car_seconds": 105.8,
+   "measured": 0.502,
+   "inferred": 0.066,
+   "checks": 0,
+   "median_abs_m": null,
+   "within_half_m": null,
+   "over_1_5_m": null
+  },
+  "lone": {
+   "car_seconds": 53201.2,
+   "measured": 0.816,
+   "inferred": 0.027,
+   "checks": 0,
+   "median_abs_m": null,
+   "within_half_m": null,
+   "over_1_5_m": null
+  },
+  "traffic": {
+   "car_seconds": 32061.7,
+   "measured": 0.785,
+   "inferred": 0.041,
+   "checks": 3606,
+   "median_abs_m": 0.27,
+   "within_half_m": 0.718,
+   "over_1_5_m": 0.07
+  }
+ }
+}

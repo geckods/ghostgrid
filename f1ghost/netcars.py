@@ -13,7 +13,8 @@ from . import view
 from .onboard import CX, CY, Camera
 
 EVERY = 5
-WIDTH = 1.90
+WIDTH = 2.10       # m: a car is 1.90 m over the tyres, but the detector's box is wider. 2.1 closes the along-track gap to the seen car's own track
+                   # (Austria, 4,300 pairs) and nearly the 16 m between grid slots of one side (Austria and Monaco)
 KINDS = {3: 1.0, 4: .9, 6: .8, 8: 1.0}           # COCO car, motorcycle, bus, truck: a racing car is any of these to it
 TOP, ROWS = 120, 352                             # rows of the 1812 x 1017 picture that are searched
 LEAST = .3
@@ -91,12 +92,14 @@ def cars(boxes, cam):
     return sorted(keep)
 
 
-def run(source, lights, lights_t, windows, folder, codes=None, batch=16, log=print):
+def run(source, lights, lights_t, windows, folder, codes=None, batch=16, log=print, jobs=None):
+    """Ten pictures a second of ``windows`` [(from, to)] for all ``codes``, or of ``jobs`` [(from, to, camera car)]. Writes DONE at the end."""
     from .convoy import chains
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     finder, views, cams = Finder(), view.default(), ch.calibrations()
-    todo = [(a, b, c) for a, b in windows for c in (codes or lights) if not (folder / f"{c}_{int(a):05d}.npz").exists()]
+    wanted = jobs if jobs is not None else [(a, b, c) for a, b in windows for c in (codes or lights)]
+    todo = [(a, b, c) for a, b, c in wanted if not (folder / f"{c}_{int(a):05d}.npz").exists()]
     lines, work = queue.Queue(maxsize=48), iter(todo)
     lock, readers = threading.Lock(), 5
 
@@ -143,7 +146,8 @@ def run(source, lights, lights_t, windows, folder, codes=None, batch=16, log=pri
             np.savez_compressed(folder / f"{j[2]}_{int(j[0]):05d}.npz", rows=rows, t=t, view=np.array([got[k][0] for k in range(m)]), raw=np.array([len(got[k][1]) for k in range(m)]))
             del store[j]
             log(f"{j[2]} {j[0]:.0f}: {m} pictures, {len(rows)} sightings in {len(c)} chains", flush=True)
-    (folder / "windows.json").write_text(json.dumps(windows))
+    (folder / "windows.json").write_text(json.dumps(windows if jobs is None else jobs))
+    (folder / "DONE").write_text(f"{len(todo)} parts\n")
 
 
 def stored(folder, out, batch=24, log=print):

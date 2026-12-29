@@ -10,6 +10,8 @@ battling cars side by side is described in [LATERAL.md](LATERAL.md). For **Norri
 position is now **measured** from onboard video, to about ±0.3 m: [ONBOARD.md](ONBOARD.md).
 Other cars' videos and public track data were tested as extra sources: [LATERAL_MULTI.md](LATERAL_MULTI.md).
 **All 22 cars, whole race**, from their onboard videos: [RACE_POSITIONS.md](RACE_POSITIONS.md).
+The tables are in [dataset/austria_2026_race](dataset/austria_2026_race) (`xz -d NOR.csv.xz`; 10 samples a second, every sample marked
+measured, inferred or gap).
 
 ## Run it
 
