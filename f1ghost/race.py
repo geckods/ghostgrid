@@ -6,7 +6,7 @@ import os
 import struct
 import subprocess
 import time
-from multiprocessing import Pool
+from multiprocessing import Pool, current_process
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +29,7 @@ PIT_LINE_WRONG = (3480, 3566)   # m: the game's pit-entry line does not follow t
 KEEP = 8                        # candidates kept per picture
 SIGMA = np.array([4.0, 1.5, .06, .009, .009])
 # what a run may vary (environment variable F1GHOST_OPT, json): brightness paint needs, extra along-track starts in bends (m)
+GPU = int(os.environ.get("F1GHOST_GPU", 0))      # so many of the workers decode and scale on an NVIDIA card (four times less CPU; it manages about 700 pictures/s in all)
 OPT = dict(white=165.0, along=[], **{}) | json.loads(os.environ.get("F1GHOST_OPT", "{}"))
 X, SC, EX = PARTS["x"], PARTS["score"], PARTS["explained"]
 
@@ -125,8 +126,12 @@ def stream(code, first, count, every=EVERY, threads=1):
     """min(R,G,B) pictures: frames first, first + every, ... of one channel."""
     if count > 50:
         preload(code, first, first + every * count)
-    vf = f"select='not(mod(n,{every}))',scale=1812:1017,crop=1812:791:0:0,pad={W}:{H}:6:9"
-    cmd = ["ffmpeg", "-v", "error", "-threads", str(threads), "-ss", f"{(first + .5) / ch.FPS:.4f}", "-i", str(ch.SOURCE / f"{code}.mp4"),
+    who = current_process()._identity
+    gpu = count > 50 and (who[0] - 1 if who else 0) % os.cpu_count() < GPU
+    size_ = "scale_cuda=1812:1017:interp_algo=bicubic,hwdownload,format=nv12" if gpu else "scale=1812:1017"
+    vf = f"select='not(mod(n,{every}))',{size_},crop=1812:791:0:0,pad={W}:{H}:6:9"
+    cmd = ["ffmpeg", "-v", "error", "-threads", str(threads), *(("-hwaccel", "cuda", "-hwaccel_output_format", "cuda") if gpu else ()),
+           "-ss", f"{(first + .5) / ch.FPS:.4f}", "-i", str(ch.SOURCE / f"{code}.mp4"),
            "-frames:v", str(count), "-vf", vf, "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     size = W * H * 3
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size) as proc:
