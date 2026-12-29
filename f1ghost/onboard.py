@@ -10,7 +10,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
 CX, CY = 912.0, 517.5      # centre of the active picture (x 6..1818, y 9..1026)
-MIN_WHITE = 135            # min(R,G,B) of sunlit paint; kerb red, blue paint and asphalt are below
+MIN_WHITE = 165            # min(R,G,B) of sunlit paint; gravel, asphalt, kerb red and blue paint are below
 W, H = 1818, 800           # rows below 800 are all car
 CAR_POLY = [(0, 745), (140, 730), (145, 640), (235, 585), (368, 585), (378, 520), (425, 415), (470, 398),
             (625, 398), (690, 470), (900, 432), (955, 430), (955, 305), (990, 305), (990, 430), (1250, 440),
@@ -175,7 +175,7 @@ def _edges(img, mask, side, ss, p, nrm, w, share, search, min_step):
     # local maxima that are a real share of the best one; the painted edge is the innermost
     peak = np.zeros_like(step, bool)
     peak[:, 1:-1] = (step[:, 1:-1] >= step[:, :-2]) & (step[:, 1:-1] > step[:, 2:])
-    peak &= step >= np.maximum(min_step, 0.5 * top)[:, None]
+    peak &= step >= np.maximum(min_step, 0.33 * top)[:, None]
     k = np.argmax(peak, 1)
     r = np.flatnonzero(peak.any(1))
     k = k[r]

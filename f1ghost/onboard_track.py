@@ -83,16 +83,38 @@ class Clip:
         obs = observe(self.img[i], self.mask, self.camera, self.map, x, 9)
         if not len(obs):
             return -9.0, 0.0
-        axes, ss, seen = pose_axes(self.map, self.camera, x), samples(x[0]), 0.0
+        axes, ss, missing = pose_axes(self.map, self.camera, x), samples(x[0]), 0.0
+        fit = obs[:, 8] / (1 + (obs[:, 4] / obs[:, 5] / 1.5) ** 2) ** 2 * np.clip(obs[:, 6] / 60, 0.3, 1)
+        fit = np.where(self.paint_inside(i, axes, obs), -0.5 * obs[:, 8], fit)
         for side in self.map.sides:
             p, z = project(self.camera, axes, self.map.edge_points(side, ss))
             share = np.clip(np.nan_to_num(np.hypot(*np.gradient(p, axis=0).T)) / 10, 0.05, 1)
             q = np.clip(np.nan_to_num(p), 0, [W - 1, H - 1]).astype(int)
-            seen += np.sum(share * (np.isfinite(p).all(1) & self.map.ok(side, ss) & (z < 45) & (p[:, 0] > 14)
+            seen = np.sum(share * (np.isfinite(p).all(1) & self.map.ok(side, ss) & (z < 45) & (p[:, 0] > 14)
                                     & (p[:, 0] < W - 12) & (p[:, 1] > 60) & (p[:, 1] < H - 5)
                                     & ~self.mask[q[:, 1], q[:, 0]]))
-        fit = obs[:, 8] / (1 + (obs[:, 4] / obs[:, 5] / 1.5) ** 2) ** 2 * np.clip(obs[:, 6] / 60, 0.3, 1)
-        return float(fit.sum() - 0.15 * max(seen - fit.sum(), 0)), float(fit.sum())
+            # other cars hide the edges often, the pit-entry line hardly ever
+            missing += (1.0 if side == 2 else 0.1) * max(seen - fit[obs[:, 0] == side].sum(), 0)
+        return float(fit.sum() - missing), float(fit.sum())
+
+    def paint_inside(self, i, axes, obs, white=195):
+        """True where the road just inside a supposed track edge is itself painted: then it is not the edge."""
+        bad = np.zeros(len(obs), bool)
+        for side in (1, -1):
+            q = np.flatnonzero(obs[:, 0] == side)
+            if not len(q):
+                continue
+            base = self.map.at(side, obs[q, 1], 0)
+            lit = np.zeros(len(q))
+            for inset in (0.3, 0.45, 0.6):
+                pt = self.map.world(obs[q, 1], base - side * inset)
+                xy, z = project(self.camera, axes, pt)
+                xy = xy + obs[q, 2:4] * obs[q, 4:5]
+                ok = np.isfinite(xy).all(1) & (xy[:, 0] > 0) & (xy[:, 0] < W - 1) & (xy[:, 1] > 0) & (xy[:, 1] < H - 1)
+                k = np.nan_to_num(xy).clip(0, [W - 1, H - 1]).astype(int)
+                lit += ok & ~self.mask[k[:, 1], k[:, 0]] & (self.img[i][k[:, 1], k[:, 0]] > white)
+            bad[q] = lit >= 2
+        return bad
 
     def guesses(self, i, starts, prior, searches):
         out = []
@@ -235,3 +257,33 @@ def run_track(key):
     clip = Clip(key)
     path, res = track(clip)
     save(clip, path, res)
+
+
+def near_edges(clip, i, x, reach=(1.5, 10.0), search=34):
+    """Distance from the camera to each visible line, read off the paint nearest the car.
+
+    The pose fit has to bend the map's line shape onto the picture; where 2026 paint differs from
+    the map that shape is wrong. This uses only paint within ``reach`` metres ahead and moves the
+    map's distance by the gap seen there. Returns ``{side: (metres, points)}``.
+    """
+    x = np.asarray(x, float)
+    axes = pose_axes(clip.map, clip.camera, x)
+    left, right = clip.edges(x[0])
+    out = {}
+    for side in (1, -1):
+        obs = observe(clip.img[i], clip.mask, clip.camera, clip.map, x, search, sides=(side,))
+        if not len(obs):
+            continue
+        inner, z = project(clip.camera, axes, clip.map.edge_points(side, obs[:, 1], 0))
+        outer, _ = project(clip.camera, axes, clip.map.edge_points(side, obs[:, 1], 1))
+        width = np.abs(clip.map.at(side, obs[:, 1], 1) - clip.map.at(side, obs[:, 1], 0))
+        scale = np.abs(np.sum((outer - inner) * obs[:, 2:4], 1)) / width     # pixels per metre
+        use = (z > reach[0]) & (z < reach[1])
+        if use.sum() < 3:
+            continue
+        gap = obs[use, 4] / scale[use]
+        mid = np.median(gap)
+        if np.median(np.abs(gap - mid)) > 0.35:                # points do not agree on one line
+            continue
+        out[side] = (float((left - x[1] if side > 0 else x[1] - right) + mid), int(use.sum()))
+    return out

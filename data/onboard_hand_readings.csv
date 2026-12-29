@@ -1,0 +1,37 @@
+# Inner edge of a painted line, read by eye off full-size raw frames with a pixel grid (no tracker overlay). Pixels of the 1818x1032 picture.
+# set=tuning: 10 random frames (numpy default_rng 20260628) plus 2366; the tracker was corrected after comparing with these.
+#   Drawn frames 785 and 1162 were left out (overlay already seen). A first reading off half-size pictures was up to 20 px off and discarded.
+# set=validation: 12 random frames (default_rng 7), written down before comparing; the tracker was not changed afterwards.
+set,frame,line,x1,y1,x2,y2
+tuning,486,right,1816,363,1400,275
+tuning,696,left,6,570,430,380
+tuning,696,right,1816,303,1300,250
+tuning,903,right,1816,330,1400,262
+tuning,1136,right,1816,289,1500,234
+tuning,1136,left,6,390,410,323
+tuning,1966,right,1095,442,998,290
+tuning,2350,right,1816,384,1500,320
+tuning,2350,pit,908,450,820,320
+tuning,2350,left,6,288,400,228
+tuning,2366,right,1028,440,985,370
+tuning,2366,pit,6,374,400,282
+tuning,2533,left,835,455,880,290
+tuning,2594,left,735,485,852,270
+validation,570,left,380,388,600,310
+validation,968,right,1095,435,1032,322
+validation,1109,left,6,308,345,288
+validation,1144,left,6,430,500,326
+validation,1144,right,1816,282,1500,235
+validation,1794,right,1350,406,1150,262
+validation,1794,left,6,294,400,240
+validation,1902,left,6,568,400,375
+validation,1902,right,1816,268,1400,230
+validation,2041,left,620,418,735,320
+validation,2258,left,6,420,400,314
+validation,2258,right,1816,316,1400,252
+validation,2394,pit,6,477,500,340
+validation,2394,left,6,310,400,262
+validation,2394,right,1816,370,1640,298
+validation,2492,right,882,445,905,370
+validation,2541,left,998,435,992,280
+validation,2650,left,6,560,500,338
