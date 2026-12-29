@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Run one stage, or the whole pipeline: fetch centerline timeline verify render."""
+import argparse
+import importlib
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+STAGES = dict(fetch=("fetch", "fetch_session"), centerline=("pipeline", "run_centerline"),
+              timeline=("pipeline", "run_timeline"), verify=("verify", "run_verify"),
+              render=("render", "run_render"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stage", choices=[*STAGES, "all"])
+    parser.add_argument("--session", type=int, default=11315,
+                        help="OpenF1 session_key (default: 2026 Austrian GP)")
+    args = parser.parse_args()
+    ok = True
+    for stage in (STAGES if args.stage == "all" else [args.stage]):
+        print(f"== {stage} ==", flush=True)
+        module, func = STAGES[stage]
+        result = getattr(importlib.import_module(f"f1ghost.{module}"), func)(args.session)
+        ok = ok and result is not False
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()
