@@ -10,6 +10,7 @@ from .onboard_merge import CAMERA_LEFT
 from .sightings import FOLDER, REAR
 
 SEEN = .3                  # smoother weight above which a picture counts as having placed the car
+BULGE = .34                # m: a tyre's outer edge is seen at its rearmost point, this much nearer than the axle
 MAX_SD = .5                # m: more uncertain than this is not called measured
 
 
@@ -58,7 +59,7 @@ def compare(key, tr, rows, least=0.0):
             continue
         ha = np.interp(b[0] % L, lmap._arc, lmap._h) + b[2]
         o = lmap.track.point_at(b[0], b[1])
-        p = o + z * np.array([np.cos(ha), np.sin(ha)]) + left * np.array([-np.sin(ha), np.cos(ha)])
+        p = o + (z + BULGE) * np.array([np.cos(ha), np.sin(ha)]) + left * np.array([-np.sin(ha), np.cos(ha)])
         s, d = (float(q[0]) for q in lmap.track.project(p[None]))
         if not float(lmap.at(-1, s, 0)) - 2.5 < d < float(lmap.at(1, s, 0)) + 2.5:
             continue                                      # beside the road: a billboard, not a car

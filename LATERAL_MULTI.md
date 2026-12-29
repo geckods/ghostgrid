@@ -1,5 +1,8 @@
 # Can several videos and public track data make the sideways position better?
 
+**Update:** the open questions here (Turn 3, T1/T9, calibration) are answered in [RACE_POSITIONS.md](RACE_POSITIONS.md), which covers
+all 22 cars for the whole race.
+
 Race: Austria 2026, session 11315. Car of interest: NOR, lap 1. This builds on `ONBOARD.md`, whose method is unchanged.
 
 Every number carries its basis. **Measured**: read from pictures or files here. **Inferred**: computed from measured

@@ -7,6 +7,7 @@ import struct
 import subprocess
 import time
 from multiprocessing import Pool
+from pathlib import Path
 
 import numpy as np
 
@@ -19,6 +20,7 @@ from .pipeline import load_timeline
 from .session import Session
 
 RACE = ch.WORK / "race"
+LINE_FIX = Path(__file__).resolve().parents[1] / "data" / "line_fix.npz"
 CARS = ("NOR VER PIA HAD ANT BOR GAS LEC HAM RUS LAW LIN HUL BEA COL OCO ALB ALO STR SAI PER BOT").split()
 EVERY = 4                       # video frames per picture: 12.5 pictures a second
 CHUNK = 100.0                   # s of race per job
@@ -55,10 +57,10 @@ class Feed:
 def race_map(key, fix=None):
     """The game's line map, with the corrections learned from the videos (``bundle.py``) if ``fix`` names a file of them."""
     lmap = line_map.load(key)
-    fix = fix or os.environ.get("F1GHOST_MAP")
-    if fix:
+    fix = fix or os.environ.get("F1GHOST_MAP", "data")          # "data": the corrections in the repository; "none": the game's map
+    if fix != "none":
         from .bundle import corrected
-        with np.load(RACE / f"{fix}.npz") as z:
+        with np.load(LINE_FIX if fix == "data" else RACE / f"{fix}.npz") as z:
             lmap = corrected(lmap, {1: z["left"], -1: z["right"], 2: z["pit"]})
     if 2 in lmap.valid:
         lmap.valid[2] = lmap.valid[2].copy()

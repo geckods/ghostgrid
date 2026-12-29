@@ -63,20 +63,20 @@ def load(key):
 
 
 def visits(key, side=-6.0):
-    """[(code, first time, last time)]: when the feed has a car at least 6 m right of the racing line between pit entry and exit."""
-    from . import fetch
+    """[(code, first time, last time)]: stretches in which the feed has a car at least 6 m right of the racing line between
+    pit entry and exit. Taken from the positions, not from the feed's list of stops, which leaves out cars that retire in the pits."""
     session, main, out = Session(key), line_map.load(key), []
-    name = {d["driver_number"]: d["name_acronym"] for d in session.drivers}
-    for r in fetch.load(key, "pit"):
-        t, xyz = session.location(r["driver_number"])
-        from .session import epoch
-        mid = epoch(r["date"]) - session.t0
-        near = (t > mid - 45) & (t < mid + 20)
-        s, d = main.track.project(xyz[near][:, :2])
-        in_ = (d < side) & ((s > LEAVE) | (s < JOIN))
-        if in_.any():
-            q = t[near][in_]
-            out.append((name[r["driver_number"]], float(q[0]) - 2.5, float(q[-1]) + 2.5, r["lap_number"]))
+    for d_ in session.drivers:
+        code = d_["name_acronym"]
+        end = race.Feed(key, code, main).end
+        t, xyz = session.location(d_["driver_number"])
+        k = (t > 10) & (t < min(end + 5, session.nominal_end(d_["driver_number"])))
+        t, xyz = t[k], xyz[k]
+        s, d = main.track.project(xyz[:, :2])
+        i = np.flatnonzero((d < side) & ((s > LEAVE) | (s < JOIN)))
+        for q in np.split(i, np.flatnonzero(np.diff(t[i]) > 5) + 1):
+            if len(q) > 8:
+                out.append((code, float(t[q[0]]) - 2.5, float(t[q[-1]]) + 2.5, None))
     return out
 
 

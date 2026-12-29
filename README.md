@@ -9,6 +9,7 @@ laps reproduce to a median 0.05 s. Details below. The Assetto Corsa side is scop
 battling cars side by side is described in [LATERAL.md](LATERAL.md). For **Norris on lap 1** the sideways
 position is now **measured** from onboard video, to about ±0.3 m: [ONBOARD.md](ONBOARD.md).
 Other cars' videos and public track data were tested as extra sources: [LATERAL_MULTI.md](LATERAL_MULTI.md).
+**All 22 cars, whole race**, from their onboard videos: [RACE_POSITIONS.md](RACE_POSITIONS.md).
 
 ## Run it
 
