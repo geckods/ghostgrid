@@ -10,7 +10,7 @@ from unittest import mock
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
-from f1ghost import channels, cross, multi_merge, onboard_track, refine_map  # noqa: E402
+from f1ghost import channels, cross, multi_merge, onboard_track, ortho, refine_map  # noqa: E402
 from f1ghost.onboard import Camera, pose_axes, project  # noqa: E402
 from test_onboard import oval  # noqa: E402
 
@@ -92,6 +92,22 @@ class Multi(unittest.TestCase):
         self.assertAlmostEqual(good["right"], 6 + 1.01)
         assert multi_merge.own_channel(clip, [row(1, 1.1), row(1, 3.1), row(1, 1.1)], 1.0) is None
         assert multi_merge.own_channel(clip, [row(1, 1.1)], 1.0) is None
+
+    def test_shift_path_follows_the_bright_ridge_round_the_lap(self):
+        n, m = 200, 61
+        want = np.round(30 + 12 * np.sin(np.arange(n) / n * 2 * np.pi)).astype(int)
+        score = np.random.default_rng(1).uniform(0, .3, (n, m))
+        score[np.arange(n), want] = 1
+        score[60:70] = 0                                             # no paint visible here
+        got = ortho.best_shift(score, .15)
+        self.assertLessEqual(np.abs(got - want).max(), 2)
+
+    def test_disagreement_is_learned_only_from_enough_cars_at_the_same_place(self):
+        a = np.array([[100.0, .3], [500.0, .3]])
+        train = [np.array([[104.0, .2]]), np.array([[95.0, .4], [505.0, .4]])]
+        p = refine_map.predict(a, train, 2)
+        self.assertAlmostEqual(p[0], .3)
+        self.assertTrue(np.isnan(p[1]))
 
 
 if __name__ == "__main__":

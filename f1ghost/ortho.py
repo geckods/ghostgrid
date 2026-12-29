@@ -3,7 +3,10 @@
 The photo has "2022" printed in it, so it shows the paint of 2022, not of the 2026 race.
 Tiles are downloaded once to multi/ortho/tiles (zoom 19, 0.20 m per pixel here).
 """
+import copy
 import math
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image
@@ -12,9 +15,30 @@ from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 from . import channels as ch
 from . import line_map
 
+PAINT = 0.15                              # m, painted line width assumed when centring on a photo ridge
 FOLDER = ch.WORK / "ortho"
+URL = "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg"
 Z, X0, Y0 = 19, 283624, 183912          # pixel origin of the mosaic
+START = (-0.005894, -1191.64, 1054.80)      # rotation and shift of the photo from 22 points clicked along the circuit, a few metres off
 RES = 40075016.686 / 2 ** Z / 256 * math.cos(math.radians(47.2215))
+
+
+def download(key, workers=4):
+    """Tiles within 14 m of the track, from the rough registration START. Only tile numbers are sent."""
+    lm = line_map.load(key)
+    s, q, want = np.arange(0, lm.track.length, 4.0), np.array(START), set()
+    for d in (-14.0, 0.0, 14.0):
+        for x, y in to_pixel(q, lm.track.point_at(s, np.full(len(s), d))) // 256:
+            want.add((X0 + int(x), Y0 + int(y)))
+
+    def get(j):
+        path = FOLDER / "tiles" / f"{Z}_{j[0]}_{j[1]}.jpg"
+        if not path.exists():
+            r = urllib.request.Request(URL.format(z=Z, x=j[0], y=j[1]), headers={"User-Agent": "tile-client/1.0"})
+            path.write_bytes(urllib.request.urlopen(r, timeout=25).read())
+    (FOLDER / "tiles").mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(get, sorted(want)))
 
 
 def mosaic():
@@ -98,8 +122,9 @@ def lines(img, lm, q, step=2.0, reach=1.5, along=4.0):
 
 
 def run(key, log=print):
+    download(key)
     img, lm = mosaic(), line_map.load(key)
-    start = np.load(FOLDER / "start.npy")
+    start = np.array(START)
     q = register(img, lm, start, log)
     s, off = lines(img, lm, q)
     np.savez(FOLDER / "lines.npz", s=s, left=off[1], right=off[-1], q=q)
@@ -108,5 +133,62 @@ def run(key, log=print):
         log(f"{n}: found on {len(v) / len(s):.0%}, offset median {np.median(v):+.2f}, median |.| {np.median(abs(v)):.2f}, 90 % {np.percentile(abs(v), 90):.2f} m")
     w = off[1] + off[-1]
     w = w[~np.isnan(w)]
-    log(f"road width, photo minus map: {len(w)} places, median {np.median(w):+.2f}, median |.| {np.median(abs(w)):.2f}, 90 % {np.percentile(abs(w), 90):.2f} m")
+    e = np.abs(w - np.median(w))
+    log(f"road width, photo minus map: {len(w)} places, constant {np.median(w):+.2f} m (photo blur); beyond that median {np.median(e):.2f}, "
+        f"90 % within {np.percentile(e, 90):.2f} m")
     return img, lm, q, s, off
+
+
+def best_shift(score, stiff):
+    """Smooth path through ``score[s, shift]`` (closed lap: run twice round, middle taken)."""
+    n, m = score.shape
+    move = np.arange(-3, 4)
+    twice = np.vstack([score, score])
+    total, back = twice[0].copy(), np.zeros((2 * n, m), int)
+    for k in range(1, 2 * n):
+        pad = np.pad(total, 3, constant_values=-1e9)
+        opts = np.stack([pad[3 + j:3 + j + m] - stiff * j * j for j in move])
+        c = opts.argmax(0)
+        back[k] = np.arange(m) + move[c]
+        total = opts[c, np.arange(m)] + twice[k]
+    path = np.zeros(2 * n, int)
+    path[-1] = total.argmax()
+    for k in range(2 * n - 1, 0, -1):
+        path[k - 1] = back[k, path[k]]
+    return np.r_[path[n:n + n // 2], path[n // 2:n]]
+
+
+def photo_map(key, step=2.0, log=print):
+    """The game's line map moved onto the photo's paint: a shift shared by both lines, then each line on its own.
+
+    Heights and paint widths stay the game's. Where the photo shows no clear paint the shift is carried through.
+    """
+    img, lm = mosaic(), line_map.load(key)
+    q = np.load(FOLDER / "lines.npz")["q"]
+    thin = np.clip(gaussian_filter(img, .5) - gaussian_filter(img, 3), 0, 25) / 25
+    s = np.arange(0, lm.track.length, step)
+    d = np.round(np.arange(-5, 5.01, .1), 2)
+
+    def look(side, base, shifts):
+        out = np.zeros((len(s), len(shifts)))
+        for ds in (-1.5, -.5, .5, 1.5):
+            b = lm.at(side, s + ds, 0) + side * PAINT / 2 if side != 2 else lm.at(2, s + ds, 0) - PAINT / 2
+            pts = np.vstack([lm.track.point_at(s + ds, b + base + v) for v in shifts])
+            out += sample(thin, to_pixel(q, pts)).reshape(len(shifts), len(s)).T / 4
+        return out * lm.ok(side, s)[:, None]
+
+    common = d[best_shift(look(1, 0, d) + look(-1, 0, d), .15)]
+    common = gaussian_filter1d(common, 3, mode="wrap")
+    fine = np.round(np.arange(-1.2, 1.21, .05), 2)
+    new, moved = copy.deepcopy(lm), {}
+    for side in lm.sides:
+        v = look(side, common, fine)
+        path = best_shift(v, .15)
+        own = gaussian_filter1d(fine[path], 2, mode="wrap")
+        seen = gaussian_filter1d(v[np.arange(len(s)), path], 4, mode="wrap")
+        moved[side] = np.interp(np.arange(lm.n), s, common + own, period=lm.track.length)
+        for col in (0, 1):
+            new.edge[side][:, col] += moved[side]
+        log(f"line {side:+d}: shift median |.| {np.median(abs(moved[side])):.2f}, 90 % {np.percentile(abs(moved[side]), 90):.2f}, "
+            f"largest {abs(moved[side]).max():.2f} m; clear paint on {np.mean(seen[lm.ok(side, s)] > .3):.0%}")
+    return new, moved

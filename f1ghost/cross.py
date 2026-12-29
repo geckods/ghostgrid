@@ -1,6 +1,7 @@
 """Check car A's position with car B's camera: where B sees A's rear tyres against where A's own video puts them."""
 import csv
 import json
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +29,8 @@ def on_road(clip, x, px, py):
 
 
 def poses(code, name="lap1", tag=""):
-    rows = json.loads((ch.WORK / f"track_{code}_{name}{tag}.json").read_text())
+    path = ch.WORK / f"track_{code}_{name}{tag}.json"          # tag "_dense" = every picture; not made for every car
+    rows = json.loads((path if path.exists() else ch.WORK / f"track_{code}_{name}.json").read_text())
     return np.array([r["t"] for r in rows]), np.array([r["x"] for r in rows]), rows
 
 
@@ -44,23 +46,30 @@ def pose_at(code, t, window=0.25, tag=""):
     return x[j - 1] * (1 - u) + x[j] * u
 
 
-def compare(key, log=print, tag="", line=None):
+@lru_cache(None)
+def feed(key, code):
+    c = ch.ChannelClip(key, code)
+    return c.pts, c.s
+
+
+def compare(key, log=print, tag="", line=None, delay=0.0):
+    """Every hand reading against the seen car's own pose ``delay`` seconds later (0 except as a control)."""
     clips, out = {}, []
     for h in csv.DictReader(r for r in READINGS.open() if r[0] != "#"):
         b, a = h["camera"], h["seen"].strip("?")
-        if not all((ch.WORK / f"track_{c}_lap1{tag}.json").exists() for c in (a, b)):
+        if not all((ch.WORK / f"track_{c}_lap1.json").exists() for c in (a, b)):
             continue
         clip = clips.setdefault(b, None) or ch.ChannelClip(key, b, line=line)
         clips[b] = clip
         t = clip.pts[int(h["picture"])]
-        xb, xa = pose_at(b, t, tag=tag), pose_at(a, t, tag=tag)
+        xb, xa = pose_at(b, t, tag=tag), pose_at(a, t + delay, tag=tag)
         row = dict(camera=b, seen=h["seen"], t=round(float(t), 2), basis="measured")
         out.append(row)
         if xb is None:
             row["note"] = f"no pose for camera car {b}"
             continue
         l, r = (on_road(clip, xb, float(h["x" + k]), float(h["y" + k])) for k in "lr")
-        row.update(width=l[1] - r[1], ahead=(l[0] + r[0]) / 2 - xb[0], d_seen=(l[1] + r[1]) / 2)
+        row.update(width=l[1] - r[1], ahead=(l[0] + r[0]) / 2 - xb[0], feed_gap=float(np.interp(t, *feed(key, a)) - clip.s[int(h["picture"])]) - REAR, d_seen=(l[1] + r[1]) / 2)
         if xa is None:
             row["note"] = f"no own pose for {a}"
             continue
@@ -73,3 +82,16 @@ def compare(key, log=print, tag="", line=None):
         if len(q):
             log(f"{pair}: n {len(q)}, median {np.median(q):+.2f}, median |.| {np.median(np.abs(q)):.2f}, worst {np.abs(q).max():.2f} m")
     return out
+
+
+def report(key, log=print, tag="_dense"):
+    """The comparison, the same with the seen car's pose taken at a wrong time, and the gap between the cars."""
+    out = [r for r in compare(key, log, tag) if "?" not in r["seen"]]
+    for delay in (0.0, -2.0, -1.0, 1.0, 2.0):
+        e = np.abs([r["diff"] for r in (out if delay == 0 else compare(key, lambda *_: None, tag, delay=delay)) if "diff" in r and "?" not in r["seen"]])
+        log(f"{'own pose at the same time' if delay == 0 else f'control, own pose {delay:+.0f} s'}: n {len(e)}, median {np.median(e):.2f}, "
+            f"90 % {np.percentile(e, 90):.2f}, worst {e.max():.2f} m")
+    w = np.array([r["width"] for r in out if "width" in r])
+    g = np.array([r["ahead"] - r["feed_gap"] for r in out if "width" in r])
+    log(f"measured width of the seen car: median {np.median(w):.2f} (rule: at most 1.90), {w.min():.2f} to {w.max():.2f} m, n {len(w)}")
+    log(f"distance to the car ahead, picture minus feed: median {np.median(g):+.1f}, median |.| {np.median(np.abs(g)):.1f}, worst {np.abs(g).max():.1f} m")

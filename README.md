@@ -8,6 +8,7 @@ laps reproduce to a median 0.05 s. Details below. The Assetto Corsa side is scop
 [AC_SIDE.md](AC_SIDE.md). OpenF1 has **no sideways position**; a labelled synthetic model that puts
 battling cars side by side is described in [LATERAL.md](LATERAL.md). For **Norris on lap 1** the sideways
 position is now **measured** from onboard video, to about ±0.3 m: [ONBOARD.md](ONBOARD.md).
+Other cars' videos and public track data were tested as extra sources: [LATERAL_MULTI.md](LATERAL_MULTI.md).
 
 ## Run it
 

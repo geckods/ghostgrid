@@ -1,12 +1,15 @@
 """Correct the game's painted-line map with paint seen by several cars, and test it on a car that was left out."""
 import copy
 import json
+import warnings
 from multiprocessing import Pool
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
+from scipy.stats import spearmanr
 
 from . import channels as ch
+from . import cross
 from . import onboard_track as ot
 from .onboard import fit_frame, observe, pose_axes, project
 
@@ -94,7 +97,6 @@ def corrected(line, prof, skip=(), least=2, smooth=2.0, limit=0.6):
             if code not in skip:
                 cars.setdefault(code, []).append(v)
         with np.errstate(all="ignore"):
-            import warnings
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 per = np.array([np.nanmedian(v, axis=0) for v in cars.values()])
@@ -141,14 +143,14 @@ def agreement(prof, log=print, smooth=2):
     return out
 
 
-def run(key, sources, held="NOR", rounds=3, log=print):
+def run(key, sources, held="NOR", rounds=3, log=print, line=None, tag=""):
     """Learn the map from every source except ``held``; report ``held`` before and after."""
     global _clips
-    _clips = {(c, n): ch.ChannelClip(key, c, n) for c, n in sources}
+    _clips = {(c, n): ch.ChannelClip(key, c, n, line=line) for c, n in sources}
     line = next(iter(_clips.values())).map
     jobs = []
     for (c, n), clip in _clips.items():
-        rows = json.loads((ch.WORK / f"track_{c}_{n}.json").read_text())
+        rows = json.loads((ch.WORK / f"track_{c}_{n}{tag}.json").read_text())
         at = {round(float(t), 3): i for i, t in enumerate(clip.pts)}
         jobs += [((c, n), r["frame"], np.array(r["x"])) for r in rows if r["v"] > 8 and r["frame"] in range(len(at) + 1)]
     log(f"{len(jobs)} pictures from {len(sources)} car-laps; map learned without {held}")
@@ -168,5 +170,85 @@ def run(key, sources, held="NOR", rounds=3, log=print):
             jobs = [(src, i, pose[src, i]) for src, i, _ in jobs if (src, i) in pose]
     for s, n in ((1, "left"), (-1, "right")):
         a = np.abs(total[s])
+        if not np.any(a):
+            continue
         log(f"{n} line moved: median {np.median(a[a > 0]):.2f}, 90 % {np.percentile(a[a > 0], 90):.2f}, largest {a.max():.2f} m")
-    return line, total, dict(before=first, after=q, pairs=pairs, res=res)
+    return line, total, dict(before=first, after=q, pairs=pairs, res=res, length=line.track.length)
+
+
+def by_place(results, length):
+    """``{(car, lap): [[s, left-only minus right-only position]]}``."""
+    out = {}
+    for src, _, r in results:
+        if r["split"] is not None:
+            out.setdefault(src, []).append((r["s"] % length, r["split"]))
+    return {k: np.array(sorted(v)) for k, v in out.items()}
+
+
+def predict(held, train, least, reach=12.0, shift=0.0):
+    """Median over ``train`` of what each saw within ``reach`` metres; NaN with fewer than ``least`` of them."""
+    per = np.array([[np.median(b[q, 1]) if (q := np.abs(b[:, 0] + shift - s) < reach).any() else np.nan for s in held[:, 0]]
+                    for b in train])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return np.where(np.sum(~np.isnan(per), 0) >= least, np.nanmedian(per, 0), np.nan)
+
+
+def left_out(split, log=print, resamples=400):
+    """Take the disagreement learned from other car-laps off each lap-1 car; 90 % ranges by resampling 60 m blocks."""
+    rows = []
+    for (car, lap), h in split.items():
+        if lap != "lap1":
+            continue
+        others = [v for k, v in split.items() if k[0] != car]
+        clean = [v for k, v in split.items() if k[0] != car and k[1] != "lap1"]
+        own = [v for k, v in split.items() if k[0] == car and k[1] != "lap1"]
+        for name, train, least, shift in (("other cars", others, 2, 0), ("other cars, clean laps", clean, 2, 0),
+                                          ("control: 70 m off", others, 2, 70), ("own clean lap", own, 1, 0)):
+            if len(train) < least:
+                continue
+            p = predict(h, train, least, shift=shift)
+            ok = ~np.isnan(p)
+            a, b = h[ok, 1], h[ok, 1] - p[ok]
+            block = (h[ok, 0] // 60).astype(int)
+            rng, gain = np.random.default_rng(0), []
+            for _ in range(resamples):
+                q = np.concatenate([np.flatnonzero(block == u) for u in rng.choice(np.unique(block), len(np.unique(block)))])
+                gain.append(np.median(np.abs(b[q])) - np.median(np.abs(a[q])))
+            row = dict(car=car, learned_from=name, n=int(ok.sum()), rho=round(float(spearmanr(a, p[ok])[0]), 2),
+                       before=round(float(np.median(np.abs(a))), 3), after=round(float(np.median(np.abs(b))), 3),
+                       change_90=[round(float(np.percentile(gain, v)), 3) for v in (5, 95)],
+                       p90_before=round(float(np.percentile(np.abs(a), 90)), 2), p90_after=round(float(np.percentile(np.abs(b), 90)), 2))
+            rows.append(row)
+            log(" ".join(f"{k}={v}" for k, v in row.items()))
+    return rows
+
+
+def compare_maps(key, cars, line, tag, log=print):
+    """Two maps on the same pictures: share of pictures placed, left/right disagreement, car-sees-car difference."""
+    quiet, found = (lambda *_: None), []
+    for name, lm, t in (("game map", None, ""), ("photo map", line, tag)):
+        info = run(key, cars, rounds=0, line=lm, tag=t, log=quiet)[2]
+        found.append({(k, f): r for k, f, r in info["res"]})
+        e = np.abs([r["diff"] for r in cross.compare(key, log=quiet, tag=t, line=lm) if "diff" in r and "?" not in r["seen"]])
+        log(f"{name}: car sees car n {len(e)}, median {np.median(e):.2f}, 90 % {np.percentile(e, 90):.2f}, worst {e.max():.2f} m")
+        length = info["length"]
+        for lap in sorted({n for _, n in cars}):
+            hit = []
+            for c, n in cars:
+                if n == lap:
+                    clip = _clips[c, n]
+                    frames = np.arange(clip.first, len(clip.pts), 4)
+                    have = {r["frame"] for r in json.loads((ch.WORK / f"track_{c}_{n}{t}.json").read_text())}
+                    turn = 0 if n == "lap1" else int(n[3:]) - 1
+                    s = clip.s[frames] - turn * length
+                    hit += [(a, f in have) for a, f in zip(s, frames) if 0 < a < length]
+            s, g = np.array(hit).T
+            log(f"{name}, {lap}: placed {g.mean():.1%} of pictures; T1 (s 140-330) {g[(s > 140) & (s < 330)].mean():.0%}, "
+                f"T9 (s 3400-3640) {g[(s > 3400) & (s < 3640)].mean():.0%}")
+    a, b = found
+    both = [k for k in a if k in b and a[k]["split"] is not None and b[k]["split"] is not None]
+    for name, f in (("all cars", both), ("NOR", [k for k in both if k[0][0] == "NOR"])):
+        u, v = (np.abs([d[k]["split"] for k in f]) for d in (a, b))
+        log(f"left/right disagreement, {name}, same {len(f)} pictures: game {np.median(u):.3f} (90 % {np.percentile(u, 90):.2f}), "
+            f"photo {np.median(v):.3f} (90 % {np.percentile(v, 90):.2f}) m")

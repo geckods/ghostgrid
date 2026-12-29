@@ -175,6 +175,28 @@ def lights(code):
     return json.loads((WORK / "lights.json").read_text())[code]
 
 
+def find_lights(code, first=25060, last=25660, log=print):
+    """Frame in which the start lights go out: saturated red pixels above the road that vanish at once (+-1 frame).
+
+    The window opens while the first of the five lights are on: earlier, nothing is lit yet.
+    """
+    raw = WORK / f"{code}_lights.264"
+    begun = cut(code, first, last, raw)
+    if begun is None:
+        raise RuntimeError(f"{code}: the start is not on disk yet")
+    b = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "4", "-i", str(raw), "-vf", "crop=700:170:560:20", "-vsync", "passthrough",
+                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE).stdout
+    raw.unlink()
+    a = np.frombuffer(b, np.uint8).reshape(-1, 170, 700, 3).astype(np.int16)
+    red = a[..., 0] - np.maximum(a[..., 1], a[..., 2]) > 110
+    lit = red[:5].mean(0) > .8
+    n = np.array([(r & lit).sum() for r in red], float)
+    step = [n[k - 3:k].mean() - n[k + 1:k + 4].mean() for k in range(4, len(n) - 4)]
+    k = int(np.argmax(step)) + 4
+    log(f"{code}: lights out in frame {begun + k} ({max(step):.0f} red pixels vanish)")
+    return begun + k
+
+
 def calibrations():
     path = WORK / "cameras.json"
     return json.loads(path.read_text()) if path.exists() else {}
