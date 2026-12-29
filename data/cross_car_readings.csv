@@ -1,0 +1,20 @@
+# Hand readings: outer edges of another car's rear tyres where they meet the road, in pictures of the per-driver
+# channels (tracker geometry, 1818x800; picture = index in the stored 25 fps lap1 set). Read from 2.3x gridded crops
+# BEFORE any tracker position was compared with them; +-3 px. seen=NOR? means one of the two McLarens, not certain which.
+camera,seen,picture,xl,yl,xr,yr
+NOR,VER,388,721,349,1017,346
+NOR,VER,412,716,320,956,321
+NOR,VER,438,807,296,1014,294
+NOR,VER,462,794,287,989,286
+NOR,VER,488,778,301,986,302
+NOR,VER,512,620,330,884,332
+NOR,VER,762,713,318,948,318
+NOR,VER,788,769,266,922,267
+HAD,NOR,136,877,274,1014,274
+HAD,NOR,260,658,312,866,311
+HAD,NOR,286,698,366,995,361
+HAD,NOR,310,951,364,1260,372
+HAD,NOR,336,844,321,1058,318
+HAD,NOR,360,867,286,1020,286
+HAD,NOR?,736,990,400,1372,421
+HAD,NOR?,748,824,350,1092,354

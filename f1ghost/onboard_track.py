@@ -54,6 +54,7 @@ def frames(n):
 class Clip:
     def __init__(self, key, sync=SYNC, camera=CAMERA, shift=0.0):
         self.key, self.camera = key, camera
+        self.first, self.yaw0 = FIRST, YAW0
         self.pts = video_times()
         self.img, self.mask = frames(len(self.pts)), car_mask()
         self.map = line_map.load(key)
@@ -170,7 +171,7 @@ def best_path(clip, res, window=2.0):
         j = np.arange(a, b)
         dt = np.maximum(t[k] - t[j], 1e-3)
         vm = (v[k] + v[j]) / 2
-        move = vm * np.sin((x[k, 2] + x[j, 2]) / 2 - YAW0) * dt
+        move = vm * np.sin((x[k, 2] + x[j, 2]) / 2 - clip.yaw0) * dt
         e = (((x[k, 1] - x[j, 1] - move) / np.hypot(.25, 1.5 * dt + .02 * vm * dt)) ** 2
              + ((x[k, 2] - x[j, 2]) / (.03 + .35 * dt)) ** 2 + .5 * ((ds[k] - ds[j]) / (1.5 + 6 * dt)) ** 2)
         c = total[j] + sc[k] - 3 * np.minimum(e, 60) - (n[k] - n[j] - 1)
@@ -190,12 +191,12 @@ def _starts(clip, res, path, i, step):
     for q in list(keys[keys < i][-1:]) + list(keys[keys > i][:1]):
         y, dt = path[q]["x"], clip.pts[i] - clip.pts[q]
         if abs(dt) < 1.0:
-            d = y[1] + clip.v[i] * np.sin(y[2] - YAW0) * dt
+            d = y[1] + clip.v[i] * np.sin(y[2] - clip.yaw0) * dt
             out += [[clip.s[i] + .7 * (y[0] - clip.s[q]), d, y[2] + j, .7 * y[3], .7 * y[4]] for j in (-.04, .04)]
     for q in (i - step, i + step):
         for h in res.get(q, [])[:2]:
             y = h["x"]
-            out.append([clip.s[i] + y[0] - clip.s[q], y[1] + clip.v[i] * np.sin(y[2] - YAW0)
+            out.append([clip.s[i] + y[0] - clip.s[q], y[1] + clip.v[i] * np.sin(y[2] - clip.yaw0)
                         * (clip.pts[i] - clip.pts[q]), *y[2:]])
     return out
 
@@ -205,7 +206,7 @@ def track(clip, step=4, dense=True, log=print):
     _init(clip)
     last = len(clip.pts)
     with Pool(WORKERS) as pool:
-        idx = list(range(FIRST, last, step))
+        idx = list(range(clip.first, last, step))
         res = dict(pool.imap_unordered(_coarse, idx, chunksize=2))
         for _ in range(2):
             path = best_path(clip, res)
@@ -214,11 +215,11 @@ def track(clip, step=4, dense=True, log=print):
         path = best_path(clip, res)
         log(f"  sparse pass: {len(path)} of {len(idx)} frames on the path")
         if dense:
-            jobs = [(i, _starts(clip, res, path, i, 1), []) for i in range(FIRST, last) if i not in res]
+            jobs = [(i, _starts(clip, res, path, i, 1), []) for i in range(clip.first, last) if i not in res]
             for i, h in pool.imap_unordered(_near, jobs, chunksize=8):
                 res[i] = h
             path = best_path(clip, res)
-            log(f"  all frames: {len(path)} of {last - FIRST} on the path")
+            log(f"  all frames: {len(path)} of {last - clip.first} on the path")
     return path, res
 
 
@@ -240,7 +241,7 @@ def _near(job):
 
 def save(clip, path, res, name="onboard_frames.json"):
     rows = []
-    for i in range(FIRST, len(clip.pts)):
+    for i in range(clip.first, len(clip.pts)):
         row = dict(frame=i, video_s=round(float(clip.pts[i]), 4), s_feed=round(float(clip.s[i]), 2))
         h = path.get(i)
         if h:
