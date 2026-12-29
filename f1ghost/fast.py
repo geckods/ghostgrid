@@ -18,7 +18,7 @@ _D, _U = ct.POINTER(ct.c_double), ct.POINTER(ct.c_uint8)
 class _Map(ct.Structure):
     _fields_ = [("n", ct.c_int), ("nc", ct.c_int), ("sides", ct.c_int), ("L", ct.c_double), ("turn", ct.c_double),
                 ("xy", _D), ("seg", _D), ("seglen", _D), ("arc", _D), ("head", _D),
-                ("edge", _D * 3), ("zs", _D * 3), ("valid", _U * 3)]
+                ("edge", _D * 3), ("zs", _D * 3), ("valid", _U * 3), ("hidden", ct.c_double)]
 
 
 class _Cam(ct.Structure):
@@ -46,11 +46,11 @@ def _p(a, kind=_D):
 class Fitter:
     """Fits poses in one picture after another for one camera and one line map."""
 
-    def __init__(self, lmap, cam, mask):
+    def __init__(self, lmap, cam, mask, hidden=1.0):
         t = lmap.track
         self.keep = dict(xy=np.ascontiguousarray(t.xy, float), seg=np.ascontiguousarray(t.seg, float), seglen=np.ascontiguousarray(t.seg_len, float),
                          arc=np.ascontiguousarray(t.arc, float), head=np.ascontiguousarray(lmap._h, float))
-        m = _Map(n=lmap.n, nc=len(t.xy), sides=len(lmap.sides), L=t.length, turn=lmap.turn, **{k: _p(v) for k, v in self.keep.items()})
+        m = _Map(n=lmap.n, nc=len(t.xy), sides=len(lmap.sides), L=t.length, turn=lmap.turn, hidden=hidden, **{k: _p(v) for k, v in self.keep.items()})
         for i, side in enumerate(lmap.sides):
             e, z, v = (np.ascontiguousarray(q) for q in (lmap.edge[side], lmap.zs[side], lmap.valid[side].astype(np.uint8)))
             self.keep[side] = e, z, v

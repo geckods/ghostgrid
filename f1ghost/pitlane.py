@@ -39,8 +39,8 @@ def build(key):
     path = np.vstack([track.point_at(rest, np.zeros(len(rest))), xy[::2]])
     route = Track(path, spacing=1.0)
     m = int(route.length)
-    st = line_map.cross_sections(meshes, lambda q: route.project(inverse(q)), m, reach=9.0)
-    left, right = np.full((m, 3), np.nan), np.full((m, 3), np.nan)
+    st = line_map.cross_sections(meshes, lambda q: route.project(inverse(q)), m, reach=11.0)
+    left, right, work = (np.full((m, 3), np.nan) for _ in range(3))
     for k in range(m):
         a = [q for q in st[k] if .7 < q[0] < 7]
         b = [q for q in st[k] if -7 < q[1] < -.7]
@@ -50,7 +50,10 @@ def build(key):
         if b:
             q = max(b, key=lambda q: q[1])
             right[k] = q[1], q[0], q[3]
-    np.savez(output_dir(key) / "pit_map.npz", xy=route.xy, left=left, right=right)
+            c = [w for w in st[k] if w[1] < q[0] - 1 and w[1] - w[0] > .295]         # third line: edge of the working lane, 0.31 m wide
+            if c:
+                work[k] = c[-1][1], c[-1][0], c[-1][3]
+    np.savez(output_dir(key) / "pit_map.npz", xy=route.xy, left=left, right=right, work=work)
     return route, left, right
 
 
@@ -59,7 +62,7 @@ def load(key):
     if not path.exists():
         build(key)
     with np.load(path) as z:
-        return LineMap(Track(z["xy"], spacing=1.0), z["left"], z["right"], scale=1.0014475)
+        return LineMap(Track(z["xy"], spacing=1.0), z["left"], z["right"], scale=1.0014475, extra=z["work"])
 
 
 def visits(key, side=-6.0):
@@ -115,7 +118,7 @@ def job(args):
         return None
     lmap = load(key)
     _, cam, yaw0 = race.setup(key, code)
-    fit, feed = Fitter(lmap, cam, car_mask()), Route(key, code, lmap, t0, t1)
+    fit, feed = Fitter(lmap, cam, car_mask(), hidden=.1), Route(key, code, lmap, t0, t1)
     f0 = int(np.ceil(race.frame_of(code, t0) / race.EVERY)) * race.EVERY
     count = int((race.frame_of(code, t1) - f0) / race.EVERY)
     t = (f0 + race.EVERY * np.arange(count) - ch.lights(code)) / ch.FPS + ch.LIGHTS_T

@@ -123,7 +123,8 @@ def preload(code, first, last):
 
 def stream(code, first, count, every=EVERY, threads=1):
     """min(R,G,B) pictures: frames first, first + every, ... of one channel."""
-    preload(code, first, first + every * count)
+    if count > 50:
+        preload(code, first, first + every * count)
     vf = f"select='not(mod(n,{every}))',scale=1812:1017,crop=1812:791:0:0,pad={W}:{H}:6:9"
     cmd = ["ffmpeg", "-v", "error", "-threads", str(threads), "-ss", f"{(first + .5) / ch.FPS:.4f}", "-i", str(ch.SOURCE / f"{code}.mp4"),
            "-frames:v", str(count), "-vf", vf, "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]

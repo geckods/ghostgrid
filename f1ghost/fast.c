@@ -16,6 +16,7 @@ typedef struct {
     const double *xy, *seg, *seglen, *arc, *head;     /* centre line */
     const double *edge[3], *zs[3];                    /* line 0 left, 1 right, 2 pit entry: inner, outer, z */
     const uint8_t *valid[3];
+    double hidden;               /* charge for not seeing line 2 where it should be (other cars hide lines 0 and 1: 0.1) */
 } Map;
 typedef struct { double f, k1, h, pitch, roll; } Cam;
 typedef struct { double c[3], f[3], l[3], u[3]; } Axes;
@@ -206,7 +207,7 @@ static void score(const uint8_t *img, const uint8_t *mask, const Cam *cam, const
         for (int i = 0; i < NS; i++)
             if (zz[i] > .3 && okrow(m, k, ss[i]) && zz[i] < 45 && in[i][0] > 14 && in[i][0] < W - 12 && in[i][1] > 60 && in[i][1] < H - 5
                 && !mask[(int)in[i][1] * W + (int)in[i][0]]) seen += gap(in, i);
-        if (seen > sum[k]) missing += (k == 2 ? 1. : .1) * (seen - sum[k]);
+        if (seen > sum[k]) missing += (k == 2 ? m->hidden : .1) * (seen - sum[k]);
     }
     *sc = total - missing; *explained = total;
 }
