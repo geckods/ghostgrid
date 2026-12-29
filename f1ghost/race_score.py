@@ -25,8 +25,26 @@ def track(args):
     t, m, sd, w = rs.smooth(c, pick, **{k: v for k, v in kw.items() if k in ("paint", "rounds")})
     pic = c["which"][pick]
     n = c["rows"][pick][:, 13:16]
-    return code, dict(t=t, s=m[:, 0] + c["s"][pic], ds=m[:, 0], d=m[:, 1], yaw=m[:, 2], pitch=m[:, 3], roll=m[:, 4], sd=sd[:, 1], sds=sd[:, 0], w=w,
+    out = dict(t=t, s=m[:, 0] + c["s"][pic], ds=m[:, 0], d=m[:, 1], yaw=m[:, 2], pitch=m[:, 3], roll=m[:, 4], sd=sd[:, 1], sds=sd[:, 0], w=w,
                       v=c["v"][pic], raw=c["rows"][pick][:, 2], score=c["rows"][pick][:, 11], n=n, all_t=c["t"], all_s=c["s"], all_v=c["v"], lost=c["lost"])
+    out["rear"] = np.zeros(len(t), bool)
+    return code, with_rear(code, out, start, stop)
+
+
+def with_rear(code, front, start, stop):
+    """The front camera's track with the stretches where the channel shows the rear camera put in."""
+    from . import race_rear
+    b = race_rear.turned(code, start, stop) if any((race.RACE / race_rear.FOLDER).glob(f"{code}_*.npz")) else None
+    if b is None:
+        return front
+    b["rear"] = np.ones(len(b["t"]), bool)
+    cut = np.flatnonzero(np.diff(b["t"]) > 1.0) + 1
+    keep = np.ones(len(front["t"]), bool)
+    for r in np.split(b["t"], cut):
+        keep &= (front["t"] < r[0]) | (front["t"] > r[-1])
+    names = [k for k in front if not k.startswith("all_") and k != "lost"]
+    order = np.argsort(np.r_[front["t"][keep], b["t"]])
+    return {**front, **{k: np.concatenate([front[k][keep], b[k]])[order] for k in names}}
 
 
 def tracks(tag, start=-1e9, stop=1e9, workers=8, cars=race.CARS, **kw):
@@ -55,8 +73,8 @@ def compare(key, tr, rows, least=0.0):
         if code not in tr or sc < least:
             continue
         b = at(tr[code], t)
-        if b is None:
-            continue
+        if b is None or tr[code]["rear"][min(np.searchsorted(tr[code]["t"], t), len(tr[code]["t"]) - 1)]:
+            continue                                      # not placed, or the picture looks backwards
         ha = np.interp(b[0] % L, lmap._arc, lmap._h) + b[2]
         o = lmap.track.point_at(b[0], b[1])
         p = o + (z + BULGE) * np.array([np.cos(ha), np.sin(ha)]) + left * np.array([-np.sin(ha), np.cos(ha)])

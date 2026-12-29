@@ -160,7 +160,7 @@ def usable(rows, left, right, room=1.6, yaw=.5):
                 & (rows[:, 2] > right - room) & (rows[:, 2] < left + room)]
 
 
-def candidates(fit, lmap, img, s, v, dt, before, yaw0, min_white=None, s_before=0.0):
+def candidates(fit, lmap, img, s, v, dt, before, yaw0, min_white=None, s_before=0.0, wide=True):
     """Pose guesses for one picture: from a grid over the road, and from the last picture's guesses moved on."""
     min_white = min_white or OPT["white"]
     left, right = float(lmap.at(1, s, 0)), float(lmap.at(-1, s, 0))
@@ -180,11 +180,11 @@ def candidates(fit, lmap, img, s, v, dt, before, yaw0, min_white=None, s_before=
         rows.append(usable(fit.fit(img, go, SIGMA * [1, .7, 1, 1, 1], (16, 9), means=go * [1, 1, 1, 0, 0], min_white=min_white), left, right))
     out = prune(np.vstack(rows))
     lost = not len(out) or out[0, SC] < 5
-    if lost:                    # off the road or turned round: look everywhere
+    if lost and wide:           # off the road or turned round: look everywhere
         yaws = np.arange(-3, 3.01, .3) if v < 45 else np.arange(-.9, .91, .2)
         starts = [[s, d, y, 0, 0] for d in np.arange(right - 12, left + 12.1, 2.4) for y in yaws]
-        wide = usable(fit.fit(img, starts, SIGMA * [1, 1, 2, 1, 1], (36, 18, 9), min_white=min_white), left, right, 14, 3.2)
-        out = prune(np.vstack([out, wide]))
+        far = usable(fit.fit(img, starts, SIGMA * [1, 1, 2, 1, 1], (36, 18, 9), min_white=min_white), left, right, 14, 3.2)
+        out = prune(np.vstack([out, far]))
     return out, lost
 
 

@@ -253,7 +253,7 @@ void best_chain(int N, const int *pic, const double *t, const double *v, const d
         if (bestold >= 0 && total[bestold] - brk > best) { best = total[bestold] - brk; from = bestold; }
         for (int j = a; j < first; j++) {
             const double *q = x + 5 * j; double dt = t[k] - t[j], vm = (v[k] + v[j]) / 2, e, sum;
-            e = (p[1] - q[1] - vm * sin((p[2] + q[2]) / 2 - yaw0) * dt) / hypot(lk[0], lk[1] * dt + .02 * vm * dt); sum = e * e;
+            e = (p[1] - q[1] - vm * sin((p[2] + q[2]) / 2 - yaw0) * dt) / hypot(lk[0], lk[1] * dt + .02 * fabs(vm) * dt); sum = e * e;
             double dy = p[2] - q[2]; dy -= 2 * M_PI * nearbyint(dy / (2 * M_PI));
             e = dy / (.03 + .35 * dt + lk[2] * dt); sum += e * e;
             e = (p[0] - q[0]) / hypot(lk[5] + lk[6] * dt, .7 * hypot(sds[k], sds[j])); sum += .5 * e * e;

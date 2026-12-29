@@ -92,5 +92,29 @@ class Table(unittest.TestCase):
         self.assertAlmostEqual(r["left"][10] - r["right"][10] + 2 * r["d"][10], 0, places=6)      # distances and offset describe one car centre
 
 
+class RearView(unittest.TestCase):
+    def test_reversed_map_is_the_same_road(self):
+        from f1ghost import race_rear
+        from f1ghost import race
+        lmap = race.race_map(11315)
+        rev = race_rear.reverse(lmap)
+        for s in (300.0, 1500.0, 2700.0, 3900.0):
+            p = lmap.edge_points(1, np.array([s]))[0]
+            back, d = rev.track.project(p[None, :2])
+            self.assertAlmostEqual(float(rev.at(-1, back[0], 0)), float(d[0]), delta=.03)   # left line seen from behind is the right line
+            self.assertAlmostEqual(float(rev.at(-1, back[0], 2)), float(p[2]), delta=.05)
+
+    def test_spans_ignore_short_losses(self):
+        from f1ghost import race_rear
+        t = np.arange(1000) * .08
+        lost = np.zeros(1000, bool)
+        lost[100:110] = True
+        self.assertFalse(race_rear.spans(t, lost).any())
+        lost[400:700] = True
+        k = race_rear.spans(t, lost)
+        self.assertTrue(k[400:700].all())
+        self.assertFalse(k[:300].any())
+
+
 if __name__ == "__main__":
     unittest.main()

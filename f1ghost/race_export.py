@@ -16,6 +16,7 @@ from .onboard_merge import CAMERA_LEFT
 from .session import output_dir
 
 RATE = 10
+BOX = (1.0, 2.0)           # s before and after standing still in the pit lane that are left empty: the crew hides the lines
 BRIDGE = 1.0
 SIGMA = (0.17, 1.5)        # m, factor: sigma = hypot(floor, factor x smoother sd); set from the car-sees-car differences
 VSC = ((1772.3, 1942.3), (3821.3, 3865.3))
@@ -104,12 +105,19 @@ def table(key, code, tr, pits, grid, near, feed, lmap):
             ps = np.unwrap(p["s"][g], period=L)
             ps += np.round((np.interp(p["t"][g][:1], t, fs) - ps[:1]) / L) * L if g.any() else 0
             fill(np.column_stack([p["t"][g], ps, p["d"][g], p["yaw"][g], p["sd"][g], p["left"][g], p["right"][g]]), sel)
+    boxed = np.zeros(n, bool)
+    still = t[(route == "pit") & (fv < 2)]
+    if len(still):
+        j = np.searchsorted(still, t)
+        boxed = (route == "pit") & ((still[np.clip(j, 0, len(still) - 1)] - t < BOX[0]) & (j < len(still)) | (t - still[np.clip(j - 1, 0, len(still) - 1)] < BOX[1]) & (j > 0))
+        basis[boxed], val[boxed] = "gap", np.nan
     # why there is nothing
     has = np.zeros(len(tr["all_t"]) + 1, bool)
     has[:-1] = ~tr["lost"]
     j = np.clip(np.searchsorted(tr["all_t"], t), 0, len(tr["all_t"]) - 1)
     none = basis == "gap"
     reason[none] = np.where(np.abs(tr["all_t"][j] - t)[none] > .2, "not_processed", np.where(has[j][none], "guess_not_consistent_or_uncertain", "no_lines_found"))
+    reason[boxed] = "in_box_lines_hidden"
     d = val[:, 1] - CAMERA_LEFT * np.cos(np.nan_to_num(val[:, 2]))
     left, right = val[:, 4] + CAMERA_LEFT, val[:, 5] - CAMERA_LEFT
     return dict(t=t, lap=lap, s=np.where(basis == "gap", fs, val[:, 0]), feed_s=fs, v=fv, route=route, basis=basis, reason=reason, d=d, yaw=val[:, 2],

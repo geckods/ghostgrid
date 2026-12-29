@@ -6,11 +6,12 @@ from multiprocessing import Pool
 import numpy as np
 
 from . import channels as ch
-from . import race, race_score
+from . import race, race_rear, race_score
 from .fast import OUT, Fitter
 from .onboard import car_mask
 
 SIGMA = np.array([2.0, .8, .05, .007, .010])
+DIM = 120              # brightness limit for paint in pictures where the normal one (165) found nothing: some lenses are hazy
 REACH = 3.0            # s: longest hole in the track that is bridged to get a starting point
 
 
@@ -47,17 +48,22 @@ def job(args):
     lmap, cam, yaw0 = race.setup(key, code)
     fit = Fitter(lmap, cam, car_mask())
     f0 = int(round(float(race.frame_of(code, c["t"][0]))))
-    rows, which, lost = [], [], c["lost"].copy()
+    rows, which, lost, before = [], [], c["lost"].copy(), np.zeros((0, OUT))
+    rear = race_rear.spans(c["t"], c["lost"], share=.9)
     old = np.split(np.arange(len(c["which"])), np.searchsorted(c["which"], np.arange(1, len(c["t"]))))
     for n, img in enumerate(race.stream(code, f0, len(c["t"]))):
-        have = c["rows"][old[n]].astype(float)
+        have, white = c["rows"][old[n]].astype(float), DIM if c["lost"][n] else 165
+        if c["lost"][n] and not rear[n]:
+            more, _ = race.candidates(fit, lmap, img, c["s"][n], c["v"][n], race.EVERY / ch.FPS, before, yaw0, white, c["s"][max(n - 1, 0)], wide=False)
+            have = race.prune(np.vstack([have, more]))
+        before = have
         go = starts(P, ts, c["t"][n]) if len(ts) > 1 else None
         if go is not None:
             go[:, 0] += c["s"][n]
             left, right = float(lmap.at(1, go[0, 0], 0)), float(lmap.at(-1, go[0, 0], 0))
             means = go * [1, 1, 1, 0, 0]
             means[:, 0] = go[0, 0]
-            r = race.usable(fit.fit(img, go, SIGMA, (22, 9), means=means), left, right, 3.0, 1.0)
+            r = race.usable(fit.fit(img, go, SIGMA, (22, 9), means=means, min_white=white), left, right, 3.0, 1.0)
             have = race.prune(np.vstack([have, r]), 10)
         rows.append(have.astype(np.float32))
         which.append(np.full(len(have), n, np.int32))
