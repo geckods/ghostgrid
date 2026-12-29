@@ -31,20 +31,32 @@ _START = re.compile(rb"\x00\x00\x00[\x01-\x40]\x06\x01|\x00\x00\x00[\x10-\x40]\x
 _TYPES = {0x65, 0x41, 0x61, 0x01, 0x06, 0x67, 0x27, 0x68, 0x28, 0x09, 0x25, 0x21, 0x05, 0x26, 0x46}
 
 
+def payload(m):
+    """Where the video data starts. It moves when a finished download gets its header put in front."""
+    p = 0
+    while p < len(m) - 16:
+        n, kind = struct.unpack(">I", m[p:p + 4])[0], m[p + 4:p + 8]
+        if kind == b"mdat":
+            return p + (16 if n == 1 else 8)
+        if n < 8:
+            break
+        p += n
+    raise RuntimeError("no video data found: file is probably being rewritten")
+
+
 def cut(code, first, last, dst):
     """Copy frames [first, last) to a raw H.264 file, starting at the next key frame.
 
     Reads the mp4's data directly, so it also works while the file is still being downloaded.
     Returns the number of the first frame written, or None if those frames are not on disk yet.
     """
-    index = WORK / "index" / f"{code}.json"        # [[frame, byte], ...] at key frames, extended on demand
+    index = WORK / "index" / f"{code}.json"        # [[frame, byte after payload start], ...] at some key frames
     index.parent.mkdir(parents=True, exist_ok=True)
-    keys = json.loads(index.read_text()) if index.exists() else [[0, 48]]
+    keys = json.loads(index.read_text()) if index.exists() else [[0, 0]]
     with open(SOURCE / f"{code}.mp4", "rb") as fh:
         size = fh.seek(0, 2)
         m = mmap.mmap(fh.fileno(), size, access=mmap.ACCESS_READ)
-        if m[4:8] == b"ftyp" and m[36:40] == b"moov":
-            keys[0][1] = m.find(b"mdat") + 4 if keys == [[0, 48]] else keys[0][1]
+        base = payload(m)
 
         def walk(frame, p, stop):
             """Yield (frame, is_header, start, end) of each video unit."""
@@ -62,11 +74,13 @@ def cut(code, first, last, dst):
                     p = q.start()
 
         at = keys[bisect.bisect(keys, [first, 1 << 62]) - 1]
-        begun, out = None, None
+        if at[1] and m[base + at[1] + 4] & 31 != 7:
+            raise RuntimeError(f"{code}: the file has changed since its index was made")
+        begun, out, frame = None, None, -1
         try:
-            for frame, header, a, b in walk(at[0], at[1], last):
+            for frame, header, a, b in walk(at[0], base + at[1], last):
                 if header and frame > keys[-1][0] + 500:
-                    keys.append([frame, a - 4])
+                    keys.append([frame, a - 4 - base])
                 if begun is None and header and frame >= first:
                     begun, out = frame, open(dst, "wb")
                 if begun is not None and frame <= last:
@@ -112,6 +126,15 @@ def extract(code, first, last, name, every=2, log=print):
     return info
 
 
+def extract_lap(key, code, lap, log=print):
+    """Pictures of one flying lap, one second longer at both ends."""
+    t, dist, _ = load_timeline(key, code)
+    ok = ~np.isnan(dist)
+    a, b = np.interp([(lap - 1) * line_map.load(key).track.length, lap * line_map.load(key).track.length], dist[ok], t[ok])
+    f = lambda q: int(lights(code) + (q - LIGHTS_T) * FPS)  # noqa: E731
+    return extract(code, f(a - 1) - 50, f(b + 1), f"lap{lap}", log=log)
+
+
 def frame_clock(info):
     """Frame numbers of the channel for each stored picture."""
     return info["begun"] + info["every"] * np.arange(info["count"])
@@ -125,7 +148,7 @@ def load_frames(code, name):
 class ChannelClip(ot.Clip):
     """A driver channel in the shape the tracker expects. ``pts`` is timeline time, so sync is 0."""
 
-    def __init__(self, key, code, name="lap1", camera=None, yaw0=None, start=-2.5, line=None):
+    def __init__(self, key, code, name="lap1", camera=None, yaw0=None, start=None, line=None):
         info, self.img = load_frames(code, name)
         self.key, self.code, self.info = key, code, info
         saved = calibrations().get(code, {})
@@ -133,7 +156,7 @@ class ChannelClip(ot.Clip):
         self.yaw0 = yaw0 if yaw0 is not None else saved.get("yaw0", ot.YAW0)
         self.mask, self.map = car_mask(), line or line_map.load(key)
         self.pts = (frame_clock(info) - lights(code)) / FPS + LIGHTS_T
-        self.first = int(np.searchsorted(self.pts, start))
+        self.first = int(np.searchsorted(self.pts, -2.5 if start is None and name == "lap1" else start or -1e9))
         t, dist, _ = load_timeline(key, code)
         ok = ~np.isnan(dist)
         t, dist = t[ok], dist[ok]
@@ -198,6 +221,17 @@ def calibrate(clip, path, frames=112, evaluations=60, log=print):
     return Camera(c.f, c.k1, float(m[0]), float(m[1] / 10), float(m[2] / 10)), np.abs(a - b) / [1, 10, 10]
 
 
+def chains(clip, res, least=8):
+    """The best path keeps one chain without a hole over 2 s. Add the best chains before and after it."""
+    path = ot.best_path(clip, res) if res else {}
+    if len(path) < least:
+        return {}
+    lo, hi = min(path), max(path)
+    path.update(chains(clip, {i: h for i, h in res.items() if i < lo}, least))
+    path.update(chains(clip, {i: h for i, h in res.items() if i > hi}, least))
+    return path
+
+
 def result(clip, path):
     return [dict(frame=int(i), t=round(float(clip.pts[i]), 3), s_feed=round(float(clip.s[i]), 2), v=round(float(clip.v[i]), 1),
                  x=np.round(path[i]["x"], 5).tolist(), sd=np.round(path[i]["sd"], 5).tolist(), score=round(path[i]["score"], 2),
@@ -206,14 +240,15 @@ def result(clip, path):
 
 def run_car(key, code, step=4, dense=False, recalibrate=True, name="lap1", tag="", line=None, log=print):
     clip = ChannelClip(key, code, name, line=line)
-    path, _ = ot.track(clip, step, dense and not recalibrate, log)
+    path, res = ot.track(clip, step, dense and not recalibrate, log)
     if recalibrate:
         cam, half = calibrate(clip, path, log=log)
         all_ = calibrations()
         all_[code] = dict(camera=vars(cam), yaw0=round(heading_bias(clip, path), 5), halves_differ=np.round(half, 4).tolist())
         (WORK / "cameras.json").write_text(json.dumps(all_, indent=1))
         clip = ChannelClip(key, code, name, line=line)
-        path, _ = ot.track(clip, step, dense, log)
+        path, res = ot.track(clip, step, dense, log)
+    path = chains(clip, res)
     rows = result(clip, path)
     (WORK / f"track_{code}_{name}{tag}.json").write_text(json.dumps(rows))
     ds = np.median([r["x"][0] - r["s_feed"] for r in rows])
