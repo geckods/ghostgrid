@@ -1,7 +1,9 @@
 """Every car, the whole race: candidate poses for each picture (slow, needs the video), kept on disk so that
 choosing among them (``race_solve``) can be improved and repeated without decoding anything again."""
+import fcntl
 import json
 import os
+import struct
 import subprocess
 import time
 from multiprocessing import Pool
@@ -20,8 +22,12 @@ RACE = ch.WORK / "race"
 CARS = ("NOR VER PIA HAD ANT BOR GAS LEC HAM RUS LAW LIN HUL BEA COL OCO ALB ALO STR SAI PER BOT").split()
 EVERY = 4                       # video frames per picture: 12.5 pictures a second
 CHUNK = 100.0                   # s of race per job
+FEED_LATE = 0.25                # s: the feed shows where a car was this long ago (measured: best fit of the paint, 7 cars, 12 laps)
+PIT_LINE_WRONG = (3480, 3566)   # m: the game's pit-entry line does not follow the 2026 paint here
 KEEP = 8                        # candidates kept per picture
 SIGMA = np.array([4.0, 1.5, .06, .009, .009])
+# what a run may vary (environment variable F1GHOST_OPT, json): brightness paint needs, extra along-track starts in bends (m)
+OPT = dict(white=165.0, along=[], **{}) | json.loads(os.environ.get("F1GHOST_OPT", "{}"))
 X, SC, EX = PARTS["x"], PARTS["score"], PARTS["explained"]
 
 
@@ -40,18 +46,82 @@ class Feed:
         self.end = float(self.t[-1])
 
     def at(self, t):
-        t = np.asarray(t, float)
+        t = np.asarray(t, float) + FEED_LATE
         s = np.interp(t, self.t, self.dist)
         v = np.maximum(np.interp(t + .08, self.t, self.dist) - np.interp(t - .08, self.t, self.dist), 0) / .16
         return s, v
+
+
+def race_map(key, fix=None):
+    """The game's line map, with the corrections learned from the videos (``bundle.py``) if ``fix`` names a file of them."""
+    lmap = line_map.load(key)
+    fix = fix or os.environ.get("F1GHOST_MAP")
+    if fix:
+        from .bundle import corrected
+        with np.load(RACE / f"{fix}.npz") as z:
+            lmap = corrected(lmap, {1: z["left"], -1: z["right"], 2: z["pit"]})
+    if 2 in lmap.valid:
+        lmap.valid[2] = lmap.valid[2].copy()
+        lmap.valid[2][slice(*PIT_LINE_WRONG)] = False
+    return lmap
 
 
 def frame_of(code, t):
     return ch.lights(code) + (np.asarray(t) - ch.LIGHTS_T) * ch.FPS
 
 
+def offsets(code):
+    """Byte offset of every video frame in the mp4, from its index (so that a stretch can be read in one go)."""
+    path = ch.WORK / "index" / f"{code}_offsets.npy"
+    if path.exists():
+        return np.load(path)
+    with open(ch.SOURCE / f"{code}.mp4", "rb") as fh:
+        size, p = fh.seek(0, 2), 0
+        while p < size:                                     # top level: find moov
+            fh.seek(p)
+            n, kind = struct.unpack(">I4s", fh.read(8))
+            n = struct.unpack(">Q", fh.read(8))[0] if n == 1 else n
+            if kind == b"moov":
+                fh.seek(p)
+                moov = fh.read(n)
+                break
+            p += n
+    video = moov[moov.find(b"vmhd"):]                       # tables of the video track follow its header
+    table = lambda name, kind, skip: np.frombuffer(video, kind, struct.unpack(">I", video[(a := video.find(name)) + skip:a + skip + 4])[0], a + skip + 4)  # noqa: E731
+    a = video.find(b"stsz")
+    sizes = np.frombuffer(video, ">u4", struct.unpack(">I", video[a + 12:a + 16])[0], a + 16).astype(np.int64)
+    wide = 0 <= video.find(b"co64")
+    chunk = table(b"co64" if wide else b"stco", ">u8" if wide else ">u4", 8).astype(np.int64)
+    a = video.find(b"stsc")
+    stsc = np.frombuffer(video, ">u4", 3 * struct.unpack(">I", video[a + 8:a + 12])[0], a + 12).reshape(-1, 3).astype(int)
+    per = np.repeat(stsc[:, 1], np.diff(np.r_[stsc[:, 0] - 1, len(chunk)]))
+    first = np.r_[0, np.cumsum(per)[:-1]]
+    owner = np.repeat(np.arange(len(chunk)), per)
+    run = np.r_[0, np.cumsum(sizes)[:-1]]
+    out = chunk[owner] + run - run[first[owner]]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.save(path, out)
+    return out
+
+
+def preload(code, first, last):
+    """Read the bytes of frames [first, last) into the page cache, one process at a time: the videos are on a
+    spinning disk, which is ten times slower when many decoders read from it at once."""
+    o = offsets(code)
+    a, b = o[max(int(first) - 150, 0)], o[min(int(last) + 60, len(o) - 1)]
+    with open(ch.WORK / "disk.lock", "w") as lock, open(ch.SOURCE / f"{code}.mp4", "rb", buffering=0) as fh:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        fh.seek(a)
+        while a < b:
+            n = len(fh.read(min(1 << 23, b - a)))
+            if not n:
+                break
+            a += n
+
+
 def stream(code, first, count, every=EVERY, threads=1):
     """min(R,G,B) pictures: frames first, first + every, ... of one channel."""
+    preload(code, first, first + every * count)
     vf = f"select='not(mod(n,{every}))',scale=1812:1017,crop=1812:791:0:0,pad={W}:{H}:6:9"
     cmd = ["ffmpeg", "-v", "error", "-threads", str(threads), "-ss", f"{(first + .5) / ch.FPS:.4f}", "-i", str(ch.SOURCE / f"{code}.mp4"),
            "-frames:v", str(count), "-vf", vf, "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
@@ -87,16 +157,22 @@ def usable(rows, left, right, room=1.6, yaw=.5):
                 & (rows[:, 2] > right - room) & (rows[:, 2] < left + room)]
 
 
-def candidates(fit, lmap, img, s, v, dt, before, yaw0, min_white=165.0):
+def candidates(fit, lmap, img, s, v, dt, before, yaw0, min_white=None, s_before=0.0):
     """Pose guesses for one picture: from a grid over the road, and from the last picture's guesses moved on."""
+    min_white = min_white or OPT["white"]
     left, right = float(lmap.at(1, s, 0)), float(lmap.at(-1, s, 0))
     tight = bend(lmap, s) > .006
     yaws = (-.3, -.18, -.06, .06, .18, .3) if tight else (-.08, 0, .08)
     starts = [[s, d, y, 0, 0] for d in np.arange(right + .2, left + .3, 1.6) for y in yaws]
     rows = [usable(fit.fit(img, starts, SIGMA * [1, 1, 2 if tight else 1, 1, 1], (36, 18, 9), min_white=min_white), left, right)]
+    if tight or bend(lmap, s + 30) > .006:
+        for a in OPT["along"]:
+            lo, hi = float(lmap.at(-1, s + a, 0)), float(lmap.at(1, s + a, 0))
+            go = [[s + a, d, y, 0, 0] for d in np.arange(lo + .5, hi, 2.) for y in yaws[::2 if tight else 1]]
+            rows.append(usable(fit.fit(img, go, SIGMA * [.8, 1, 1.5, 1, 1], (36, 18, 9), min_white=min_white), left, right))
     if len(before):
         b = before[:4, X]
-        go = np.column_stack([np.full(len(b), s), b[:, 1] + v * np.sin(b[:, 2] - yaw0) * dt, b[:, 2], .7 * b[:, 3:5]])
+        go = np.column_stack([s + .9 * (b[:, 0] - s_before), b[:, 1] + v * np.sin(b[:, 2] - yaw0) * dt, b[:, 2], .7 * b[:, 3:5]])
         go = np.vstack([go + [0, 0, q, 0, 0] for q in (-.04, .04)])
         rows.append(usable(fit.fit(img, go, SIGMA * [1, .7, 1, 1, 1], (16, 9), means=go * [1, 1, 1, 0, 0], min_white=min_white), left, right))
     out = prune(np.vstack(rows))
@@ -110,7 +186,7 @@ def candidates(fit, lmap, img, s, v, dt, before, yaw0, min_white=165.0):
 
 
 def setup(key, code):
-    lmap = line_map.load(key)
+    lmap = race_map(key)
     saved = ch.calibrations().get(code, {})
     cam = Camera(**saved["camera"]) if saved else CAMERA
     return lmap, cam, saved.get("yaw0", YAW0)
@@ -134,7 +210,7 @@ def job(args):
     s, v = feed.at(t)
     rows, which, lost, bright, before, n = [], [], np.zeros(count, bool), np.zeros(count, np.uint8), np.zeros((0, OUT)), 0
     for n, img in enumerate(stream(code, f0, count, every)):
-        before, lost[n] = candidates(fit, lmap, img, s[n], v[n], every / ch.FPS, before, yaw0)
+        before, lost[n] = candidates(fit, lmap, img, s[n], v[n], every / ch.FPS, before, yaw0, s_before=s[max(n - 1, 0)])
         bright[n] = np.median(img[200:560:8, 200:1600:8])
         rows.append(before.astype(np.float32))
         which.append(np.full(len(before), n, np.int32))

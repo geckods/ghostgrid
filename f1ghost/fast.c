@@ -266,3 +266,72 @@ void best_chain(int N, const int *pic, const double *t, const double *v, const d
         total[k] = best + sc[k]; back[k] = from;
     }
 }
+
+/* Edge points with their derivatives, for correcting the map. Row: side, s, offset px, sigma px, share, step,
+   d(px)/d(line sideways m), d(px)/d(line height m), d(px)/d(pose) x 5, distance ahead m. */
+#define ROW 14
+int observe_rows(const uint8_t *img, const uint8_t *mask, const Cam *cam, const Map *m, const double *x, int search, double min_white, double *out) {
+    static const double eps[5] = {.05, .01, 1e-4, 1e-4, 1e-4};
+    Obs b[3 * NS]; int n = observe(img, mask, cam, m, x, search, 7, min_white, b), k = 0;
+    Axes E[6]; axes_of(m, cam, x, &E[0]);
+    for (int j = 0; j < 5; j++) { double y[5]; memcpy(y, x, sizeof y); y[j] += eps[j]; axes_of(m, cam, y, &E[j + 1]); }
+    for (int i = 0; i < n; i++) {
+        double p[3], q[2], r[2], z, zz, *o = out + ROW * k; edge_point(m, b[i].side, b[i].s, 0, p);
+        if (!proj(cam, &E[0], p, q, &z)) continue;
+        double p0 = q[0] * b[i].nx + q[1] * b[i].ny, d = at(m, b[i].side, b[i].s, 0), g[3];
+        o[0] = CODE[b[i].side]; o[1] = b[i].s; o[2] = b[i].off; o[3] = b[i].sig; o[4] = b[i].share; o[5] = b[i].step;
+        point(m, b[i].s, d + .01, g); g[2] = p[2]; if (!proj(cam, &E[0], g, r, &zz)) continue;
+        o[6] = (r[0] * b[i].nx + r[1] * b[i].ny - p0) / .01;
+        memcpy(g, p, sizeof g); g[2] += .01; if (!proj(cam, &E[0], g, r, &zz)) continue;
+        o[7] = (r[0] * b[i].nx + r[1] * b[i].ny - p0) / .01;
+        int bad = 0;
+        for (int j = 0; j < 5; j++) { bad |= !proj(cam, &E[j + 1], p, r, &zz); o[8 + j] = (r[0] * b[i].nx + r[1] * b[i].ny - p0) / eps[j]; }
+        o[13] = z; if (!bad) k++;
+    }
+    return k;
+}
+
+/* Car ahead by its two rear tyres (see sightings.py). img is rows r0..r0+nr of the picture. out: forward distance to the rear axle, metres left
+   of the camera, score, outer edges x (2), row where the tyres meet the road as seen, and as expected. Returns 1 if found. */
+static double mean_row(const double *cs, double a, double b) {
+    int i = a < 0 ? 0 : a > W ? W : (int)a, j = b < 0 ? 0 : b > W ? W : (int)b; return (cs[j] - cs[i]) / (j > i ? j - i : 1);
+}
+int find_car(const uint8_t *img, const uint8_t *mask, int r0, int nr, const Cam *cam, double width, double near, double far, double *out) {
+    double *cs = malloc(sizeof(double) * (W + 1) * nr), *cm = malloc(sizeof(double) * (W + 1) * nr); int found = 0; out[2] = 0;
+    for (int r = 0; r < nr; r++) { double *a = cs + r * (W + 1), *b = cm + r * (W + 1); a[0] = b[0] = 0;
+        for (int i = 0; i < W; i++) { a[i + 1] = a[i] + img[r * W + i]; b[i + 1] = b[i] + mask[r * W + i]; } }
+    double cp = cos(cam->pitch), sp = sin(cam->pitch), tr = tan(cam->roll); static const double ups[3] = {.15, .3, .45};
+    for (double Z = near; Z < far; Z *= 1.012) {
+        double y[5], up5[5] = {ups[0], ups[1], ups[2], -.22, .4}, depth = Z * cp + (cam->h - .3) * sp, px = cam->f / depth, w = width * px;
+        for (int k = 0; k < 5; k++) { double u = cam->h - up5[k]; y[k] = CY + cam->f * (u * cp - Z * sp) / (Z * cp + u * sp) - r0; }
+        double in = .33 * px > 3 ? .33 * px : 3, gx = .12 * px > 2 ? .12 * px : 2, dx = .015 * px > .5 ? .015 * px : .5;
+        for (double x = 20; x + w < W - 20; x += dx) {
+            double total = 0, worst = 1e9, dark = 0; int ok = 1;
+            for (int k = 0; k < 3 && ok; k++) {
+                int a = (int)nearbyint(y[k] + (x - CX) * tr), b = (int)nearbyint(y[k] + (x + w - CX) * tr);
+                if (a < 0 || b < 0 || a >= nr || b >= nr) { ok = 0; break; }
+                double *A = cs + a * (W + 1), *B = cs + b * (W + 1), li = mean_row(A, x + 1, x + in), ri = mean_row(B, x + w - in, x + w - 1);
+                if (li > 58 || ri > 58) { ok = 0; break; }
+                double c1 = mean_row(A, x - gx - 1, x - 1) - li, c2 = mean_row(B, x + w + 1, x + w + gx + 1) - ri, c = c1 < c2 ? c1 : c2;
+                if (c < 14 || mean_row(cm + a * (W + 1), x - gx, x + in) > 0 || mean_row(cm + b * (W + 1), x + w - in, x + w + gx) > 0) { ok = 0; break; }
+                total += c; if (c < worst) worst = c; if (li > dark) dark = li; if (ri > dark) dark = ri;
+            }
+            if (!ok || total / 3 + worst <= out[2]) continue;
+            int q = (int)nearbyint(y[3] + (x + w / 2 - CX) * tr), b = (int)nearbyint(y[4] + (x + w / 2 - CX) * tr);
+            if (q < 0 || q >= nr || b < 0 || b >= nr || mean_row(cs + q * (W + 1), x + .1 * w, x + .9 * w) < dark + 18 || mean_row(cs + b * (W + 1), x + .25 * w, x + .75 * w) > 80) continue;
+            out[0] = Z; out[1] = -(x + w / 2 - CX) / cam->f * depth; out[2] = total / 3 + worst; out[3] = x; out[4] = x + w; out[6] = y[0] + r0; found = 1;
+        }
+    }
+    if (found) {                       /* going down inside each tyre: first row where dark turns to road */
+        double px = (out[4] - out[3]) / width, best = 1e9; int s0 = (int)(out[6] - r0);
+        for (int t = 0; t < 2; t++) {
+            double a = t ? out[4] - .30 * px : out[3] + .05 * px, b = a + .25 * px, in = 0; int r, n = 0;
+            for (r = s0 - 3; r <= s0; r++) if (r >= 0 && r < nr) { in += mean_row(cs + r * (W + 1), a, b); n++; }
+            in /= n ? n : 1;
+            for (r = s0; r < nr && r < s0 + .5 * px; r++) { double road = mean_row(cs + (r + 4 < nr ? r + 4 : nr - 1) * (W + 1), a, b), v = mean_row(cs + r * (W + 1), a, b); if (v > (in + road) / 2 && road > in + 25) break; }
+            double at = r + r0 - ((a + b) / 2 - CX) * tr; if (r < nr && r < s0 + .5 * px && at < best) best = at;
+        }
+        out[5] = best;
+    }
+    free(cs); free(cm); return found;
+}

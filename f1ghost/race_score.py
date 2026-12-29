@@ -1,0 +1,102 @@
+"""Numbers to judge a whole-race run by: how much is placed, and how well two different cars' cameras agree."""
+import json
+from multiprocessing import Pool
+
+import numpy as np
+
+from . import race
+from . import race_solve as rs
+from .onboard_merge import CAMERA_LEFT
+from .sightings import FOLDER, REAR
+
+SEEN = .3                  # smoother weight above which a picture counts as having placed the car
+MAX_SD = .5                # m: more uncertain than this is not called measured
+
+
+def track(args):
+    """Smoothed track of one car: t, s, d, yaw, roll, sd of d, weight; plus how many pictures there were."""
+    tag, code, start, stop, kw = args
+    c = rs.load(tag, code, start, stop)
+    if c is None:
+        return code, None
+    pick = rs.chain(c, **{k: v for k, v in kw.items() if k in ("link", "window", "brk")})
+    pick = pick[rs.runs(c["t"][c["which"][pick]])]
+    t, m, sd, w = rs.smooth(c, pick, **{k: v for k, v in kw.items() if k in ("paint", "rounds")})
+    pic = c["which"][pick]
+    n = c["rows"][pick][:, 13:16]
+    return code, dict(t=t, s=m[:, 0] + c["s"][pic], ds=m[:, 0], d=m[:, 1], yaw=m[:, 2], pitch=m[:, 3], roll=m[:, 4], sd=sd[:, 1], sds=sd[:, 0], w=w,
+                      v=c["v"][pic], raw=c["rows"][pick][:, 2], score=c["rows"][pick][:, 11], n=n, all_t=c["t"], all_s=c["s"], all_v=c["v"], lost=c["lost"])
+
+
+def tracks(tag, start=-1e9, stop=1e9, workers=8, cars=race.CARS, **kw):
+    with Pool(workers) as pool:
+        return {c: r for c, r in pool.imap_unordered(track, [(tag, c, start, stop, kw) for c in cars]) if r is not None}
+
+
+def at(tr, t, reach=.13):
+    """Pose at time t between placed pictures at most ``reach`` away on both sides; None if there are none."""
+    ok = tr["good"] if "good" in tr else tr.setdefault("good", (tr["w"] >= SEEN) & (tr["sd"] < MAX_SD))
+    ts = tr.setdefault("tg", tr["t"][ok])
+    j = np.searchsorted(ts, t)
+    if j == 0 or j == len(ts) or t - ts[j - 1] > reach or ts[j] - t > reach:
+        return None
+    u = (t - ts[j - 1]) / max(ts[j] - ts[j - 1], 1e-6)
+    if "G" not in tr:
+        tr["G"] = np.column_stack([tr[k][ok] for k in ("s", "d", "yaw", "sd", "v")])
+    return tr["G"][j - 1] * (1 - u) + tr["G"][j] * u
+
+
+def compare(key, tr, rows, least=0.0):
+    """Every automatic sighting against the seen car's own track: rows of (camera, seen, t, distance, along diff, sideways diff, s, z sd)."""
+    lmap = race.race_map(key)
+    L, out = lmap.track.length, []
+    for code, ahead, t, gap, z, left, sc, *_ in rows:
+        if code not in tr or sc < least:
+            continue
+        b = at(tr[code], t)
+        if b is None:
+            continue
+        ha = np.interp(b[0] % L, lmap._arc, lmap._h) + b[2]
+        o = lmap.track.point_at(b[0], b[1])
+        p = o + z * np.array([np.cos(ha), np.sin(ha)]) + left * np.array([-np.sin(ha), np.cos(ha)])
+        s, d = (float(q[0]) for q in lmap.track.project(p[None]))
+        best = None
+        for a in tr:                                      # the car seen is the one that is nearest there (within 9 m along)
+            x = at(tr[a], t) if a != code else None
+            if x is None:
+                continue
+            along = (s - (x[0] - REAR) + L / 2) % L - L / 2
+            side = d - (x[1] - CAMERA_LEFT - REAR * np.sin(x[2]))
+            if abs(along) < 9 and (best is None or np.hypot(along / 4, side) < np.hypot(best[1] / 4, best[2])):
+                best = (a, along, side, x[3])
+        if best:
+            out.append((code, best[0], t, z, best[1], best[2], b[0] % L, float(np.hypot(b[3], best[3]))))
+    return out
+
+
+def coverage(tr, step=.1):
+    """Share of the time from lights-out to the end of the car's race that is placed, per car."""
+    out = {}
+    for c, r in tr.items():
+        ok = (r["w"] >= SEEN) & (r["sd"] < MAX_SD)
+        ts, g = r["t"][ok], np.arange(max(0, r["all_t"][0]), r["all_t"][-1], step)
+        j = np.searchsorted(ts, g)
+        near = np.minimum(np.abs(ts[np.clip(j, 0, len(ts) - 1)] - g), np.abs(ts[np.clip(j - 1, 0, len(ts) - 1)] - g))
+        out[c] = (g, near <= .13)
+    return out
+
+
+def objective(key, tag, log=print, start=-1e9, stop=1e9, tr=None, rows=None, **kw):
+    """share of time placed x share of car-sees-car checks within 0.5 m sideways."""
+    tr = tr or tracks(tag, start, stop, **kw)
+    rows = json.loads((FOLDER / "sightings.json").read_text()) if rows is None else rows
+    cov = coverage(tr)
+    placed = np.concatenate([v[1] for v in cov.values()]).mean()
+    q = compare(key, tr, [r for r in rows if start <= r[2] <= stop])
+    e = np.array([r[5] for r in q])
+    a = np.array([r[4] for r in q])
+    good = np.mean(np.abs(e) < .5)
+    J = placed * good
+    log(f"J {J:.4f} = placed {placed:.4f} x within 0.5 m {good:.4f} | sideways n {len(e)} median {np.median(e):+.3f} |.| {np.median(np.abs(e)):.3f} "
+        f"p90 {np.percentile(np.abs(e), 90):.2f} >1.5 m {np.mean(np.abs(e) > 1.5):.1%} | along median {np.median(a):+.2f} |.| {np.median(np.abs(a)):.2f}", flush=True)
+    return dict(J=J, placed=placed, within=good, n=len(e), median_abs=float(np.median(np.abs(e))), p90=float(np.percentile(np.abs(e), 90))), tr, q

@@ -73,6 +73,13 @@ class Fitter:
                      len(q), q.ctypes.data_as(ct.POINTER(ct.c_int)), sides, ct.c_double(min_white), int(score), _p(out))
         return out
 
+    def rows(self, img, x, search, min_white=165.0):
+        """Edge points near pose ``x`` with derivatives (see fast.c, observe_rows)."""
+        out, x = np.empty((210, 14)), np.ascontiguousarray(x, float)
+        img = np.ascontiguousarray(img)
+        n = LIB.observe_rows(_p(img, _U), _p(self.mask, _U), ct.byref(self.cam), ct.byref(self.map), _p(x), int(search), ct.c_double(min_white), _p(out))
+        return out[:n].copy()
+
 
 def min_rgb(buf):
     a = np.frombuffer(buf, np.uint8)

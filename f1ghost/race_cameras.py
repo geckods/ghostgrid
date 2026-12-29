@@ -7,7 +7,7 @@ import numpy as np
 from scipy.optimize import minimize
 
 from . import channels as ch
-from . import line_map, race
+from . import race
 from .fast import PARTS, Fitter
 from .onboard import Camera, car_mask
 from .onboard_track import CAMERA, MIN_SIDE
@@ -64,7 +64,7 @@ def solve(fit, pics, free, start):
 
 def one(args):
     key, code = args
-    lmap = line_map.load(key)
+    lmap = race.race_map(key)
     feed = race.Feed(key, code, lmap)
     fit = Fitter(lmap, CAMERA, car_mask())
     parts = []
