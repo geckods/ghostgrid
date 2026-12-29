@@ -60,7 +60,12 @@ def compare(key, tr, rows, least=0.0):
         o = lmap.track.point_at(b[0], b[1])
         p = o + z * np.array([np.cos(ha), np.sin(ha)]) + left * np.array([-np.sin(ha), np.cos(ha)])
         s, d = (float(q[0]) for q in lmap.track.project(p[None]))
+        if not float(lmap.at(-1, s, 0)) - 2.5 < d < float(lmap.at(1, s, 0)) + 2.5:
+            continue                                      # beside the road: a billboard, not a car
         best = None
+        if any(a != code and at(tr[a], t) is None and tr[a]["all_t"][0] <= t <= tr[a]["all_t"][-1]
+               and abs((s + REAR - np.interp(t, tr[a]["all_t"], tr[a]["all_s"]) + L / 2) % L - L / 2) < 9 for a in tr):
+            continue                                      # an unplaced car is near: whose tyres these are is not certain
         for a in tr:                                      # the car seen is the one that is nearest there (within 9 m along)
             x = at(tr[a], t) if a != code else None
             if x is None:

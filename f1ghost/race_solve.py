@@ -9,12 +9,12 @@ from . import channels as ch
 from . import race
 from .fast import LIB, PARTS, _p
 
-# chain: sideways noise (m), sideways speed noise (m/s), extra yaw rate (rad/s), pitch/roll noise and its growth
-LINK = np.array([.25, 1.5, .0, .006, .012])
-WINDOW, BREAK = 2.0, 15.0
-PAINT = .10                       # weight of the paint's information: neighbouring edge points are not independent
+# chain: sideways noise (m), sideways speed noise (m/s), extra yaw rate (rad/s), pitch/roll noise and its growth, along-track noise (m, m/s)
+LINK = np.array([.25, 1.5, .0, .006, .012, .5, 2.0])
+WINDOW, BREAK = 2.0, 60.0
+PAINT = .03                       # weight of the paint's information: neighbouring edge points are not independent
 OU = dict(pitch=(.005, .4), roll=(.011, .4), slip=(.015, .6))        # spread (rad) and memory (s)
-YAW_RATE, FEED = .30, (4.0, 2.5)  # rad/sqrt(s);  m: spread and m/sqrt(s): drift of the feed's place along the track
+YAW_RATE, FEED = .30, (6.0, 1.0)  # rad/sqrt(s);  m: spread and m/sqrt(s): drift of the feed's place along the track
 _I = ct.POINTER(ct.c_int)
 
 
@@ -46,8 +46,9 @@ def chain(c, link=LINK, window=WINDOW, brk=BREAK):
     x = np.ascontiguousarray(c["rows"][:, PARTS["x"]].copy())
     x[:, 0] -= c["s"][pic]
     sc = np.ascontiguousarray(c["rows"][:, PARTS["score"]].copy())
+    sds = np.ascontiguousarray(c["rows"][:, 6].copy())
     back, total = np.empty(n, np.int32), np.empty(n)
-    LIB.best_chain(n, pic.ctypes.data_as(_I), _p(t), _p(v), _p(x), _p(sc), ct.c_double(c["camera"][5]), ct.c_double(window),
+    LIB.best_chain(n, pic.ctypes.data_as(_I), _p(t), _p(v), _p(x), _p(sc), _p(sds), ct.c_double(c["camera"][5]), ct.c_double(window),
                    ct.c_double(brk), _p(np.ascontiguousarray(link, float)), back.ctypes.data_as(_I), _p(total))
     k, out = int(np.argmax(total)), []
     while k >= 0:

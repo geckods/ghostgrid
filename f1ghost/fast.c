@@ -239,7 +239,7 @@ void min_rgb(const uint8_t *rgb, uint8_t *out, long n) {
 
 /* Best sequence of candidate poses. Nodes are sorted by picture; pic = picture number, x = N x 5 (s minus feed, d, yaw, pitch, roll).
    Links up to `window` seconds follow the motion of a car; any longer hole costs `brk` and carries no motion. */
-void best_chain(int N, const int *pic, const double *t, const double *v, const double *x, const double *sc, double yaw0, double window,
+void best_chain(int N, const int *pic, const double *t, const double *v, const double *x, const double *sc, const double *sds, double yaw0, double window,
                 double brk, const double *lk, int *back, double *total) {
     int a = 0, first = 0, bestold = -1;              /* a: first node inside the window; bestold: best node of all earlier pictures */
     for (int k = 0; k < N; k++) {
@@ -255,7 +255,7 @@ void best_chain(int N, const int *pic, const double *t, const double *v, const d
             e = (p[1] - q[1] - vm * sin((p[2] + q[2]) / 2 - yaw0) * dt) / hypot(lk[0], lk[1] * dt + .02 * vm * dt); sum = e * e;
             double dy = p[2] - q[2]; dy -= 2 * M_PI * nearbyint(dy / (2 * M_PI));
             e = dy / (.03 + .35 * dt + lk[2] * dt); sum += e * e;
-            e = (p[0] - q[0]) / (1.5 + 6 * dt); sum += .5 * e * e;
+            e = (p[0] - q[0]) / hypot(lk[5] + lk[6] * dt, .7 * hypot(sds[k], sds[j])); sum += .5 * e * e;
             double g = dt < 1 ? sqrt(dt) : 1;
             e = (p[3] - q[3]) / (lk[3] + lk[4] * g); sum += e * e;
             e = (p[4] - q[4]) / (lk[3] + lk[4] * g); sum += e * e;
