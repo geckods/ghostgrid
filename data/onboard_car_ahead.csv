@@ -1,0 +1,10 @@
+# Rear tyres of the car directly ahead, read by eye off the raw gridded frames: outer edges and the road contact row.
+# Every frame of the two hand-read sets where a car ahead is seen square from behind with both tyres clear. FIA 2026 maximum width: 1.90 m.
+frame,x_left,x_right,y_contact
+486,706,865,265
+570,820,958,248
+1794,930,1112,278
+1966,836,1030,290
+2533,834,947,230
+2541,944,1057,233
+2650,871,942,213

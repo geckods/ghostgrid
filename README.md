@@ -6,7 +6,8 @@ track, checks the result against the official lap times, and draws it.
 **Current status: the acceptance test FAILS (0 of 22 drivers), mainly on pit laps.** Ordinary
 laps reproduce to a median 0.05 s. Details below. The Assetto Corsa side is scoped, not built:
 [AC_SIDE.md](AC_SIDE.md). OpenF1 has **no sideways position**; a labelled synthetic model that puts
-battling cars side by side is described in [LATERAL.md](LATERAL.md).
+battling cars side by side is described in [LATERAL.md](LATERAL.md). For **Norris on lap 1** the sideways
+position is now **measured** from onboard video, to about ±0.3 m: [ONBOARD.md](ONBOARD.md).
 
 ## Run it
 
@@ -20,6 +21,7 @@ python3 scripts/ac_align.py                   # optional, needs Assetto Corsa in
 python3 scripts/lateral_evidence.py           # tests behind LATERAL.md; downloads small public files
 python3 scripts/run.py lateral                # synthetic sideways model (after the two above)
 python3 scripts/run.py battle                 # close-up video of lap 11
+python3 scripts/onboard.py all                # measured sideways position from onboard video
 python3 -m unittest discover -s tests -v      # offline tests
 ```
 
@@ -65,7 +67,8 @@ and were dropped (totals over all cars).
    to the per-5 m median of all cars' moving samples, five times, and lightly smoothed.
 2. **Timeline.** Each sample is projected to `(s, offset)`. Interpolation is **along cumulative
    track distance** (monotone cubic), not in x/y. Holes longer than 1 s are left empty.
-3. **Start line.** One constant for the whole race: the circular median of where cars were at
+3. **Start line.** (The onboard video suggests this is about 215 m past the painted line; see
+   [ONBOARD.md](ONBOARD.md).) One constant for the whole race: the circular median of where cars were at
    OpenF1's `date_start` (1320 lap starts).
 4. **Verify.** A lap time is the difference between two line crossings in the exported CSV.
 
@@ -177,7 +180,7 @@ It checks one point per lap. Two further checks, also printed by `verify`:
 ## Code
 
 `f1ghost/`: `fetch`, `session`, `centerline`, `timeline`, `pipeline`, `verify`, `render`,
-`transform`, `ac_files`, `lateral`, `battle`. Tests cover the transform fit, projection, centreline outlier rejection, distance
+`transform`, `ac_files`, `lateral`, `battle`, `line_map`, `onboard*`. Tests cover the transform fit, projection, centreline outlier rejection, distance
 interpolation, gap handling and the start/finish wrap. They do not cover `fetch`, `render` or the
 verify report.
 

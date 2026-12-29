@@ -11,6 +11,7 @@ from .onboard import CX, CY, Camera, fit_frame, pose_axes
 from .session import output_dir
 
 HAND = Path(__file__).resolve().parents[1] / "data" / "onboard_hand_readings.csv"
+CARS = HAND.with_name("onboard_car_ahead.csv")
 SIDE = {"left": 1, "right": -1, "pit": 2}
 
 
@@ -73,6 +74,37 @@ def summary(e):
                 p90_abs=round(float(np.percentile(np.abs(e), 90)), 3), max_abs=round(float(np.abs(e).max()), 3))
 
 
+def run_calibrate(key, log=print, frames=120, evaluations=70):
+    """Refit focal length, distortion, height, pitch and roll on frames that show both lines."""
+    from scipy.optimize import minimize
+    clip = ot.Clip(key)
+    fit = [r for r in load_frames(key) if "x" in r and min(r["n_left"], r["n_right"]) >= ot.MIN_SIDE and r["frame"] > 430]
+    fit = fit[::max(1, len(fit) // frames)]
+    ot._init(clip)
+    c = ot.CAMERA
+    first = np.array([c.f / 1000, c.k1 * 10, c.h, c.pitch * 10, c.roll * 10])
+    steps = np.vstack([np.zeros(5), np.diag([.05, -.3, .05, .08, .05])])
+    with Pool(ot.WORKERS) as pool:
+        for name, part in (("even", fit[::2]), ("odd", fit[1::2])):
+            def cost(q):
+                cam = (q[0] * 1000, q[1] / 10, q[2], q[3] / 10, q[4] / 10)
+                return sum(pool.map(_calib_cost, [(r, cam) for r in part], chunksize=4))
+            r = minimize(cost, first, method="Nelder-Mead", options=dict(maxfev=evaluations, initial_simplex=first + steps))
+            log(f"{name} {len(part)} frames: f {r.x[0] * 1000:.0f}  k1 {r.x[1] / 10:.4f}  height {r.x[2]:.3f}  "
+                f"pitch {r.x[3] / 10:.4f}  roll {r.x[4] / 10:.4f}   cost {cost(first):.0f} -> {r.fun:.0f}")
+
+
+def _calib_cost(job):
+    r, cam = job
+    clip = ot._clip
+    x, cov, obs, res, _ = fit_frame(clip.img[r["frame"]], clip.mask, Camera(*cam), clip.map, r["x"],
+                                    np.array([2, 1.5, .08, .008, .008]), (14, 9))
+    if cov is None:
+        return 40.0
+    n = obs[:, 8].sum()
+    return float(30 * (obs[:, 8] * np.minimum(res ** 2, 9)).sum() / n + (x[3] / .008) ** 2 + (x[4] / .008) ** 2 - .5 * min(n, 40))
+
+
 def run_check(key, log=print):
     clip, rows = ot.Clip(key), load_frames(key)
     ot._init(clip)
@@ -91,6 +123,13 @@ def run_check(key, log=print):
             t = "gap" if h["tracker"] is None else f"{h['tracker']:6.2f}  diff {h['hand'] - h['tracker']:+.2f}"
             log(f"   {h['frame']:5d} {h['line']:5s} hand {h['hand']:6.2f}  tracker {t}")
 
+    widths = []
+    for c in csv.DictReader(line for line in CARS.open() if line[0] != "#"):
+        a, b = (flat_ground(clip.camera, float(c[k]), float(c["y_contact"])) for k in ("x_left", "x_right"))
+        widths.append((int(c["frame"]), float(a[0]), float(a[1] - b[1])))
+    report["car_ahead_width"] = [dict(frame=f, ahead_m=round(z, 1), width_m=round(w, 2)) for f, z, w in widths]
+    log("car ahead, true width 1.90 m at most: " + ", ".join(f"{w:.2f} m at {z:.0f} m" for _, z, w in widths))
+
     both = [r for r in fit if min(r["n_left"], r["n_right"]) >= ot.MIN_SIDE]
     with Pool(ot.WORKERS) as pool:
         ones = pool.map(_one_side, both, chunksize=8)
@@ -102,6 +141,23 @@ def run_check(key, log=print):
         if q.sum() > 10:
             report[f"one_line_far_{lo}_{hi}m"] = summary(gap[q, 0])
             log(f"   farther line {lo}-{hi} m away: {summary(gap[q, 0])}")
+
+    from .onboard_merge import FLOOR, SLOPE, frame_table
+    z = []
+    for _, (a, b) in ones:
+        if a and b:
+            z.append((a[0] - b[0]) / np.hypot(np.hypot(FLOOR, SLOPE * a[1]), np.hypot(FLOOR, SLOPE * b[1])))
+    z = np.abs(z)
+    report["sigma_coverage"] = dict(within_1=round(float((z < 1).mean()), 3), within_2=round(float((z < 2).mean()), 3))
+    log(f"left-only vs right-only in units of the stated sigma: {report['sigma_coverage']} (ideal .68 / .95)")
+    tab = frame_table(clip, rows)
+    odd = dict(zip(tab["frame"].tolist(), tab["suspect"].tolist()))
+    for flag in (False, True):
+        e = [h["hand"] - h["tracker"] for h in hand if h["tracker"] is not None and odd[h["frame"]] == flag]
+        if e:
+            report["hand_suspect" if flag else "hand_clean"] = summary(e)
+            log(f"hand readings in {'suspect' if flag else 'clean'} stretches: {summary(e)}")
+    log(f"suspect frames: {int(tab['suspect'].sum())} of {len(fit)}")
 
     f = np.array([r["frame"] for r in fit])
     d, yaw = np.array([r["x"][1] for r in fit]), np.array([r["x"][2] for r in fit])
@@ -122,3 +178,17 @@ def run_check(key, log=print):
     report["parked"] = dict(n=len(parked), d=round(float(np.median(parked)), 2), spread=round(float(np.ptp(parked)), 2))
     log(f"parked on the grid: {report['parked']}")
     (output_dir(key) / "onboard_check.json").write_text(json.dumps(dict(report, hand=hand), indent=1))
+
+
+def run_controls(key, log=print, step=12):
+    """Track with a deliberately wrong map or picture. A method that reads the road should do much worse."""
+    base = None
+    for name, shift, mirror in (("true", 0, False), ("mirrored picture", 0, True),
+                                ("map moved +700 m", 700, False), ("map moved -1500 m", -1500, False)):
+        clip = ot.Clip(key, shift=shift)
+        if mirror:
+            clip.img, clip.mask = clip.img[:, :, ::-1], clip.mask[:, ::-1]
+        path, res = ot.track(clip, step=step, dense=False, log=lambda *a: None)
+        total = sum(h["score"] for h in path.values())
+        base = base or total
+        log(f"{name:18s} {len(path)}/{len(res)} frames accepted, total score {total:.0f} ({100 * total / base:.0f} %)")

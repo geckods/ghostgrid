@@ -7,6 +7,9 @@ moments. I built a model on those two facts. **The sideways distances in it are 
 
 If you want real sideways positions, the realistic route is video of specific battles (route 8).
 
+**Update:** route 8 has since been carried out for Norris on lap 1; see [ONBOARD.md](ONBOARD.md). It measured
+the position to about ±0.3 m and showed that the model below had Norris in the wrong grid column.
+
 Labels used throughout:
 
 - **MEASURED**: read from a sensor feed or official record.

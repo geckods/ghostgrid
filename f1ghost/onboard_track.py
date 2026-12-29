@@ -24,12 +24,13 @@ MIN_SIDE = 4.0        # weighted edge points a line needs before it counts as se
 
 
 def video_times():
-    path = VIDEO.parent / "pts.txt"
+    """Time of every frame that decodes (the clip's last packet does not)."""
+    path = VIDEO.parent / "frame_times.txt"
     if not path.exists():
         raw = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
-                              "packet=pts_time", "-of", "csv=p=0", str(VIDEO)],
+                              "frame=best_effort_timestamp_time", "-of", "csv=p=0", str(VIDEO)],
                              stdout=subprocess.PIPE, check=True).stdout.decode()
-        path.write_text("\n".join(sorted(raw.replace(",", "").split(), key=float)))
+        path.write_text("\n".join(raw.replace(",", "").split()))
     return np.loadtxt(path)
 
 
