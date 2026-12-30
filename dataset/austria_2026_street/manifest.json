@@ -6,43 +6,43 @@
  "along_the_road": {
   "feed_late_s": {
    "NOR": 0.357,
-   "VER": 0.387,
+   "VER": 0.386,
    "PIA": 0.379,
-   "HAD": 0.422,
+   "HAD": 0.423,
    "ANT": 0.415,
    "BOR": 0.371,
    "GAS": 0.432,
    "LEC": 0.398,
    "HAM": 0.401,
    "RUS": 0.403,
-   "LAW": 0.391,
+   "LAW": 0.392,
    "LIN": 0.464,
    "HUL": 0.387,
    "BEA": 0.449,
-   "COL": 0.386,
-   "OCO": 0.462,
+   "COL": 0.385,
+   "OCO": 0.461,
    "ALB": 0.368,
    "ALO": 0.316,
    "STR": 0.337,
    "SAI": 0.387,
-   "PER": 0.411,
-   "BOT": 0.437
+   "PER": 0.413,
+   "BOT": 0.44
   },
   "moved_median_m": 0.13,
-  "moved_95_m": 2.46,
-  "places_of_the_feed": 382951,
+  "moved_95_m": 2.48,
+  "places_of_the_feed": 382949,
   "picture_error_m": [
    0.15,
    0.2,
-   1.21
+   1.25
   ]
  },
  "distances_between_cars": {
-  "distances": 12184,
-  "scatter_m": 1.457,
+  "distances": 12317,
+  "scatter_m": 1.453,
   "scatter_held_out_m": 1.259,
   "moved_m": [
-   0.46,
+   0.45,
    2.17
   ]
  },
@@ -50,12 +50,12 @@
   "NOR": 4.0,
   "VER": 16.7,
   "PIA": 41.8,
-  "HAD": 23.6,
+  "HAD": 22.8,
   "ANT": 21.2,
   "BOR": 1.1,
   "GAS": 0.5,
-  "LEC": 157.2,
-  "HAM": 71.6,
+  "LEC": 157.7,
+  "HAM": 71.9,
   "RUS": 2.7,
   "LAW": 0.9,
   "LIN": 1.6,
@@ -70,65 +70,65 @@
  "cars": {
   "NOR": {
    "samples": 52355,
-   "measured": 0.9693,
-   "inferred": 0.018,
-   "gap": 0.0126,
+   "measured": 0.9692,
+   "inferred": 0.0181,
+   "gap": 0.0127,
    "source": {
     "both": 0.7883,
-    "map": 0.0525,
-    "map_not_paint": 0.053,
+    "map": 0.0526,
+    "map_not_paint": 0.0529,
     "other_car": 0.0007,
-    "paint": 0.0928
+    "paint": 0.0927
    }
   },
   "VER": {
    "samples": 52054,
-   "measured": 0.8996,
-   "inferred": 0.0315,
-   "gap": 0.0689,
+   "measured": 0.8997,
+   "inferred": 0.0314,
+   "gap": 0.0688,
    "source": {
-    "both": 0.6472,
+    "both": 0.6475,
     "map": 0.1319,
     "map_not_paint": 0.0557,
     "other_car": 0.0025,
-    "paint": 0.0938
+    "paint": 0.0935
    }
   },
   "PIA": {
    "samples": 52257,
    "measured": 0.8504,
-   "inferred": 0.0538,
+   "inferred": 0.0539,
    "gap": 0.0958,
    "source": {
-    "both": 0.5326,
-    "map": 0.1335,
-    "map_not_paint": 0.0436,
+    "both": 0.5328,
+    "map": 0.1336,
+    "map_not_paint": 0.044,
     "other_car": 0.0065,
-    "paint": 0.1878
+    "paint": 0.1873
    }
   },
   "HAD": {
    "samples": 52334,
-   "measured": 0.7854,
-   "inferred": 0.0401,
-   "gap": 0.1745,
+   "measured": 0.7856,
+   "inferred": 0.0403,
+   "gap": 0.1741,
    "source": {
-    "both": 0.5853,
-    "map": 0.0815,
-    "map_not_paint": 0.0389,
+    "both": 0.5857,
+    "map": 0.082,
+    "map_not_paint": 0.039,
     "other_car": 0.0044,
-    "paint": 0.1155
+    "paint": 0.1147
    }
   },
   "ANT": {
    "samples": 52059,
-   "measured": 0.6993,
-   "inferred": 0.0225,
-   "gap": 0.2781,
+   "measured": 0.6996,
+   "inferred": 0.0224,
+   "gap": 0.278,
    "source": {
-    "both": 0.5537,
+    "both": 0.5539,
     "map": 0.0614,
-    "map_not_paint": 0.0331,
+    "map_not_paint": 0.033,
     "other_car": 0.0041,
     "paint": 0.0696
    }
@@ -141,212 +141,212 @@
    "source": {
     "both": 0.7984,
     "map": 0.0603,
-    "map_not_paint": 0.0439,
+    "map_not_paint": 0.0441,
     "other_car": 0.0002,
-    "paint": 0.0931
+    "paint": 0.0928
    }
   },
   "GAS": {
    "samples": 52432,
-   "measured": 0.9728,
-   "inferred": 0.0196,
-   "gap": 0.0076,
+   "measured": 0.9738,
+   "inferred": 0.019,
+   "gap": 0.0073,
    "source": {
-    "both": 0.7786,
-    "map": 0.0517,
-    "map_not_paint": 0.0513,
+    "both": 0.7792,
+    "map": 0.0511,
+    "map_not_paint": 0.0514,
     "other_car": 0.0,
-    "paint": 0.1108
+    "paint": 0.111
    }
   },
   "LEC": {
    "samples": 52496,
-   "measured": 0.8375,
-   "inferred": 0.045,
-   "gap": 0.1176,
+   "measured": 0.8373,
+   "inferred": 0.0455,
+   "gap": 0.1173,
    "source": {
-    "both": 0.6015,
-    "map": 0.0431,
-    "map_not_paint": 0.0474,
+    "both": 0.6017,
+    "map": 0.0438,
+    "map_not_paint": 0.0475,
     "other_car": 0.0242,
-    "paint": 0.1662
+    "paint": 0.1656
    }
   },
   "HAM": {
    "samples": 52308,
-   "measured": 0.9548,
-   "inferred": 0.0243,
+   "measured": 0.955,
+   "inferred": 0.0241,
    "gap": 0.0209,
    "source": {
-    "both": 0.7385,
-    "map": 0.0509,
-    "map_not_paint": 0.0444,
-    "other_car": 0.007,
-    "paint": 0.1384
+    "both": 0.7388,
+    "map": 0.0508,
+    "map_not_paint": 0.0443,
+    "other_car": 0.0071,
+    "paint": 0.1382
    }
   },
   "RUS": {
    "samples": 52038,
-   "measured": 0.8738,
-   "inferred": 0.0271,
-   "gap": 0.0991,
+   "measured": 0.8741,
+   "inferred": 0.0273,
+   "gap": 0.0985,
    "source": {
-    "both": 0.5459,
-    "map": 0.0626,
-    "map_not_paint": 0.0829,
+    "both": 0.5464,
+    "map": 0.0628,
+    "map_not_paint": 0.0831,
     "other_car": 0.0003,
-    "paint": 0.2092
+    "paint": 0.2089
    }
   },
   "LAW": {
    "samples": 52190,
-   "measured": 0.9768,
-   "inferred": 0.0169,
-   "gap": 0.0063,
+   "measured": 0.9769,
+   "inferred": 0.0176,
+   "gap": 0.0056,
    "source": {
-    "both": 0.798,
-    "map": 0.0496,
-    "map_not_paint": 0.0503,
+    "both": 0.7986,
+    "map": 0.0505,
+    "map_not_paint": 0.0509,
     "other_car": 0.0002,
-    "paint": 0.0956
+    "paint": 0.0942
    }
   },
   "LIN": {
    "samples": 52228,
-   "measured": 0.9047,
-   "inferred": 0.0677,
-   "gap": 0.0276,
+   "measured": 0.9052,
+   "inferred": 0.0675,
+   "gap": 0.0273,
    "source": {
-    "both": 0.5566,
-    "map": 0.295,
-    "map_not_paint": 0.0512,
+    "both": 0.5568,
+    "map": 0.2951,
+    "map_not_paint": 0.0514,
     "other_car": 0.0001,
-    "paint": 0.0694
+    "paint": 0.0693
    }
   },
   "HUL": {
    "samples": 52425,
-   "measured": 0.9374,
-   "inferred": 0.0483,
-   "gap": 0.0143,
+   "measured": 0.9375,
+   "inferred": 0.0485,
+   "gap": 0.0141,
    "source": {
     "both": 0.6605,
-    "map": 0.1069,
-    "map_not_paint": 0.1406,
+    "map": 0.107,
+    "map_not_paint": 0.1407,
     "other_car": 0.0002,
-    "paint": 0.0774
+    "paint": 0.0775
    }
   },
   "BEA": {
    "samples": 52666,
-   "measured": 0.7164,
-   "inferred": 0.1572,
-   "gap": 0.1265,
+   "measured": 0.7165,
+   "inferred": 0.1571,
+   "gap": 0.1264,
    "source": {
-    "both": 0.4589,
+    "both": 0.459,
     "map": 0.2708,
-    "map_not_paint": 0.0624,
+    "map_not_paint": 0.0623,
     "other_car": 0.0017,
-    "paint": 0.0798
+    "paint": 0.0797
    }
   },
   "COL": {
    "samples": 52696,
-   "measured": 0.8682,
-   "inferred": 0.0949,
-   "gap": 0.0369,
+   "measured": 0.868,
+   "inferred": 0.0952,
+   "gap": 0.0368,
    "source": {
-    "both": 0.5716,
-    "map": 0.2963,
+    "both": 0.5717,
+    "map": 0.2967,
     "map_not_paint": 0.0266,
     "other_car": 0.0003,
-    "paint": 0.0684
+    "paint": 0.068
    }
   },
   "OCO": {
    "samples": 52296,
-   "measured": 0.9597,
-   "inferred": 0.0318,
+   "measured": 0.9605,
+   "inferred": 0.0311,
    "gap": 0.0085,
    "source": {
     "both": 0.7302,
-    "map": 0.0857,
-    "map_not_paint": 0.0812,
+    "map": 0.085,
+    "map_not_paint": 0.0818,
     "other_car": 0.0004,
-    "paint": 0.094
+    "paint": 0.0942
    }
   },
   "ALB": {
    "samples": 52317,
-   "measured": 0.9524,
-   "inferred": 0.0257,
-   "gap": 0.0218,
+   "measured": 0.9527,
+   "inferred": 0.0263,
+   "gap": 0.021,
    "source": {
-    "both": 0.7452,
-    "map": 0.0676,
-    "map_not_paint": 0.0452,
+    "both": 0.7459,
+    "map": 0.0688,
+    "map_not_paint": 0.0456,
     "other_car": 0.0002,
-    "paint": 0.1199
+    "paint": 0.1184
    }
   },
   "ALO": {
    "samples": 52087,
    "measured": 0.9684,
-   "inferred": 0.0214,
-   "gap": 0.0102,
+   "inferred": 0.0221,
+   "gap": 0.0095,
    "source": {
-    "both": 0.7619,
-    "map": 0.0581,
-    "map_not_paint": 0.0599,
-    "paint": 0.1099
+    "both": 0.7625,
+    "map": 0.0588,
+    "map_not_paint": 0.0597,
+    "paint": 0.1095
    }
   },
   "STR": {
    "samples": 34945,
-   "measured": 0.9687,
-   "inferred": 0.0232,
-   "gap": 0.0081,
+   "measured": 0.9686,
+   "inferred": 0.0236,
+   "gap": 0.0078,
    "source": {
-    "both": 0.7799,
-    "map": 0.0567,
-    "map_not_paint": 0.0621,
-    "paint": 0.0931
+    "both": 0.7803,
+    "map": 0.0571,
+    "map_not_paint": 0.0623,
+    "paint": 0.0925
    }
   },
   "SAI": {
    "samples": 18187,
-   "measured": 0.9393,
-   "inferred": 0.035,
-   "gap": 0.0257,
+   "measured": 0.939,
+   "inferred": 0.0349,
+   "gap": 0.0261,
    "source": {
-    "both": 0.6922,
-    "map": 0.063,
-    "map_not_paint": 0.0631,
-    "paint": 0.156
+    "both": 0.6925,
+    "map": 0.0629,
+    "map_not_paint": 0.063,
+    "paint": 0.1554
    }
   },
   "PER": {
    "samples": 3273,
-   "measured": 0.9334,
-   "inferred": 0.0412,
-   "gap": 0.0254,
+   "measured": 0.9386,
+   "inferred": 0.0416,
+   "gap": 0.0199,
    "source": {
-    "both": 0.6624,
-    "map": 0.084,
-    "map_not_paint": 0.084,
-    "paint": 0.1442
+    "both": 0.6615,
+    "map": 0.0889,
+    "map_not_paint": 0.0859,
+    "paint": 0.1439
    }
   },
   "BOT": {
    "samples": 1811,
-   "measured": 0.9453,
-   "inferred": 0.0364,
-   "gap": 0.0182,
+   "measured": 0.9531,
+   "inferred": 0.0282,
+   "gap": 0.0188,
    "source": {
-    "both": 0.5687,
-    "map": 0.0922,
-    "map_not_paint": 0.106,
-    "paint": 0.2148
+    "both": 0.5726,
+    "map": 0.0845,
+    "map_not_paint": 0.1104,
+    "paint": 0.2137
    }
   }
  },
