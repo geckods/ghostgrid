@@ -58,7 +58,7 @@ def load(folder, code):
     if not parts:
         return None
     r = np.vstack(parts)
-    r[r[:, 18] == 5, 18] = 0                            # a car's own lens above the driver is still the top camera
+    r[r[:, 18] >= 5, 18] = 0                            # a car's own lens above the driver is still the top camera
     return r[np.unique(np.round(r[:, 0], 3), return_index=True)[1]]
 
 
@@ -88,8 +88,9 @@ def place(r, road, length, ground=None):
     return np.column_stack([q[:, 0], s, d, yaw, q[:, 14], h, cam])[ok]
 
 
-def middle(A, offsets):
-    """From the camera to the car's middle. The visor turns with the head, so there the direction of travel gives the car's heading."""
+def middle(A, offsets, ahead=(0, 0, 0, 0)):
+    """From the camera to the car's middle, and along the car to where the top camera would be (``ahead``: m to add). The visor turns with
+    the head, so there the direction of travel gives the car's heading."""
     A = A.copy()
     for k in range(len(CAMERAS)):
         w = np.flatnonzero(A[:, 6] == k)
@@ -100,6 +101,7 @@ def middle(A, offsets):
             ds, dd, dt = A[b, 1] - A[a, 1], A[b, 2] - A[a, 2], A[b, 0] - A[a, 0]
             A[w, 3] = np.where((ds > 1) & (dt < 1), np.arctan2(dd, np.maximum(ds, 1)), 0)
         A[w, 2] -= offsets[k] * np.cos(A[w, 3])
+        A[w, 1] += ahead[k]
     return A
 
 
@@ -117,10 +119,12 @@ def switches(A, reach=1.2, wait=1.6):
 
 
 def offsets(circuit, code):
-    """Metres left of the car's middle of each camera: the fixed one, and what the camera changes said about the others."""
+    """Metres left of the car's middle of each camera (the fixed one, and what the cars behind said about the others: ``offsets.json``), metres
+    to add along the car, and the uncertainty of the offset. A camera that is not in the file gives no sideways place."""
     p = circuit.work / "offsets.json"
     known = json.loads(p.read_text()) if p.exists() else {}
-    return [CAMERA_LEFT] + [known.get(code, {}).get(k, known.get("all", {}).get(k, np.nan)) for k in CAMERAS[1:]]
+    get = lambda k, d: known.get(code, {}).get(k, known.get("all", {}).get(k, d))  # noqa: E731
+    return [CAMERA_LEFT] + [get(k, np.nan) for k in CAMERAS[1:]], [0.] + [get(k + "_ahead", 0.) for k in CAMERAS[1:]], np.array([0.] + [get(k + "_sigma", 0.) for k in CAMERAS[1:]])
 
 
 def clean(A):
@@ -201,8 +205,8 @@ def table(args):
         r = r[np.lexsort((-r[:, 14], np.round(r[:, 0], 2)))]
         r = r[np.unique(np.round(r[:, 0], 2), return_index=True)[1]]
     own = offsets(circuit, code)
-    A = clean(middle(A, own))
-    A = A[np.isfinite(A[:, 2])]                         # a camera whose distance from the middle is not known gives no sideways place
+    A = middle(A, *own[:2])
+    A = clean(A[np.isfinite(A[:, 2])])                  # a camera whose distance from the middle is not known gives no sideways place
     end = min(circuit.end(code), stop)
     t = np.arange(0, end, 1 / RATE)
     n = len(t)
@@ -237,7 +241,7 @@ def table(args):
     s = np.where(none, rough, val[:, 0])
     v = np.gradient(s, t) if n > 2 else np.zeros(n)
     v[none | np.roll(none, 1) | np.roll(none, -1)] = np.nan
-    sig = np.where(none, np.nan, np.hypot(sigma(val[:, 3]) * np.where((s % road.length > weak[0]) & (s % road.length < weak[1]), 2, 1), spread))
+    sig = np.where(none, np.nan, np.hypot(sigma(val[:, 3]) * np.where((s % road.length > weak[0]) & (s % road.length < weak[1]), 2, 1), np.hypot(spread, own[2][np.maximum(cam, 0)])))
     return code, dict(t=t, s=s, d=val[:, 1], cam=cam, yaw=val[:, 2], points=val[:, 3], basis=basis, reason=reason, sigma=sig, v=v, height=high,
                       pictures=len(r), used=len(A))
 

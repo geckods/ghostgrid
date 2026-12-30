@@ -68,6 +68,21 @@ class Street(unittest.TestCase):
             self.assertEqual(list(got["basis"]), ["measured", "gap"])
             self.assertAlmostEqual(got["lateral_offset_m"][0], -5.38)
 
+    def test_merge_says_where_each_value_comes_from(self):
+        from f1ghost import street_merge
+        grid = np.arange(0, 1000, 5.0)
+        tie = dict(grid=grid, side=0 * grid + .5, along=0 * grid, length=1000.0, feed=1000.0)
+        a = lambda b, d: dict(t_s="0.0", dist_m="1100.0", lateral_offset_m=d, heading_rad="0.01" if d else "", sigma_m="0.1" if d else "", basis=b, gap_reason="", camera="top")  # noqa: E731
+        b = lambda b, d, route="track": dict(dist_m="1100.0", lateral_offset_m=d, heading_rad="0.03" if d else "", sigma_m="0.1" if d else "", lateral_basis=b, route=route)  # noqa: E731
+        A = [a("measured", "1.0"), a("measured", "1.0"), a("gap", ""), a("inferred", "1.0"), a("gap", ""), a("measured", "1.0")]
+        B = [b("measured", "1.7"), b("measured", "3.5"), b("measured", "2.0"), b("measured", "2.0"), b("gap", ""), b("measured", "-20", "pit")]
+        m, own = street_merge.merge(A, B, tie)
+        self.assertEqual(list(m["source"]), ["both", "map_not_paint", "paint", "paint", "", "paint"])
+        self.assertEqual(list(m["basis"]), ["measured"] * 4 + ["gap", "measured"])
+        np.testing.assert_allclose(m["d"], [1.6, 1.5, 2.0, 2.0, np.nan, -20])
+        np.testing.assert_allclose(own["d"], [1.1, 1.0, 1.5, 1.5, np.nan, -20.5])
+        self.assertAlmostEqual(m["sig"][1], 1.0)            # half the difference
+
     def test_tie_finds_the_line(self):
         rng, L, F = np.random.default_rng(1), 1000.0, 990.0
         dist, d = rng.uniform(0, 5000, 20000), rng.normal(0, 1, 20000)

@@ -15,13 +15,14 @@ class Circuit:
         if name == "monaco":
             self.key, self.video, self._lights, self.lights_t = monaco.KEY, monaco.VIDEO, monaco.lights(), monaco.LIGHTS_T
             self.codes, self.main, self.laps = monaco.CARS, "HAM31", ("HAM31", "OCO11", "HAD64", "ALO26", "HUL14")
-            self.top = {"GAS": 5}
+            self.top = {"GAS": 5, **dict.fromkeys(("ANT", "BOT", "NOR", "PIA", "RUS"), 7)}
             self.spans = ((0, 5520), (7870, 8800))      # racing; between them the race was stopped
         elif name == "austria":
             from . import channels, race
             self.key, self.video, self.lights_t = 11315, channels.SOURCE, channels.LIGHTS_T
             self._lights = json.loads((channels.WORK / "lights.json").read_text())
             self.codes, self.main, self.laps = race.CARS, "ALO35", ("ALO35", "LAW17", "PIA50", "LEC66", "GAS33")
+            self.top = dict.fromkeys(("ANT", "NOR", "PIA", "RUS", "STR", "VER"), 6)     # 735 to 741 px each, the others 718
             self.spans = ((0, 5300),)
         else:
             raise ValueError(name)

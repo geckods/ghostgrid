@@ -6,21 +6,18 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 19:50 local. Monaco was at t 2,900 of 8,800 then, no failures.
+Written Dec 29, 21:00 local.
 
-- **Banked, Austria (paint method):** second look `r1` in `dataset/austria_2026_race/` (hill climb, pass 8).
+- **Banked, Austria (paint method):** `dataset/austria_2026_race/` (`r1`).
 - **Running (detached). All can be started again with `setsid nohup`; finished stretches are skipped:**
-  1. `work/night2.sh`: Monaco, all pictures (`multi/monaco/pose/`, log `/tmp/pose_monaco.log`), then Austria (`multi/austria/pose/`, log
-     `/tmp/pose_austria.log`). About 40 pictures a second. Marker `multi/NIGHT_DONE`.
-  2. `work/bank2.sh`: cars ahead in ten more windows (`NET_MORE`), a second go at stretches made before the side-pod and visor lenses were known
-     (`REDONE`), the cameras that look back (`pose_rear/`), then `scripts/street_bank.py monaco` and a commit. Marker `multi/monaco/BANKED`, log `/tmp/bank2.log`.
-  3. `work/pit.sh`: Monaco's pit lane against its own map (`multi/monaco/pose_pit/`, log `/tmp/pose_pit.log`).
-  4. `/tmp/mc/rear.py` (log `/tmp/mc/rear3.log`): the map for the cameras that look back, in `/tmp/mc/rear2/`. When it is right, copy `points.npz` to
-     `multi/monaco/map3d/rear/`: `bank2.sh` waits for that file.
-- **Finished:** Monaco tunnel for the whole race (`pose_tunnel/`), Austria's map, Monaco's pit-lane map.
-- **Next:** check the rear map (height spread, walls against the front map); measure how far the side-pod, visor and rear cameras sit from the car's
-  middle (`street_export.switches`, result into `map3d/offsets.json`; without it these cameras give no sideways place);
-  `scripts/street_bank.py austria`, compare with the paint method, choose or merge.
+  1. `work/night2.sh`: Monaco, all pictures (`multi/monaco/pose/`, log `/tmp/pose_monaco.log`, at t 5,000 of 8,800), then Austria (`multi/austria/pose/`, log
+     `/tmp/pose_austria.log`). About 50 pictures a second. Marker `multi/NIGHT_DONE`.
+  2. `work/bank4.sh` (log `/tmp/bank2.log`): when Monaco is through, a second go at old stretches (`REDONE`), tunnel and pit for GAS, then
+     `scripts/street_bank.py monaco` and a commit. Marker `multi/monaco/BANKED`.
+  3. `work/last.sh` (log `/tmp/last.log`): when Austria is through, `scripts/street_bank.py austria` (map and paint merged) and a commit, marker `multi/austria/BANKED`;
+     then, only if it is before 04:15, five Monaco cars again with their own lens, tables and commit, marker `BANKED2`. All done: `multi/LAST_DONE`.
+- **Next:** read the two `score.json`, put the whole-race numbers and the table of situations here (marked "whole race follows"), log the hill-climb pass, decide whether to stop.
+- **Do not repeat:** the rear-camera map. It was built, checked, and is not good enough (see "Cameras, for this method").
 
 ## Facts that differ from the brief (measured)
 
@@ -189,6 +186,30 @@ New detector at 1.90 m. The tyre judge gives better numbers from fewer checks (s
 - **Safety car:** only virtual ones in Austria.
 - **Retirements:** BOT, PER and STR in the pits. SAI stood beside the wall from about t 1740.
 
+### Pass 9: the picture map in Austria, and both methods together
+
+First three stretches (t 0-200 and 1,600-1,700, all cars; the start is the hardest part). One judge, one set of constants, so these numbers can be compared with
+each other but **not** with the rows above.
+
+| | placed | within 0.5 m | median | J |
+|---|---|---|---|---|
+| paint method (`r1`) | 0.962 | 0.573 | 0.403 m | 0.551 |
+| picture map | 0.944 | 0.661 | 0.298 m | 0.624 |
+| **both, merged** | **0.987** | 0.640 | 0.311 m | **0.631** |
+| merged, car straight ahead at 6-22 m | | 0.810 | 0.201 m | |
+
+The paint method's own earlier check gave it 66 % on these stretches, not 57 %. Part of the difference is that its places are carried into the map's frame here, which costs it
+some accuracy. So the paint row is a lower limit, and the gain of the merge over paint (+0.08) an upper one. Merged agrees slightly less than the map alone because it also
+contains the moments that only paint could place, and those are the hard ones.
+
+
+- **Two methods, one answer.** One reads only paint, the other recognises everything in view. On 50,544 shared moments they differ by **0.136 m** (median), 87 % by less than
+  0.5 m, after the shape of the map's reference line was removed (one number for every 5 m of the lap, learned from the same moments).
+- **Where they differ by more than 0.6 m, the map is nearer** to what the cars behind saw: 0.54 m against 0.97 m (only 54 and 55 checks).
+- So the merged table takes the mean where they agree, the map where they do not, and whichever exists otherwise. `source` says which; `difference_m` gives the difference.
+- **A fault of mine on the way:** the first comparison gave the map 1.35 m. My reader took the wrong column of the detector's file as the time. The tests now use the real file layout.
+- The detector's sideways scale was 0.905, fitted on few Monaco cars. Both circuits, each split in halves, ask for 0.94 to 0.99; now 0.965 for both.
+
 ## Which camera views the method has been checked against
 
 | view | state |
@@ -198,7 +219,7 @@ New detector at 1.90 m. The tyre judge gives better numbers from fewer checks (s
 | helmet (visor) | recognised, then **left empty**: it moves with the head, so it has no fixed calibration |
 | nose, side, hand-held, graphics, team logo of a retired car | refused. **No positions attempted** |
 | trackside and helicopter broadcast pictures | **not checked**, not supported |
-| Monaco, forward | **checked** with the picture map (see below) |
+| Monaco: forward, visor, side pod, rear | see "Cameras, for this method" below |
 
 The recogniser, tested on cars it had not learned from: forward 308 of 308, rear 144 of 145, helmet 45 of 80 (most of the others were called
 rear before I added a stricter limit; 10 stayed unknown). On 96 random moments of the season compilation, all 59 it called forward were
@@ -249,7 +270,10 @@ Share of samples, t 0-300 s, all 22 cars:
   ten cars, with contrast evened out and the solution started from the direction of the road. Only 35 independent checks so far: median 0.43 m,
   54 % within 0.5 m. Treat it as about twice as uncertain; `sigma_m` says so.
 - **Not solved:** the first 50 m of the tunnel (camera not yet used to the dark) and s 1,800-1,900 (blinded by the exit). Recorded as gaps.
-- **Not solved:** pictures from other cameras, see below. Reason given in each row.
+- **Not solved:** pictures from cameras that look back or at the driver, see below. Reason given in each row.
+- **Now t 0-4,500 s, all cars:** measured 79.5 %, inferred 5.6 %, gap 14.9 % (9.7 % another camera's picture, 1.3 % known to look back, 2.1 % not consistent, 1.8 % not recognised).
+  Tunnel 36 / 18 / 46 %, everything else 84 / 4 / 12 %. **7,887 checks, 111 pairs: median 0.196 m, 79 % within 0.5 m, 9 % over 1 m**; straight ahead at 6-22 m 0.138 m, 91.5 %;
+  tunnel 63 checks, 0.36 m, 64 %.
 - **Not processed:** t 5,520-7,870, the red flag. Nobody was racing.
 - `s_m` runs 3-4 % long through the tunnel compared with the speed channel. The camera height there (1.05 m) supports the map, not the speed, but this is
   **not established**. It does not affect the sideways number.
@@ -270,8 +294,7 @@ distances from the car's middle to the walls, known for about 70 % of the lap on
   to beat an honest gap. Not tested.
 - **Cost (measured, Austria's map):** no SLAM package was needed. Pictures and matching 17 min on the graphics card, solving 14 min on the processor. Then 40 to 55
   pictures a second, so 3 to 5 h per race.
-- **Merging:** the picture map is a second, separate source. For Austria it is running now and will be compared with the paint positions before
-  anything is merged.
+- **Merging:** done for Austria, and it pays: see "Pass 9" above.
 
 ### Monaco edge cases
 
@@ -301,31 +324,32 @@ car's middle line. The last 0.2 to 0.5 s before the stop, and everything after i
 | side by side (under 5.3 m along the track) | 225 | 69 % | 5 % | 290 | 0.38 m | 57 % |
 | pit lane | 162 | 0 | 0 | 0 | | |
 
-The pit lane is not in the map. Side by side is the weakest situation for the checking detector too, because the other car is cut off by the edge of the picture.
+**Pit lane: solved after this table was made.** It has its own map. 60 to 100 % of the pictures are placed at every stop but one (ANT, t 5,351-5,372, shows the driver), and the camera
+height varies by 0.003 to 0.03 m within a stop. No other car's camera checks the sideways place there, so its accuracy is **not established**.
+
+Side by side is the weakest situation for the checking detector too, because the other car is cut off by the edge of the picture.
 
 ### Cameras, for this method
 
-| view | state |
-|---|---|
-| forward, above the driver | **checked**, 20 cars |
-| rear-facing | not placed. A long share for some cars (GAS most of t 200-3,500; also SAI, HAD, COL, ANT, ALB). Needs its own map |
-| side pod, looking forward (HUL) | **works in a trial, not in the table yet**: 72 and 100 % of pictures placed in two spells of 80 s |
-| visor (OCO, RUS, ALB) | **works in a trial, not in the table yet**: 89 to 100 % placed in five spells of 80 s |
-| facing the driver | no road in view; cannot work |
+"Checked" means: following cars saw this car, and I compared that with the place its own pictures gave. Whole tables, t 0-4,400 s, tunnel left out.
 
-Trial of the other forward-looking cameras (outside the tunnel, each with the best of seven focal lengths and two lens settings):
+| view | lens at 1280 x 720 | state |
+|---|---|---|
+| forward, above the driver | 718 px; five or six cars 731 to 737 px; GAS in Monaco 640 px | **checked**: 7,051 sightings, scatter 0.18 m |
+| visor (OCO, RUS, ALB, LEC) | 850 px | **checked** on OCO and ALB: 203 sightings, scatter 0.20 m, 78 % within 0.5 m. In the table, `camera` = visor |
+| side pod, looking forward (HUL) | 520 px | **weakly checked**: 46 sightings, scatter 0.32 m, 63 %. In the table with 0.3 m added to its error |
+| rear-facing (GAS, COL, SAI, HAD, ANT, ALB, BOT) | about 905 px (Alpine), 1,090 px (others) | **tried, not good enough, left as gaps** |
+| facing the driver, graphics, logo | | no road in view; cannot work |
 
-| camera | focal length | height over the road | spread of the height |
-|---|---|---|---|
-| HUL side pod | 520 px | 0.43-0.45 m | 0.04-0.08 m |
-| OCO, RUS, ALB visor | 850 px | 0.60-0.65 m | 0.06-0.09 m |
+**The rear camera, in numbers.** It got its own map from six laps. About 90 % of GAS's pictures and 50 to 75 % of other cars' are recognised in it, which looks like success. But
+following cars put those cars **1.27 m** (median) away from where the rear pictures did, only 23 % were within 0.5 m, and there was a shift of 2 m along the
+track (151 sightings). Recognised is not the same as placed. A camera that looks back along its own path cannot tell a longer lens from a narrower street, and the
+car's own wing hides the near road. So these samples stay gaps with the reason `rear_camera` or `other_picture`. The cars concerned lose the time they show that camera.
 
-The map gives the place of the *camera*, so a turning head does not spoil it (OCO's looks 10 degrees to the side; the height stays steady). This corrects my
-earlier decision that a helmet view can never give a position. The sideways accuracy of these two is **not checked** yet, and the distance
-of each camera from the car's middle must be measured first.
+**A car's lens must be its own.** Two teams' cars and some others use a slightly longer lens. With the common value their camera height scattered by 0.08-0.14 m in
+Austria (others: 0.04 m). With 737 px it scatters by 0.02-0.04 m, and up to 40 % more points are recognised. In Monaco the same change moves the sideways place by only 0.05 m.
 
-In samples 60 s apart, 84 % of race pictures are the forward view, 1 % were called rear and 15 % unknown. Looking at 42 of the unknown ones, most are
-rear-facing: the recogniser learned Austria's rear pictures and is too strict here.
+The visor camera gives the place of the *camera*, so a turning head does not spoil it. This corrects my earlier decision that a helmet view can never give a position.
 
 ## Monaco: first QA with the paint method (kept for the record; own position now solved, see above)
 
@@ -384,3 +408,9 @@ angle at standstill differs from the one at speed. The width does not have this 
 | network weights downloaded (SuperPoint, LightGlue; SegFormer tried and rejected) | a wall/road labelling network was unusable on these pictures |
 | Monaco t 5,520-7,870 not processed | red flag, cars parked |
 | the time of STR's and LEC's impact read from the speed channel and the pictures | no position feed then |
+| rear-camera pictures of Monaco left as gaps | 1.27 m median error against following cars |
+| visor and side-pod pictures used, moved to the car's middle by one number per camera (`map3d/offsets.json`) | following cars confirm them; the side pod carries 0.3 m extra error |
+| 6 of the matcher's 9 layers; four videos decoded by the processor | 2 mm difference, same share placed; about 1.4 times as fast |
+| own lens for GAS and five others (Monaco), six cars (Austria) | their camera heights showed it |
+| Austria merged: mean if within 0.6 m, else the map | best of the variants tried on the same checks |
+| old Monaco stretches of five cars redone last, or not at all | gains about 0.05 m only |

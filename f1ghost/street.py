@@ -55,7 +55,9 @@ CAMERA = [718.0, 640.5, 359.7, -.005]          # px at 1280 x 720, solved with t
 # so a camera that turns with the head is no problem
 LENSES = [CAMERA, [520.0, 640.5, 359.7, 0.0], [850.0, 640.5, 359.7, -.15],
           [905.0, 640.5, 359.7, -.249], [1090.0, 640.5, 359.7, -.083],                 # looking back: Alpine; the others
-          [640.0, 640.5, 359.7, -.009]]                                                      # GAS in Monaco: a wider lens above the driver
+          [640.0, 640.5, 359.7, -.009],                                                      # GAS in Monaco: a wider lens above the driver
+          [737.0, 640.5, 359.7, .006],                                                       # six cars in Austria: a slightly longer one
+          [731.0, 640.5, 359.7, .004]]                                                       # five cars in Monaco, the same way
 FRONT, BACK = (0, 1, 2), (3, 4)
 
 
@@ -162,7 +164,7 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, m
                         Q.append(X[good])
                     P, Q = np.vstack(P), np.vstack(Q)
                     got = solve_any(P, Q, lens.get(j, lenses(c)[0]), lenses(c)) if len(P) >= 25 else None
-                    return None if got is None else (*got[:2], int(got[2].sum()), len(P), ref[k, len(REFS) // 2], len(np.unique(P[got[2]], axis=0)), got[3], P[got[2]], Q[got[2]])
+                    return None if got is None else (*got[:2], int(got[2].sum()), len(P), ref[k, len(REFS) // 2], len(np.unique(P[got[2]], axis=0)), got[3], P, Q)
                 for k, got in zip(miss, pool.map(one, range(len(miss)))):
                     if got is not None and got[5] >= 25:
                         found[k] = got
@@ -177,7 +179,7 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, m
             for i in range(len(buf)):
                 g = found[i]
                 store.append((t[i], first + step * buf[i][0], *(g[1] if g else [np.nan] * 3), *(g[0].ravel() if g else [np.nan] * 9), g[5] if g else 0, g[3] if g else 0, s0[i], seen_by[i], g[6] if g else -1))
-                if g and g[6] in (1, 2, 3, 4):                      # kept, so that these can be solved again with a better lens
+                if g:                                             # all matches are kept: they can be solved again with a better lens
                     kept.append((first + step * buf[i][0], g[7], g[8]))
                 if g:
                     k = int(np.argmin(np.sum((pm.centre - g[1]) ** 2, 1)))
