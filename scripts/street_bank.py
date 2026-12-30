@@ -119,7 +119,7 @@ def main():
             w = inside(m["t"])
             manifest["cars"][k] = dict(samples=int(w.sum()), **{x: round(float(np.mean(m["basis"][w] == x)), 4) for x in BASES}, source={str(x): round(float(np.mean(m["source"][w] == x)), 4) for x in np.unique(m["source"][w]) if x})
         manifest.update(lap_m=c.length, reference="lateral_offset_m is left of the middle between the white lines; on route pit, of the track's middle as in the paint method's tables",
-                        source=dict(both="mean of picture map and paint method, which agree within 0.6 m", map="picture map alone", map_not_paint="the methods disagree by difference_m; the map's value", paint="paint method alone"))
+                        source=dict(both="picture map and paint method agree within 0.6 m: three parts map, one part paint", map="picture map alone", map_not_paint="the methods disagree by difference_m; the map's value", paint="paint method alone, where it fits the map's path before and after"))
         shown = score["merged"]
     else:
         score, said, clash = judge(c, home / "street", inside)

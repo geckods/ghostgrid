@@ -1,6 +1,6 @@
-"""Austria: the picture map and the paint method as one table. Both measured the same sample and agree: their mean. They disagree: the map
+"""Austria: the picture map and the paint method as one table. Both measured the same sample and agree: three parts map, one part paint. They disagree: the map
 (it was nearer to what the cars behind saw), with half the difference as its error. Only one of them has it: that one, but not the paint method's
-place right beside moments where the map contradicts it (it has locked on another line there). Every sample says which in ``source`` (both / map / map_not_paint / paint). Nothing is filled in. The pit lane stays the paint method's, on its own route.
+place where it does not fit the map's path before and after (it has locked on another line there). Along the road the map's place counts. Every sample says which in ``source`` (both / map / map_not_paint / paint). Nothing is filled in. The pit lane stays the paint method's, on its own route.
 The speed comes from the map's places only: the two methods differ by metres along the track, which would show as jumps."""
 import csv
 import lzma
@@ -11,7 +11,9 @@ from scipy.ndimage import median_filter
 from . import street_tie
 
 AGREE = .6
-BESIDE = 2.0                       # s: a place of the paint method alone is not used this near to a moment where the map contradicts it
+SHARE = .75                        # the map's part of the mean where both agree
+LONE = .6                          # m: what cars seeing cars add to the error the paint method states for itself, where nothing confirms it
+SWERVE = 1.5                       # m/s: a place of the paint method alone may be this much further than AGREE from the map's path before and after it, per second of distance to it
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "route", "lateral_offset_m", "basis", "source", "sigma_m", "to_left_line_m", "to_right_line_m", "heading_rad", "speed_mps", "regime",
           "difference_m", "camera", "gap_reason")
 
@@ -25,16 +27,14 @@ def rows(path):
         return list(csv.DictReader(f))
 
 
-def contradicted(diff):
-    """For every sample: does the nearest earlier or later moment that both methods have, at most ``BESIDE`` away, show them apart?"""
-    n, both = len(diff), np.flatnonzero(np.isfinite(diff))
-    if not len(both):
-        return np.zeros(n, bool)
-    i, out = np.arange(n), np.zeros(n, bool)
-    j = np.searchsorted(both, i)
-    for q, there in ((np.maximum(j - 1, 0), j > 0), (np.minimum(j, len(both) - 1), j < len(both))):
-        out |= there & (np.abs(both[q] - i) <= BESIDE * 10) & (np.abs(diff[both[q]]) > AGREE)
-    return out
+def beside(t, known, value, asked):
+    """(value, distance in s to the nearest known sample) at ``asked`` samples, along the straight line between the known ones."""
+    if not known.any():
+        return np.full(asked.sum(), np.nan), np.full(asked.sum(), np.inf)
+    T, q = t[known], t[asked]
+    j = np.clip(np.searchsorted(T, q), 1, max(len(T) - 1, 1))
+    far = np.minimum(np.abs(q - T[j - 1]), np.abs(q - T[np.minimum(j, len(T) - 1)]))
+    return np.interp(q, T, value[known]), far
 
 
 def merge(map_rows, paint_rows, tie, late=None):
@@ -60,14 +60,23 @@ def merge(map_rows, paint_rows, tie, late=None):
     diff = np.where((ma & mb), a["d"] - b["d"], np.nan)
     mean = ma & mb & (np.abs(diff) <= AGREE)
     apart = ma & mb & ~mean
-    doubt = contradicted(np.where(ba != "gap", a["d"], np.nan) - np.where(bb != "gap", b["d"], np.nan)) & (ba == "gap")
+    t, own = column(A, "t_s"), ma | ia
+    asked = (mb | ib) & ~ma & ~pit
+    way, far = beside(t, own & np.isfinite(a["d"]), a["d"], asked)
+    doubt = np.zeros(n, bool)
+    doubt[asked] = np.abs(b["d"][asked] - way) > AGREE + SWERVE * far                    # it has locked on another line there
     mb, ib = mb & ~doubt, ib & ~doubt
+    if own.any():                                       # along the road the paint method only has the feed: tied to the map's places around
+        free = ~own & ~pit & np.isfinite(b["s"])
+        both = own & np.isfinite(b["s"])
+        if both.any():
+            b["s"] = np.where(own, a["s"], b["s"] + np.where(free, np.interp(t, t[both], (a["s"] - b["s"])[both]), 0))
     one = np.where(ma, 1, np.where(mb, 2, np.where(ia, 1, np.where(ib, 2, 0))))          # whose value: 1 map, 2 paint
     pick = {k: np.where(one == 1, a[k], np.where(one == 2, b[k], np.nan)) for k in a}
-    for k in ("s", "d", "h"):
-        pick[k] = np.where(mean, (a[k] + b[k]) / 2, pick[k])
+    for k in ("d", "h"):
+        pick[k] = np.where(mean, SHARE * a[k] + (1 - SHARE) * b[k], pick[k])
     pick["s"] = np.where(one == 0, np.where(np.isfinite(b["s"]), b["s"], a["s"]), pick["s"])
-    pick["sig"] = np.where(mean, np.hypot(a["sig"], b["sig"]) / 2, np.where(apart, np.maximum(a["sig"], np.abs(diff) / 2), pick["sig"]))
+    pick["sig"] = np.where(mean, np.hypot(SHARE * a["sig"], (1 - SHARE) * b["sig"]), np.where(apart, np.maximum(a["sig"], np.abs(diff) / 2), np.where((one == 2) & ~pit, np.hypot(b["sig"], LONE), pick["sig"])))
     source = np.where(mean, "both", np.where(apart, "map_not_paint", np.where(one == 1, "map", np.where(one == 2, "paint", ""))))
     basis = np.where(one == 0, "gap", np.where((one == 1) & ma | (one == 2) & mb, "measured", "inferred"))
     # back into the map's frame
@@ -115,7 +124,7 @@ def write(path, m, edge, situation=None, conflict=None):
             w.writerow((f"{m['t'][i]:.1f}", max(1, int(m["s"][i] // F) + 1), f"{m['s'][i] % F:.2f}", f"{m['s'][i]:.2f}", b["route"], f(m["d"][i], 3), m["basis"][i], m["source"][i],
                         f(m["sig"][i], 2), b["to_left_line_m"] if p else f(left[i] - m["d"][i], 2), b["to_right_line_m"] if p else f(m["d"][i] - right[i], 2), f(m["h"][i], 4),
                         f(v[i], 1), b["regime"], f(m["diff"][i], 3), a["camera"] if m["source"][i] in ("map", "map_not_paint", "both") else "",
-                        (a["gap_reason"] + "; " + (b["gap_reason"] or "contradicted_beside")) if m["basis"][i] == "gap" else "", situation[i], conflict[i]))
+                        (a["gap_reason"] + "; " + (b["gap_reason"] or "off_the_maps_path")) if m["basis"][i] == "gap" else "", situation[i], conflict[i]))
 
 
 __all__ = ["merge", "write", "rows", "lines"]

@@ -189,7 +189,10 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         y = smooth(d, w / np.maximum(np.where(np.isfinite(sig), sig, 1), .08) ** 2, .006, scale=.3)
         first = np.flatnonzero(ok)[0] if ok.any() else 0
         T = np.arange(round((t[-1] - start) * RATE)) / RATE + start
-        box = np.median(s[(t < .3) & np.isfinite(s)]) if ((t < .3) & np.isfinite(s)).any() else x[0]
+        still = (t < .35) & np.isfinite(s)
+        known = bool((still & ok).any())                              # on the grid: measured there, or only the speed channel's word for it
+        still = still & ok if known else still
+        box = np.median(s[still]) if still.any() else x[0]
         x = np.where(t < .25, box, np.maximum(x, box))                # standing in the box until the lights go out
         S = np.interp(T, t, np.maximum.accumulate(x))
         Y = np.interp(T, t, np.where(np.arange(len(y)) < first, y[first], y))
@@ -210,7 +213,7 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         front, back = wheel[:2].mean(0), wheel[2:].mean(0)
         h = back + (front - back) * 2.05 / 3.5
         out[code] = dict(x=P[:, 0], y=h, z=P[:, 1], yaw=yaw, pitch=np.arctan2(front - back, 3.5), roll=np.arctan2(wheel[[0, 2]].mean(0) - wheel[[1, 3]].mean(0), 1.4), v=v, s=S, d=Y,
-                         basis=np.where(T < t[0], 1 if b[:20].any() else 0, b[near]), end=float(end))
+                         basis=np.where(T < .35, int(known), b[near]), end=float(end))
         r = (d - y)[ok] if ok.any() else np.zeros(1)
         log(f"{code}: lap ends {end:.1f} s, drawn against measured sideways: median {np.median(np.abs(r)):.3f} m, 95 % {np.percentile(np.abs(r), 95):.2f} m; gaps {np.mean(b == 0):.0%}", flush=True)
     return out
