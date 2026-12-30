@@ -178,7 +178,10 @@ def standing(A, lights):
     last = np.flatnonzero(w)[-1]                        # still there until somebody can have reacted; ``table`` calls that inferred
     held = A[last].copy()
     held[0] = lights + REACT
-    return np.vstack([A[:last + 1], held, A[last + 1:][A[last + 1:, 0] > held[0]]])
+    if np.abs(A[:, 0] - held[0]).min() < NEAR:          # a picture of its own is better
+        return A
+    A = np.vstack([A, held])
+    return A[np.argsort(A[:, 0], kind="stable")]
 
 
 def table(args):

@@ -137,8 +137,8 @@ class OffTheRoad(unittest.TestCase):
         self.assertEqual(np.std(B[B[:, 0] < .1, 1]), 0)
         self.assertLess(abs(B[0, 1] + 100), .6)
         np.testing.assert_array_equal(B[B[:, 0] > .1], A[A[:, 0] > .1])
-        self.assertTrue(np.any(B[:, 0] == street_export.REACT))       # still there a moment after the lights, picture or not
-        np.testing.assert_allclose(B[B[:, 0] == street_export.REACT][0, 1:4], B[0, 1:4])
+        C = street_export.standing(A[(t < .1) | (t > .9)], 0.0)        # no picture when it matters: still there a moment after the lights
+        np.testing.assert_allclose(C[C[:, 0] == street_export.REACT][0, 1:4], C[0, 1:4])
         self.assertTrue(np.all(street_export.standing(A[(t < -4.7) | (t > .1)], 0.0)[:, 0] > 0))     # two pictures do not tell
 
 
