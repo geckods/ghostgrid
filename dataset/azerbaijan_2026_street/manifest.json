@@ -30,7 +30,7 @@
   },
   "moved_median_m": 0.89,
   "moved_95_m": 7.5,
-  "places_of_the_feed": 418201,
+  "places_of_the_feed": 417621,
   "picture_error_m": [
    0.56,
    1.97,
@@ -39,7 +39,7 @@
  },
  "distances_between_cars": {
   "distances": 12226,
-  "scatter_m": 1.44,
+  "scatter_m": 1.441,
   "scatter_held_out_m": 1.183,
   "moved_m": [
    0.34,
@@ -49,21 +49,20 @@
  "seen_by_other_cars_s": {
   "NOR": 17.0,
   "VER": 29.3,
-  "BOR": 3.8,
+  "BOR": 3.2,
   "HAD": 2.6,
-  "GAS": 1.1,
   "PER": 1.7,
   "ANT": 6.1,
   "ALO": 0.5,
   "LEC": 23.4,
-  "ALB": 85.7,
+  "ALB": 85.3,
   "HUL": 33.8,
-  "LAW": 75.2,
+  "LAW": 75.0,
   "OCO": 6.6,
   "LIN": 3.9,
   "COL": 9.7,
-  "HAM": 14.7,
-  "SAI": 197.7,
+  "HAM": 14.8,
+  "SAI": 199.2,
   "RUS": 3.5,
   "BOT": 1.3,
   "PIA": 100.3,
@@ -102,8 +101,8 @@
    "samples": 59217,
    "camera_height_m": 1.031,
    "measured": 0.5301,
-   "inferred": 0.2917,
-   "gap": 0.1782,
+   "inferred": 0.2916,
+   "gap": 0.1783,
    "gap_reasons": {
     "not_consistent": 0.063,
     "not_recognised": 0.1118,
@@ -127,10 +126,10 @@
    "samples": 40999,
    "camera_height_m": 1.037,
    "measured": 0.5817,
-   "inferred": 0.2794,
-   "gap": 0.1389,
+   "inferred": 0.2791,
+   "gap": 0.1391,
    "gap_reasons": {
-    "not_consistent": 0.0619,
+    "not_consistent": 0.0622,
     "not_recognised": 0.0644,
     "other_picture": 0.0126
    }
@@ -200,12 +199,12 @@
    "samples": 32253,
    "camera_height_m": 1.037,
    "measured": 0.4531,
-   "inferred": 0.2679,
-   "gap": 0.279,
+   "inferred": 0.2678,
+   "gap": 0.2791,
    "gap_reasons": {
-    "not_consistent": 0.1261,
+    "not_consistent": 0.126,
     "not_recognised": 0.0566,
-    "other_picture": 0.0963
+    "other_picture": 0.0965
    }
   },
   "HUL": {
@@ -289,12 +288,12 @@
    "samples": 59199,
    "camera_height_m": 1.039,
    "measured": 0.4526,
-   "inferred": 0.2968,
-   "gap": 0.2506,
+   "inferred": 0.297,
+   "gap": 0.2504,
    "gap_reasons": {
     "not_consistent": 0.0521,
     "not_recognised": 0.0979,
-    "other_picture": 0.1006
+    "other_picture": 0.1004
    }
   },
   "RUS": {

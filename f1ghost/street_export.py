@@ -167,6 +167,36 @@ def clean(A):
     return A[keep]
 
 
+def lap_shape(s, e, length, cells=120, rounds=4):
+    """What the feed's place is off by, ``e`` at places ``s`` (unwrapped), is mostly the same on every lap, as its line of the lap is not the map's. That part, as a
+    function of the place: the median over the car's laps, each with its own level."""
+    lap, k = np.unique(np.floor(s / length).astype(int), return_inverse=True)[1], (s % length / length * cells).astype(int) % cells
+    p = np.zeros(cells)
+    for _ in range(rounds):
+        level = np.array([np.median((e - p[k])[lap == i]) for i in range(lap.max() + 1)])
+        m = np.array([np.median((e - level[lap])[k == i]) if (k == i).any() else np.nan for i in range(cells)])
+        p = np.interp(np.arange(cells), np.flatnonzero(np.isfinite(m)), m[np.isfinite(m)], period=cells)
+    return lambda x: np.interp(x % length / length * cells - .5, np.arange(cells), p, period=cells)
+
+
+def carried(t, rough, A, at_pictures, length, near=5.0):
+    """Places for times ``t`` from the feed's ``rough`` ones, corrected by pictures ``A`` (t, place, ...), where the feed says ``at_pictures``: the part of the error that comes
+    back every lap by place, the rest straight between pictures, and beyond the first and last one as it was in their ``near`` s (one picture can be metres off)."""
+    e = A[:, 1] - at_pictures
+    ok = np.isfinite(e)
+    if ok.sum() < 500 or np.ptp(A[ok, 1]) < 3 * length:                  # too few laps to tell the two parts apart
+        return rough + np.interp(t, A[ok, 0], e[ok])
+    T, e, s = A[ok, 0], e[ok], A[ok, 1]
+    f = lap_shape(s, e, length)
+    rest = e - f(s)
+    level = np.interp(t, T, rest)
+    level = np.where(t > T[-1], np.median(rest[T > T[-1] - near]), np.where(t < T[0], np.median(rest[T < T[0] + near]), level))
+    x = rough + level
+    for _ in range(5):                                                   # the shape is by the true place
+        x = rough + level + f(np.where(np.isfinite(x), x, 0))
+    return x
+
+
 def standing(A, lights):
     """On the grid a car has one place: the median of its pictures in the last 5 s before the lights go out (single pictures scatter by a metre or two)."""
     w = (A[:, 0] > lights - 5) & (A[:, 0] < lights + .1)
@@ -283,7 +313,7 @@ def table(args):
     words = {-1: "not_consistent", 0: "not_recognised", 1: "rear_camera", 2: "helmet_camera", 3: "other_picture"}
     reason[none] = np.where(seen, np.array([words[v] for v in view], object), "no_picture_processed")[none]
     if len(A) > 8:                                      # in a gap: the driven distance, moved to fit the recognised pictures around it
-        rough = rough + np.interp(t, A[:, 0], A[:, 1] - rough_at(A))
+        rough = carried(t, rough, A, rough_at(A), road.length)
     s = np.where(none, rough, val[:, 0])
     v = np.gradient(s, t) if n > 2 else np.zeros(n)
     v[none | np.roll(none, 1) | np.roll(none, -1)] = np.nan
@@ -317,7 +347,7 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
         if (circuit.work / "tunnel" / "road.npz").exists():
             from .street_patch import Piece
             weak = Piece(circuit.work / "tunnel" / "road.npz").weak
-        folders = [circuit.net] + [circuit.work.parent / k for k in ("seen", "pairs")]
+        folders = [circuit.net] + [circuit.work.parent / k for k in ("seen", "pairs", "moments")]
         spaced = street_pairs.settle(circuit, tabs, road, folders, weak)
         other = street_seen.fill(circuit, tabs, road, folders, weak)
         log("distances seen by the car behind:", spaced, flush=True)

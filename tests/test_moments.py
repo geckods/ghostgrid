@@ -77,5 +77,28 @@ class Moments(unittest.TestCase):
             self.assertTrue(q["what"] and q["why"] and q["source"] and q["t_s"][0] < q["t_s"][1])
 
 
+class Carried(unittest.TestCase):
+    """A car without a picture of its own after some moment: the feed's place, corrected by what it is off by at the same place on other laps."""
+
+    def test_the_error_that_comes_back_every_lap_is_taken_off(self):
+        import numpy as np
+        from f1ghost.street_export import carried
+        L, t = 5000.0, np.arange(0, 600, .1)
+        true = 60 * t
+        feed = true - 40 * np.sin(2 * np.pi * true / L) + 7
+        seen = t < 430
+        A = np.column_stack([t[seen], true[seen]])
+        x = carried(t, feed, A, feed[seen], L)
+        self.assertLess(np.abs(x - true)[t > 440].max(), 2.5)                      # the last error alone, kept: up to 80 m
+        self.assertGreater(np.abs(feed + (A[-1, 1] - feed[seen][-1]) - true)[t > 440].max(), 30)
+
+    def test_with_few_laps_the_last_error_is_kept(self):
+        import numpy as np
+        from f1ghost.street_export import carried
+        t = np.arange(0, 100, .1)
+        x = carried(t, 60 * t - 5, np.column_stack([t[:600], 60 * t[:600]]), 60 * t[:600] - 5, 5000.0)
+        self.assertLess(np.abs(x - 60 * t).max(), 1e-6)
+
+
 if __name__ == "__main__":
     unittest.main()

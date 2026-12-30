@@ -8,7 +8,8 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from f1ghost import circuits, street, street_patch, street_sfm  # noqa: E402
 
@@ -28,7 +29,7 @@ def patch(c, name, new, folder, windows, cars, **kw):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("map", "track", "again", "grid", "tunnel", "pit", "watch", "seen", "pairs", "rear", "table"))
+    p.add_argument("stage", choices=("map", "track", "again", "grid", "tunnel", "pit", "watch", "seen", "pairs", "moments", "rear", "table"))
     p.add_argument("session", choices=circuits.names())
     p.add_argument("--out", default="pose", help="folder name of the poses")
     p.add_argument("--windows", type=json.loads, help="[[from, to], ...] s; default: all of the session file's spans in stretches of 100 s")
@@ -66,6 +67,10 @@ if __name__ == "__main__":
         todo = street_pairs.jobs(a.dataset)
         print(len(todo), "stretches,", sum(y - x for x, y, _ in todo), "s", flush=True)
         netcars.run(c.video, c._lights, c.lights_t, None, home / "pairs", jobs=todo)
+    elif a.stage == "moments":                              # all cars' pictures around the moments that are filmed (data/moments.json): the car ahead, for the distances between cars
+        from f1ghost import netcars
+        M = [m["t_s"] for m in json.loads((ROOT / "data" / "moments.json").read_text())["moments"] if m["race"] == c.name]
+        netcars.run(c.video, c._lights, c.lights_t, [(max(0, x - 6), y + 6) for x, y in M], home / "moments", a.cars or c.codes)
     elif a.stage == "rear":                                 # pictures of the camera that looks back, where the others found nothing
         front = home / a.out
         street.run(c, front.parent / (front.name + "_rear"), None, readers=a.readers, map_path=c.work / "rear" / "points.npz", back=True, jobs=street.empty(front))

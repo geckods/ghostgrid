@@ -26,7 +26,7 @@
   "pairs": 115
  },
  "overlap": {
-  "side_by_side_s": 356.8,
+  "side_by_side_s": 356.9,
   "overlapping_s": 26.5,
   "share": 0.0743,
   "cases": 48,
@@ -85,7 +85,7 @@
     4448.7,
     "BEA",
     "OCO",
-    0.86
+    0.87
    ],
    [
     53.5,
@@ -197,7 +197,7 @@
     51.1,
     "ANT",
     "SAI",
-    1.29
+    1.28
    ],
    [
     26.6,
@@ -311,7 +311,7 @@
    "median_m": 0.532,
    "within_half_m": 0.447,
    "over_1_m": 0.298,
-   "bias_m": 0.373,
+   "bias_m": 0.372,
    "pairs": 3
   },
   "5200": {
@@ -335,8 +335,8 @@
   "start": {
    "car_seconds": 660.0,
    "measured": 0.517,
-   "inferred": 0.282,
-   "gap": 0.201,
+   "inferred": 0.28,
+   "gap": 0.203,
    "checks": 1637,
    "median_m": 0.268,
    "within_half_m": 0.702,
@@ -345,7 +345,7 @@
    "pairs": 85
   },
   "safety_car": {
-   "car_seconds": 20875.4,
+   "car_seconds": 20875.3,
    "measured": 0.52,
    "inferred": 0.252,
    "gap": 0.228,
@@ -364,17 +364,17 @@
    "checks": 0
   },
   "stopped": {
-   "car_seconds": 9.7,
-   "measured": 0.454,
-   "inferred": 0.165,
-   "gap": 0.381,
+   "car_seconds": 9.8,
+   "measured": 0.449,
+   "inferred": 0.163,
+   "gap": 0.388,
    "checks": 0
   },
   "side_by_side": {
-   "car_seconds": 1192.5,
-   "measured": 0.343,
-   "inferred": 0.179,
-   "gap": 0.478,
+   "car_seconds": 1189.5,
+   "measured": 0.339,
+   "inferred": 0.178,
+   "gap": 0.483,
    "checks": 542,
    "median_m": 0.246,
    "within_half_m": 0.714,
@@ -383,10 +383,10 @@
    "pairs": 30
   },
   "close_behind": {
-   "car_seconds": 3650.0,
-   "measured": 0.573,
+   "car_seconds": 3656.3,
+   "measured": 0.574,
    "inferred": 0.227,
-   "gap": 0.2,
+   "gap": 0.199,
    "checks": 954,
    "median_m": 0.254,
    "within_half_m": 0.738,
@@ -395,19 +395,19 @@
    "pairs": 45
   },
   "lone": {
-   "car_seconds": 40228.9,
+   "car_seconds": 40159.0,
    "measured": 0.477,
    "inferred": 0.294,
    "gap": 0.229,
    "checks": 0
   },
   "other_traffic": {
-   "car_seconds": 46063.3,
+   "car_seconds": 46129.9,
    "measured": 0.481,
    "inferred": 0.256,
    "gap": 0.263,
    "checks": 1724,
-   "median_m": 0.309,
+   "median_m": 0.31,
    "within_half_m": 0.662,
    "over_1_m": 0.134,
    "bias_m": 0.065,
