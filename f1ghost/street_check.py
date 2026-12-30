@@ -88,7 +88,7 @@ def checks(circuit, folder, net, basis=("measured",)):
 
 def clocks(circuit, folder, net, log=print):
     """How far the clocks of the videos are apart: a car seen ahead or behind its own place, in proportion to its speed. Adds to the constants in ``clock.json``;
-    the slow part is thrown away (``street_clock.learn`` finds it again).
+    the slow part is thrown away (``street_clock.learn`` finds it again). Returns the largest change.
     Learned from all sightings; also from each half (alternating 5 s) and tried on the other half."""
     e, names = checks(circuit, folder, net)
     T = [read(Path(folder) / f"{k}.csv")["dist_m"] for k in names]
@@ -123,6 +123,7 @@ def clocks(circuit, folder, net, log=print):
                 not_known=[c for c, u in zip(names, use) if not u])
     (circuit.work / "clock.json").write_text(json.dumps(dict(clock_s=new, **note), indent=1))
     log("clocks", json.dumps(dict(clock_s=new, **note)), flush=True)
+    return float(np.abs(add).max())
 
 
 def ladder(path, lights, step=8.0):

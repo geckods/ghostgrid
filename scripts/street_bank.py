@@ -118,9 +118,11 @@ def main():
         return np.any([(t >= x) & (t < y) for x, y in a.windows], 0) if a.windows else np.ones(len(t), bool)
     street_export.write(c, home / "pose", home / "street")
     if not (c.work / "clock.json").exists() or not a.windows:
-        for _ in range(2):
-            street_check.clocks(c, home / "street", c.seen)
+        for _ in range(5):                                       # until nothing moves: with the first corrections more sightings find their car
+            most = street_check.clocks(c, home / "street", c.seen)
             street_export.write(c, home / "pose", home / "street")
+            if most < .01:
+                break
         street_clock.learn(c, home / "street", c.seen)
         street_export.write(c, home / "pose", home / "street")
     manifest = json.loads((home / "street" / "manifest.json").read_text())
