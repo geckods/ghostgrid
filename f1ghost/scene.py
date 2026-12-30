@@ -252,6 +252,74 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
     return out
 
 
+def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, log=print):
+    """Like ``cars``, for any seconds of the race. Three things differ. A car points where the table's heading says, not along its path (a sliding car does not).
+    A car whose table ends here (a crash) goes on in its last measured direction as far as the speed channel says, as a ghost, and stays there.
+    A car in the pit lane without a measured place is not drawn, neither is one that is out already."""
+    out, usual = {}, _usual(folder, codes, lap)
+    T = np.arange(round((end - start) * RATE) + 1) / RATE + start
+    for code in codes:
+        p = next(iter(Path(folder).glob(f"{code}.csv*")), None)
+        if p is None:
+            continue
+        with (lzma.open(p, "rt") if p.suffix == ".xz" else open(p)) as f:
+            rows = [r for r in csv.DictReader(f) if start - more <= float(r["t_s"]) <= end + more]
+        if len(rows) < 20 or float(rows[-1]["t_s"]) < start + 1:
+            continue
+        t, s, d, h, sig = (np.array([float(r[k] or "nan") for r in rows]) for k in ("t_s", "dist_m", "lateral_offset_m", "heading_rad", "sigma_m"))
+        b = np.array([dict(measured=1, inferred=2).get(r["basis"], 0) for r in rows])
+        ok = (b > 0) & np.isfinite(d) & np.isfinite(s)
+        pit = np.array([r["situation"] == "pit_lane" for r in rows]) & ~ok
+        n, k = np.arange(len(t)), np.flatnonzero(ok)
+        last = k[-1] if len(k) else -1
+        over = len(k) > 0 and float(rows[-1]["t_s"]) < end + more - 1 and last < len(t) - 1          # its race ends in these seconds, after its last known place
+        if over:
+            near = k[(t[k] > t[last] - .45)]                       # the last few directions, carried on: the turn of the last moment counts
+            turn = np.polyfit(t[near] - t[last], h[near], 1)[0] if len(near) > 2 else 0
+            u, q = np.maximum(s - s[last], 0), n > last
+            a = h[last] + np.clip(turn * .15, -.35, .35)
+            s, d, h = np.where(q, s[last] + u * np.cos(a), s), np.where(q, d[last] + u * np.sin(a), d), np.where(q, a, h)
+        held = over & (n > last)
+        i = np.clip(np.searchsorted(k, n), 0, max(len(k) - 1, 0))
+        far = np.minimum(np.abs(n - k[i]), np.abs(n - k[np.maximum(i - 1, 0)])) if len(k) else np.full(len(t), 999)
+        lone = ~ok & ~held & (far > 25) & np.isfinite(s)            # longer than five seconds without a place: where cars usually go
+        bridge = ~ok & ~held & ~lone & (far > 3) if len(k) else np.zeros(len(t), bool)
+        goal = np.where(lone, usual(np.nan_to_num(s)), np.where(bridge, np.interp(n, k, d[k]) if len(k) else 0, d))
+        w = np.where(ok, 1 / np.maximum(np.where(np.isfinite(sig), sig, 1), .08) ** 2, np.where(lone | bridge, .5, 0))
+        x = smooth(np.where(np.isfinite(s), s, 0), np.where(ok, 1.0, np.where(np.isfinite(s) & ~held, .01, 0)), .03)
+        y = smooth(np.nan_to_num(goal), w, .006, scale=.3)
+        if over:                                           # from the last known place on: exactly the way carried on
+            x[held], y[held] = x[last] + (s - s[last])[held], y[last] + (goal - d[last])[held]
+        x = np.maximum.accumulate(x)
+        S, Y = np.interp(T, t, x), np.interp(T, t, y)
+        v = np.gradient(S, T)
+        P = place(S + CAMERA * -1, Y)
+        road = place(S + 1.0, Y) - place(S - 1.0, Y)
+        way = np.unwrap(np.arctan2(road[:, 0], road[:, 1]))
+        # +d is to the left; in the model's world a turn to the left is a growing angle
+        path = np.where(v > 5, np.arctan2(np.gradient(Y, T), np.maximum(v, 5)), np.nan)
+        g = (ok | held) & np.isfinite(h)
+        close = np.interp(T, t, far.astype(float)) < 6 if len(k) else np.zeros(len(T), bool)
+        lean = np.interp(T, t[g], h[g]) if g.sum() > 3 else 0 * T
+        use = close | (np.interp(T, t, held.astype(float)) > .5) | ~np.isfinite(path)
+        yaw = way + gaussian_filter1d(np.where(use, lean, np.nan_to_num(path)), .16 * RATE)
+        F, R = np.column_stack([np.sin(yaw), np.cos(yaw)]), np.column_stack([np.cos(yaw), -np.sin(yaw)])
+        hint = height(S)
+        wheel = np.array([ground.at(P + f * F + e * R, hint) for f, e in ((1.45, .7), (1.45, -.7), (-2.05, .7), (-2.05, -.7))])
+        for j in range(4):
+            q = np.isfinite(wheel[j])
+            wheel[j] = np.interp(T, T[q], wheel[j][q]) if q.any() else hint
+        wheel = np.array([gaussian_filter1d(q, 1.5) for q in wheel])
+        front, back = wheel[:2].mean(0), wheel[2:].mean(0)
+        near = np.clip(np.round((T - t[0]) * 10).astype(int), 0, len(t) - 1)
+        off = (np.interp(T, t, pit.astype(float)) > .5) * 4000.0      # out of sight
+        out[code] = dict(x=P[:, 0] + off, y=back + (front - back) * 2.05 / 3.5, z=P[:, 1], yaw=yaw, pitch=np.arctan2(front - back, 3.5),
+                         roll=np.arctan2(wheel[[0, 2]].mean(0) - wheel[[1, 3]].mean(0), 1.4), v=v, s=S, d=Y, basis=np.where(T > t[-1] + .1, 0, b[near]), end=float(end))
+        inside = (t >= start) & (t <= end)
+        log(f"{code}: known {np.mean(ok[inside]):.0%} of the time" + (f", out at {t[-1]:.1f} s, last known {t[last]:.1f}" if over else "") + (f", drawn against measured sideways: median {np.median(np.abs((d - y)[ok & inside])):.3f} m" if (ok & inside).any() else ""), flush=True)
+    return out
+
+
 def _bends(p, step, soft=4.0):
     """Direction and curvature of a closed line."""
     p = np.column_stack([gaussian_filter1d(p[:, k], soft / step, mode="wrap") for k in range(2)])

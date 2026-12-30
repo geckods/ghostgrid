@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Films in Assetto Corsa from our tables (after scripts/scene.py has placed the cars in the circuit's model).
-ac_film.py <scene> liveries | template | film <out.mp4> [from to] | real <CAR> <out.mp4> [from to] | stills <folder> t:view:CAR ...   (--log: also what the game says about the cars' places)"""
+ac_film.py <scene> liveries | template | film <out.mp4> [from to] | real <CAR> <out.mp4> [from to] | stills <folder> t:view:CAR ...   (<scene>: a race, or race_id of data/moments.json; --log: also what the game says about the cars' places)"""
 import json
 import os
 import re
@@ -23,13 +23,15 @@ GAME, HERE = ac_film.GAME, ac_film.GAME / "apps/lua/f1film"
 DOCS = AC / "run/prefix_c/pfx/drive_c/users/steamuser/Documents/Assetto Corsa"
 SHM = Path("/dev/shm/f1film")
 AS_STEAM = ["sudo", "-n", "-u", "geckods"]
-TRACKS = dict(austria=dict(track="ks_red_bull_ring", layout="layout_gp", lat=47.22, long=14.76, date=1782651600), monaco=dict(track="monaco_2020_measured", layout="", lat=43.73, long=7.42, date=1780837200))
-SUN = 32                                                  # degrees of the game's clock: 15:00, the start of both races
+TRACKS = dict(austria=dict(track="ks_red_bull_ring", layout="layout_gp", lat=47.22, long=14.76, date=1782651600), monaco=dict(track="monaco_2020_measured", layout="", lat=43.73, long=7.42, date=1780837200),
+              azerbaijan=dict(track="baku_measured", layout="", lat=40.37, long=49.84, date=1790420400, zone=(14400, 14400, 0), own=True))
+SUN = 32                                                  # degrees of the game's clock, 16 an hour: 15:00, the start of the races
 
 
-def settings(name, replay=None):
+def settings(name, replay=None, sun=SUN):
     """The game's own ini files in our prefix."""
     T = TRACKS[name]
+    zone = T.get("zone", (7200, 3600, 3600))
 
     def put(file, change):
         p = DOCS / "cfg" / file
@@ -48,7 +50,7 @@ def settings(name, replay=None):
         subprocess.run(AS_STEAM + ["tee", str(p)], input=t.encode(), stdout=subprocess.DEVNULL, check=True)
     put("race.ini", dict(RACE=dict(MODEL="ks_ferrari_sf15t", SKIN="00_default", TRACK=T["track"], CONFIG_TRACK=T["layout"], CARS=1), CAR_0=dict(SKIN="00_default", DRIVER_NAME="F1", MODEL="-"),
                          REPLAY=dict(ACTIVE=int(bool(replay)), FILENAME=replay or ""), TEMPERATURE=dict(AMBIENT=26, ROAD=38), WEATHER=dict(NAME="4_mid_clear"),
-                         LIGHTING=dict(SUN_ANGLE=SUN, TIME_MULT=0, __CM_DATE=T["date"], __CM_WEATHER_TYPE=16, __TRACK_GEOTAG_LAT=T["lat"], __TRACK_GEOTAG_LONG=T["long"], __TRACK_TIMEZONE_OFFSET=7200, __TRACK_TIMEZONE_BASE_OFFSET=3600, __TRACK_TIMEZONE_DTS=3600)))
+                         LIGHTING=dict(SUN_ANGLE=round(sun, 1), TIME_MULT=0, __CM_DATE=T["date"], __CM_WEATHER_TYPE=16, __TRACK_GEOTAG_LAT=T["lat"], __TRACK_GEOTAG_LONG=T["long"], __TRACK_TIMEZONE_OFFSET=zone[0], __TRACK_TIMEZONE_BASE_OFFSET=zone[1], __TRACK_TIMEZONE_DTS=zone[2])))
     put("video.ini", dict(VIDEO=dict(FULLSCREEN=0, WIDTH=1920, HEIGHT=1080, VSYNC=0, AASAMPLES=4, ANISOTROPIC=16, SHADOW_MAP_SIZE=4096), POST_PROCESS=dict(FILTER="default", DOF=0, HEAT_SHIMMER=0), EFFECTS=dict(MOTION_BLUR=0, SMOKE=0, RENDER_SMOKE_IN_MIRROR=0)))
     put("assists.ini", dict(ASSISTS=dict(IDEAL_LINE=0)))
     put("replay.ini", dict(AUTOSAVE=dict(MIN_TIME_SECONDS=3)))
@@ -118,11 +120,13 @@ def main():
         p = max((DOCS / "replay/temp").glob("*.acreplay"), key=lambda q: q.stat().st_mtime)
         shutil.copy(p, AC / "template" / f"{name}.acreplay")
         return print("template", p.name)
-    s = ac_film.Scene(DATA / "scene" / name)
+    s, where = ac_film.Scene(DATA / "scene" / name), name.split("_")[0]        # monaco, or one of its moments: monaco_2_str_crash
+    T = TRACKS[where]
+    sun = SUN + 16 * (3 / 60 + s.t[0] / 3600) if where != name else SUN             # the light of that minute: the races began at 15:03
     if what == "liveries":
         return ac_film.liveries(GAME / "content/cars/ks_ferrari_sf15t", s.info["teams"], s.codes)
-    ac_film.write_replay(DOCS / "replay" / f"{name}.acreplay", s, AC / "template" / f"{name}.acreplay", {c: f"f1_{c}" for c in s.codes}, sun=SUN)
-    settings(name, f"{name}.acreplay")
+    ac_film.write_replay(DOCS / "replay" / f"{name}.acreplay", s, AC / "template" / f"{'monaco' if T.get('own') else where}.acreplay", {c: f"f1_{c}" for c in s.codes}, sun=sun, track=T["track"] if T.get("own") else None)
+    settings(where, f"{name}.acreplay", sun)
     cams = ac_film.Cameras(s)
     if what == "stills":
         out, views = Path(rest[0]), []
@@ -141,7 +145,7 @@ def main():
     for v in views:
         i, q = s.row(v["t"]), W.seen(v)
         row = [i, *(round(float(x), 5) for x in (*v["at"], *v["look"], v["fov"]))]
-        lost = [int(c) for c in np.flatnonzero(s.known[:, i] == 0) if q[c, 2] > -8 and abs(q[c, 0] - 960) < 960 + 6000 / max(q[c, 2], 1)]
+        lost = [int(c) for c in np.flatnonzero(s.known[:, i] == 0) if not (c == v["car"] and v["kind"] in ("onboard", "real")) and q[c, 2] > -8 and abs(q[c, 0] - 960) < 960 + 6000 / max(q[c, 2], 1)]
         shots.append(row)
         parts.append([len(shots)])
         if lost:                                          # a car whose place is not known is drawn see-through: half of a picture with it, half of one without

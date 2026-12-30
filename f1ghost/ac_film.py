@@ -68,14 +68,17 @@ def _parse(b):
     return dict(head=head, things=things, track=track, names=names, wings=wings, row=row)
 
 
-def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t", weather=None):
+def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t", weather=None, track=None):
+    """``track``: another circuit than the template's, one without moving things."""
     T = _parse(Path(template).read_bytes())
+    if track:
+        T.update(head=[T["head"][0], track, ""], things=0, track=T["track"][:4])
     n, S = len(scene.t), lambda v: struct.pack("<I", len(v.encode())) + v.encode()  # noqa: E731
     out = [struct.pack("<Id", 16, STILL), S(weather or T["head"][0]), S(T["head"][1]), S(T["head"][2]), struct.pack("<4I", len(scene.codes), n, n, T["things"])]
-    track = np.tile(np.frombuffer(T["track"], np.uint8), (n, 1))
+    around = np.tile(np.frombuffer(T["track"], np.uint8), (n, 1))
     if sun is not None:
-        track[:, :4] = np.frombuffer(np.array([0, sun], "<f2").tobytes(), np.uint8)
-    out.append(track.tobytes())
+        around[:, :4] = np.frombuffer(np.array([0, sun], "<f2").tobytes(), np.uint8)
+    out.append(around.tobytes())
     half = lambda v: np.ascontiguousarray(np.asarray(v), "<f2").view(np.uint8).reshape(n, -1)  # noqa: E731
     full = lambda v: np.ascontiguousarray(np.asarray(v), "<f4").view(np.uint8).reshape(n, -1)  # noqa: E731
     for c, code in enumerate(scene.codes):
@@ -299,6 +302,11 @@ class Words:
             d.rounded_rectangle((x - 34, y - 30, x + 34, y - 4), 5, fill=(10, 12, 16, 205))
             d.rectangle((x - 29, y - 26, x - 25, y - 8), fill=T["tag"])
             d.text((x + 3, y - 17), s.codes[c], font=self.tag, fill=(255, 255, 255, 255 if s.known[c, i] else 130), anchor="mm")
+        if v["kind"] in ("onboard", "real") and not s.known[own, i]:    # its own car cannot be drawn see-through from inside: say it
+            say = f"{s.codes[own]}'s own place is not measured at this moment"
+            w = d.textlength(say, font=self.big)
+            d.rounded_rectangle((self.size[0] / 2 - w / 2 - 16, 74, self.size[0] / 2 + w / 2 + 16, 116), 8, fill=(150, 30, 20, 215))
+            d.text((self.size[0] / 2, 95), say, font=self.big, fill="white", anchor="mm")
         if self.plain:
             return im
         n = len(s.codes)
@@ -325,16 +333,11 @@ class Words:
         return im
 
 
-def track(source, files, models, scene_folder, out, log=print):
-    """The game's circuit with its walls on the measured ones and the measured road laid on it: everything ``scripts/scene.py`` did to ``models``, written as a circuit of the game."""
-    import shutil
+def road_model(scene_folder, out):
+    """The measured road (``scene.surface``) as a model of the game."""
     import subprocess
     from concurrent.futures import ThreadPoolExecutor
     from . import kn5
-    source, out = Path(source), Path(out)
-    shutil.copytree(source, out, dirs_exist_ok=True, copy_function=lambda a, b: None if Path(b).exists() and Path(a).name not in files else shutil.copyfile(a, b))
-    for f, m in zip(files, models):
-        kn5.patch(source / f, out / f, m["mesh"])
     road = json.loads((scene_folder / "road.json").read_text())
     blob, names = (scene_folder / "road.bin").read_bytes(), [p["tex"] for p in road["parts"]]
     dds = lambda n: out / n.replace(".webp", ".dds")  # noqa: E731
@@ -356,7 +359,19 @@ def track(source, files, models, scene_folder, out, log=print):
     kn5.write(out / "measured_road.kn5", tex, mats, meshes)
     for n in names:
         dds(n).unlink()
+    return len(meshes)
+
+
+def track(source, files, models, scene_folder, out, log=print):
+    """The game's circuit with its walls on the measured ones and the measured road laid on it: everything ``scripts/scene.py`` did to ``models``, written as a circuit of the game."""
+    import shutil
+    from . import kn5
+    source, out = Path(source), Path(out)
+    shutil.copytree(source, out, dirs_exist_ok=True, copy_function=lambda a, b: None if Path(b).exists() and Path(a).name not in files else shutil.copyfile(a, b))
+    for f, m in zip(files, models):
+        kn5.patch(source / f, out / f, m["mesh"])
+    n = road_model(scene_folder, out)
     ini = (source / "models.ini").read_text(errors="replace").replace("\r\n", "\n")
-    n = ini.count("[MODEL_")
-    (out / "models.ini").write_text(f"[MODEL_{n}]\nFILE=measured_road.kn5\nPOSITION=0,0,0\nROTATION=0,0,0\n\n" + ini)
-    log("circuit for the game:", out.name, len(meshes), "pieces of road", flush=True)
+    k = ini.count("[MODEL_")
+    (out / "models.ini").write_text(f"[MODEL_{k}]\nFILE=measured_road.kn5\nPOSITION=0,0,0\nROTATION=0,0,0\n\n" + ini)
+    log("circuit for the game:", out.name, n, "pieces of road", flush=True)

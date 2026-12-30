@@ -78,5 +78,6 @@
   ]
  },
  "why_lights_t_s": "cars reach 50 km/h at 1.92 s of the feed, in Monaco and Austria 2.0 and 2.4 s after the lights: good to 0.3 s, a shift common to all cars",
- "why_lenses": "the same four cars had the longer lens (731 to 737 px) in Monaco and in Austria"
+ "why_lenses": "the same four cars had the longer lens (731 to 737 px) in Monaco and in Austria",
+ "scene": {"track": "baku", "files": [], "placed_by": "own", "scenery": "scenery/osm.json", "origin": [40.3695, 49.842], "sea_m": -28.0}
 }

@@ -1,0 +1,81 @@
+"""Scenes of any seconds of the race, and the circuit built from our own map."""
+import csv
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from f1ghost import own_track, scene, street_map  # noqa: E402
+
+COLUMNS = "t_s lap s_m dist_m lateral_offset_m basis sigma_m heading_rad speed_mps situation".split()
+
+
+def ring(radius=200.0):
+    n = int(2 * np.pi * radius)
+    a = np.arange(n) / n * 2 * np.pi
+    line = np.column_stack([radius * np.cos(a), radius * np.sin(a), 0 * a + 3])
+    return street_map.Road(line, 2 * np.pi * radius, np.zeros(n), np.full(n, 6.0), np.full(n, -6.0))
+
+
+def table(path, rows):
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(COLUMNS)
+        w.writerows(rows)
+
+
+class Moments(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.d, self.road = Path(self.dir.name), ring()
+        self.own, self.lap = own_track.Own(self.road), self.road.length
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def scene(self, codes, a=500.0, b=510.0):
+        return scene.moment(self.d, codes, self.own, self.own, a, b, self.lap, self.own.height, log=lambda *q, **k: None)
+
+    def test_left_is_left_and_the_measured_heading_is_drawn(self):
+        t = np.round(np.arange(480, 520, .1), 1)
+        table(self.d / "AAA.csv", [(x, 1, 0, 20 * (x - 480), 2.0, "measured", .1, .1, 20, "") for x in t])
+        c = self.scene(["AAA"])["AAA"]
+        self.assertTrue(np.allclose(np.hypot(c["x"], c["z"]), 198, atol=.1))            # the ring turns left: left is inside
+        self.assertTrue(np.allclose(c["y"], 3, atol=.05))
+        path = np.unwrap(np.arctan2(np.gradient(c["x"]), np.gradient(c["z"])))
+        self.assertTrue(np.allclose((c["yaw"] - path)[20:-20] % (2 * np.pi), .1, atol=.01))      # .1 rad to the left of where it goes
+
+    def test_a_crashed_car_stays_a_ghost_where_the_speed_channel_ends(self):
+        t = np.round(np.arange(480, 505.05, .1), 1)
+        rows = [(x, 1, 0, 20 * (x - 480), 0.0, "measured", .1, .2, 20, "") if x < 504 else (x, 1, 0, 480 + 20 * (min(x, 504.5) - 504), "", "gap", "", "", "", "") for x in t]
+        table(self.d / "AAA.csv", rows)
+        c = self.scene(["AAA"])["AAA"]
+        end = len(c["s"]) - 1
+        self.assertAlmostEqual(c["s"][end], 480 + 10 * np.cos(.2), delta=1.0)
+        self.assertAlmostEqual(c["d"][end], 10 * np.sin(.2), delta=.6)
+        self.assertEqual(c["basis"][end], 0)
+        self.assertEqual(c["basis"][50], 1)
+
+    def test_cars_out_before_are_not_there(self):
+        table(self.d / "AAA.csv", [(x, 1, 0, 1, 0, "measured", .1, 0, 0, "") for x in np.arange(480, 499, .1)])
+        self.assertEqual(self.scene(["AAA"]), {})
+
+    def test_roofs_cover_the_outline(self):
+        p = np.array([[0, 0], [10, 0], [10, 10], [6, 10], [6, 4], [4, 4], [4, 10], [0, 10.0]])
+        area = sum(abs(np.cross(p[b] - p[a], p[c] - p[a])) / 2 for a, b, c in own_track.ears(p))
+        self.assertAlmostEqual(area, 88)
+
+    def test_the_list_is_five_a_race(self):
+        m = json.loads((Path(__file__).resolve().parents[1] / "data" / "moments.json").read_text())
+        for r in ("monaco", "austria", "azerbaijan"):
+            self.assertEqual(sum(q["race"] == r for q in m["moments"]), 5)
+        for q in m["moments"]:
+            self.assertTrue(q["what"] and q["why"] and q["source"] and q["t_s"][0] < q["t_s"][1])
+
+
+if __name__ == "__main__":
+    unittest.main()

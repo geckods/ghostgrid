@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Files for the 3-D page of lap 1: scene.py <session> <tables> <out> (circuit model: "scene" in sessions/<name>.json). Then: web/film.mjs, or open web/index.html through a small web server."""
+"""Files for the 3-D page of lap 1: scene.py <session> <tables> <out> (circuit model: "scene" in sessions/<name>.json). Then: web/film.mjs, or open web/index.html through a small web server.
+scene.py <session> <tables> <out> moments [id ...]: the cars of this race's moments in data/moments.json, each in a folder <out>_<id> (then scripts/ac_film.py)."""
 import json
 import sys
 from pathlib import Path
@@ -34,7 +35,7 @@ def car_key(m, mat):
 
 f = c.facts["scene"]
 T = scene.AC / "tracks" / f["track"]
-files, spline, cams = f["files"], T / f["spline"], T / f["cameras"]
+files, spline, cams = f["files"], T / f.get("spline", ""), T / f.get("cameras", "")
 if f["placed_by"] == "transform":                          # the model fits the feed's frame everywhere: one shift, turn and scale (scripts/ac_align.py)
     from f1ghost.pipeline import load_track
     from f1ghost.session import output_dir
@@ -43,7 +44,7 @@ if f["placed_by"] == "transform":                          # the model fits the 
     k, R, off = q["scale"], np.array(q["rotation"]), np.array(q["translation"])
     place = lambda s, d: k * track.point_at(np.asarray(s) % track.length, d) @ R.T + off  # noqa: E731
     lap = track.length
-models = [kn5.load(T / f) for f in files] if not only or {"track", "cars", "game"} & set(only) else []
+models = [kn5.load(T / f) for f in files] if files and (not only or {"track", "cars", "game", "moments"} & set(only)) else []
 
 
 def track_file():
@@ -53,46 +54,76 @@ def track_file():
 if not only or "car" in only:
     scene.pack([kn5.load(SF / "Ferrari_SF15T.kn5")], out, "car", car_key)
     scene.pack([kn5.load(SF / "Ferrari_SF15T_LOD_B.kn5")], out, "car_far", car_key)
-if not only or {"cars", "track", "game"} & set(only):
-    line = ac_files.read_spline(spline)[1]
-    if f["placed_by"] == "walls":                          # the model is metres off in places: between its own walls as between the measured ones
+if not only or {"cars", "track", "game", "moments"} & set(only):
+    if f["placed_by"] == "own":                            # the game has no such circuit: ours is built from the map itself
+        from f1ghost import own_track
         from f1ghost.street_map import Road
-        road, w = Road.load(c.work / "road.npz"), np.load(next(p for p in (tables / "walls.npz", c.work.parent / "street" / "walls.npz") if p.exists()))
-        lap = road.length
-        walls = (w["s"], w["left"], w["right"])
-        place, _ = scene.onto(road, walls, line, models)
-        for k in models:
-            for m in k["mesh"]:
-                m["pos"] = place.bend(m["pos"])
-    at = place(np.arange(0, lap, 2.0), 0 * np.arange(0, lap, 2.0))
-    near = scene.cKDTree(line[:, [0, 2]]).query(at)[1]
-    height = lambda s: np.interp(np.asarray(s) % lap, np.arange(0, lap, 2.0), line[near, 1], period=lap)  # noqa: E731
-    ground = scene.Ground(models, at)
-    top = c.work.parent / "surface" / "surface.npz"         # the real road from above (scripts/surface.py): lines and kerbs where they were seen
-    if top.exists():
-        from f1ghost.street_map import Road
-        z, road, on, high = np.load(top), Road.load(c.work / "road.npz"), place, height
-        if f["placed_by"] == "transform":                  # these tables are in the feed's frame, the surface in the map's
-            from f1ghost import street_tie
-            tie, w = dict(np.load(c.work.parent / "street" / "tie.npz")), np.load(c.work.parent / "street" / "walls.npz")
-            on = lambda s, d: place(*street_tie.apply(tie, np.minimum(s, road.length - 1e-6), np.asarray(d, float)))  # noqa: E731
-            high = lambda s: height(street_tie.apply(tie, np.minimum(s, road.length - 1e-6), 0 * np.asarray(s, float))[0])  # noqa: E731
-            walls = (w["s"], np.where(np.isfinite(w["left"]), w["left"], float(z["half"])), np.where(np.isfinite(w["right"]), w["right"], -float(z["half"])))
-        image = z["image"]
-        if f["placed_by"] == "transform":                  # where the map is bent the road picture is bent, too: the model's own road stays there
-            r = np.abs(np.gradient(tie["along"], tie["grid"])) + np.abs(np.gradient(tie["side"], tie["grid"]))
-            bad = scene.maximum_filter1d((~tie["used"] & (r > .2)).astype(float), 7, mode="wrap")
-            image[np.interp(np.arange(len(image)) * float(z["cell"]), tie["grid"], bad) > .5] = 0
-        level = scene.surface(image, float(z["cell"]), float(z["half"]), road, walls, on, high, ground, out)
-        ground = scene.Laid(level, ground)
-        scene.under(models, level)
-    if getattr(place, "beyond", None):
-        place.beyond.clear()
-    if not only or "track" in only:
-        track_file()
-    if "game" in only:                                     # the same circuit for the game itself (scripts/ac_film.py)
-        from f1ghost import ac_film
-        ac_film.track(T, files, models, out, ac_film.GAME / "content/tracks" / (f["track"] + "_measured"))
+        road = Road.load(c.work / "road.npz")
+        lap, place = road.length, own_track.Own(road)
+        height, ground = place.height, place
+        if "game" in only:
+            from f1ghost import ac_film
+            edge = own_track.limits(place, tables, c.codes, np.load(c.work.parent / "street" / "walls.npz"))
+            print("walls measured: left %.0f %%, right %.0f %% of the lap" % (100 * edge[3].mean(), 100 * edge[4].mean()), flush=True)
+            z = np.load(c.work.parent / "surface" / "surface.npz")
+            scene.surface(z["image"], float(z["cell"]), float(z["half"]), road, edge[:3], place, height, ground, out)
+            own_track.build(c, place, edge, out, ac_film.GAME / "content/tracks" / (f["track"] + "_measured"), (scene.AC / "tracks/monaco_2020/monaco_2020.kn5", "tree06a.dds"))
+            sys.exit()
+    else:
+        line = ac_files.read_spline(spline)[1]
+        if f["placed_by"] == "walls":                          # the model is metres off in places: between its own walls as between the measured ones
+            from f1ghost.street_map import Road
+            road, w = Road.load(c.work / "road.npz"), np.load(next(p for p in (tables / "walls.npz", c.work.parent / "street" / "walls.npz") if p.exists()))
+            lap = road.length
+            walls = (w["s"], w["left"], w["right"])
+            place, _ = scene.onto(road, walls, line, models)
+            for k in models:
+                for m in k["mesh"]:
+                    m["pos"] = place.bend(m["pos"])
+        at = place(np.arange(0, lap, 2.0), 0 * np.arange(0, lap, 2.0))
+        near = scene.cKDTree(line[:, [0, 2]]).query(at)[1]
+        height = lambda s: np.interp(np.asarray(s) % lap, np.arange(0, lap, 2.0), line[near, 1], period=lap)  # noqa: E731
+        ground = scene.Ground(models, at)
+        top = c.work.parent / "surface" / "surface.npz"         # the real road from above (scripts/surface.py): lines and kerbs where they were seen
+        if top.exists():
+            from f1ghost.street_map import Road
+            z, road, on, high = np.load(top), Road.load(c.work / "road.npz"), place, height
+            if f["placed_by"] == "transform":                  # these tables are in the feed's frame, the surface in the map's
+                from f1ghost import street_tie
+                tie, w = dict(np.load(c.work.parent / "street" / "tie.npz")), np.load(c.work.parent / "street" / "walls.npz")
+                on = lambda s, d: place(*street_tie.apply(tie, np.minimum(s, road.length - 1e-6), np.asarray(d, float)))  # noqa: E731
+                high = lambda s: height(street_tie.apply(tie, np.minimum(s, road.length - 1e-6), 0 * np.asarray(s, float))[0])  # noqa: E731
+                walls = (w["s"], np.where(np.isfinite(w["left"]), w["left"], float(z["half"])), np.where(np.isfinite(w["right"]), w["right"], -float(z["half"])))
+            image = z["image"]
+            if f["placed_by"] == "transform":                  # where the map is bent the road picture is bent, too: the model's own road stays there
+                r = np.abs(np.gradient(tie["along"], tie["grid"])) + np.abs(np.gradient(tie["side"], tie["grid"]))
+                bad = scene.maximum_filter1d((~tie["used"] & (r > .2)).astype(float), 7, mode="wrap")
+                image[np.interp(np.arange(len(image)) * float(z["cell"]), tie["grid"], bad) > .5] = 0
+            level = scene.surface(image, float(z["cell"]), float(z["half"]), road, walls, on, high, ground, out)
+            ground = scene.Laid(level, ground)
+            scene.under(models, level)
+        if getattr(place, "beyond", None):
+            place.beyond.clear()
+        if not only or "track" in only:
+            track_file()
+        if "game" in only:                                     # the same circuit for the game itself (scripts/ac_film.py)
+            from f1ghost import ac_film
+            ac_film.track(T, files, models, out, ac_film.GAME / "content/tracks" / (f["track"] + "_measured"))
+    if only[:1] == ["moments"]:
+        teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())
+        for m in json.loads((Path(__file__).resolve().parents[1] / "data" / "moments.json").read_text())["moments"]:
+            if m["race"] != name or only[1:] and m["id"] not in only[1:]:
+                continue
+            print("==", m["id"], flush=True)
+            (a, b), to = m["t_s"], out.with_name(f"{name}_{m['id']}")
+            to.mkdir(exist_ok=True)
+            if a < 0:                                      # the start has its own way of standing still
+                C = scene.cars(tables, c.codes, place, ground, lap=lap, height=height, lights=c.lights_t)
+            else:
+                C = scene.moment(tables, c.codes, place, ground, a - 2, b + 2, lap, height)
+            scene.save_cars(to / "cars", C, -4.0 if a < 0 else a - 2, teams, name=name, lap=lap, tv=[], first=0)
+            (to / "cuts.json").write_text(json.dumps([[a, "real", m["car"]]]))
+        sys.exit()
     C = scene.cars(tables, c.codes, place, ground, lap=lap, height=height, lights=c.lights_t)
     if getattr(place, "beyond", None):                     # nothing is moved for it: the model is an older year's street, our place may be wrong too
         print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average([x for x, _ in place.beyond], weights=[n for _, n in place.beyond])), flush=True)

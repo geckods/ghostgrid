@@ -36,8 +36,9 @@ def load(path):
     sys.setrecursionlimit(10000); node(np.eye(4)); return dict(version=v,tex=T,mat=M,mesh=out,left=len(r.b)-r.p)
 
 
-def write(path, tex, mats, meshes, solid=None):
-    """A new model: ``tex`` {name: bytes}, ``mats`` dicts (name, shader, prop, tex, blend, atest), ``meshes`` dicts (name, mat, mesh = places, normals, uv, triangles)."""
+def write(path, tex, mats, meshes, solid=None, empties=()):
+    """A new model: ``tex`` {name: bytes}, ``mats`` dicts (name, shader, prop, tex, blend, atest), ``meshes`` dicts (name, mat, mesh = places, normals, uv, triangles),
+    ``empties`` (name, 4x4 matrix, rows)."""
     import io
     from PIL import Image
     tex = dict(tex)
@@ -53,7 +54,9 @@ def write(path, tex, mats, meshes, solid=None):
         o += [S(m["name"]), S(m["shader"]), struct.pack("<BBI", m.get("blend", 0), m.get("atest", 0), 0), I(len(m["prop"]))]
         o += [S(k) + struct.pack("<f", v) + bytes(36) for k, v in m["prop"].items()]
         o += [I(len(m["tex"]))] + [S(k) + I(j) + S(v) for j, (k, v) in enumerate(m["tex"].items())]
-    o += [I(1), S("root"), I(len(meshes)), b"\1", np.eye(4, dtype="<f4").tobytes()]
+    o += [I(1), S("root"), I(len(meshes) + len(empties)), b"\1", np.eye(4, dtype="<f4").tobytes()]
+    for n, at in empties:                               # places without a shape: where the game puts cars
+        o += [I(1), S(n), I(0), b"\1", np.asarray(at, "<f4").tobytes()]
     for m in meshes:
         P, N, U, tri = m["mesh"]
         assert len(P) < 65536

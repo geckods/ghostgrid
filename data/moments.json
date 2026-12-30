@@ -1,0 +1,33 @@
+{
+ "note": "Fifteen moments, five a race. t_s is race time (0 = the session clock of the tables), 'car' the car whose video is shown. t in the messages of race control lies some seconds after the event.",
+ "sources": {
+  "rc": "race control's messages of the session (OpenF1, race_control)",
+  "mon": "https://en.wikipedia.org/wiki/2026_Monaco_Grand_Prix", "mon_f1": "https://www.formula1.com/en/latest/article/antonelli-secures-brilliant-victory-in-chaotic-monaco-grand-prix-amid-multiple-shock-retirements.27e644586K83z0NZd6efsz",
+  "aut": "https://en.wikipedia.org/wiki/2026_Austrian_Grand_Prix", "aut_pd": "https://www.pitdebrief.com/post/f1-2026-austrian-gp-race-report/",
+  "aze": "https://en.wikipedia.org/wiki/2026_Azerbaijan_Grand_Prix", "aze_pf1": "https://www.planetf1.com/news/azerbaijan-grand-prix-2026-race-report"
+ },
+ "moments": [
+  {"race": "monaco", "id": "1_ver_start", "car": "VER", "t_s": [-3, 20], "what": "VER, second on the grid, does not get away; the whole field goes past", "why": "takes the fastest rival out of the race on the first metres; first retirement", "source": ["mon", "mon_f1"]},
+  {"race": "monaco", "id": "2_str_crash", "car": "STR", "t_s": [4570, 4596], "what": "STR crashes into the wall at the last corner", "why": "safety car; everybody stops again", "source": ["rc 14:19:45", "mon"]},
+  {"race": "monaco", "id": "3_lec_crash", "car": "LEC", "t_s": [5236, 5262], "what": "LEC, third, crashes at the same corner as the race goes green", "why": "red flag for the broken road surface; Ferrari loses a podium", "source": ["rc 14:30:49", "mon"]},
+  {"race": "monaco", "id": "4_restart", "car": "RUS", "t_s": [8005, 8029], "what": "standing restart: RUS gets past GAS and HAD on the way to the first corner", "why": "decides the order for the last seven laps", "source": ["rc 15:14:26", "mon"]},
+  {"race": "monaco", "id": "5_sai_collisions", "car": "SAI", "t_s": [8046, 8076], "what": "SAI hit twice around the hairpin and Portier: HUL, then COL", "why": "SAI out; ten seconds for HUL", "source": ["rc 15:21:30 (17:17:33)", "mon"]},
+  {"race": "austria", "id": "1_ant_off", "car": "ANT", "t_s": [-3, 31], "what": "start; ANT runs off the road at turn 1 and again at turn 3", "why": "championship leader falls back; two incidents noted", "source": ["rc 13:06:16, 13:06:47", "aut"]},
+  {"race": "austria", "id": "2_ver_ham_gravel", "car": "VER", "t_s": [752, 790], "what": "VER and HAM side by side from turn 3; VER is pushed to the gravel at turn 6", "why": "fight for second; investigated", "source": ["rc 13:20:50 (15:16:15)", "aut"]},
+  {"race": "austria", "id": "3_ver_takes_second", "car": "VER", "t_s": [1556, 1598], "what": "VER dives past HAM at turn 3, HAM comes back, VER passes for good", "why": "decides second place", "source": ["aut", "aut_pd"]},
+  {"race": "austria", "id": "4_sai_stops", "car": "SAI", "t_s": [1722, 1754], "what": "SAI's car dies and stops on the start-finish straight", "why": "virtual safety car; ANT had just stopped and loses two places", "source": ["rc 13:32:26, 13:32:52", "aut"]},
+  {"race": "austria", "id": "5_pia_lec_contact", "car": "HAM", "t_s": [2694, 2728], "what": "PIA attacks LEC into turn 3, they touch; HAM, filming, passes LEC too", "why": "Ferrari's podium hopes end; LEC stops at once", "source": ["aut_pd", "aut"]},
+  {"race": "azerbaijan", "id": "1_alb_crash", "car": "OCO", "t_s": [3204, 3232], "what": "ALB hits the barrier; seen from OCO, the next car behind (ALB's own camera looked back)", "why": "first safety car; RUS loses a lead of eleven seconds", "source": ["rc 11:57:46", "aze"]},
+  {"race": "azerbaijan", "id": "2_col_gas_nor", "car": "NOR", "t_s": [4046, 4070], "what": "restart: COL locks up, hits GAS, who hits NOR; all three out", "why": "biggest crash of the race; second safety car, penalty for COL", "source": ["rc 12:18:38 (16:11:31)", "aze"]},
+  {"race": "azerbaijan", "id": "3_law_spin", "car": "LAW", "t_s": [4050, 4078], "what": "same restart, further back: LAW is hit by the team mate LIN and spins", "why": "spin; investigated", "source": ["rc 12:22:28 (16:11:33)", "aze", "aze_pf1"]},
+  {"race": "azerbaijan", "id": "4_pia_lockup", "car": "PIA", "t_s": [4608, 4640], "what": "PIA, third, locks up at turn 1 defending from HAD and ends in the escape road", "why": "from third to fifteenth", "source": ["rc 12:21:01", "aze", "aze_pf1"]},
+  {"race": "azerbaijan", "id": "5_bot_crash", "car": "BOT", "t_s": [5798, 5824], "what": "BOT goes straight into the barrier at turn 15 on the last lap", "why": "yellow flags that shrink RUS's lead to 0.196 s at the line", "source": ["rc 12:40:52", "aze", "aze_pf1"]}
+ ],
+ "left_out": [
+  "Austria, finish: ANT 0.375 s behind VER, no contact and no change of place",
+  "Austria, ALB hits a bollard at turn 3 (lap 52, short virtual safety car): no consequence for the order",
+  "Azerbaijan, finish: RUS 0.196 s ahead of VER. VER's camera showed the driver's face and RUS's looked ahead, so neither video shows the other car",
+  "Azerbaijan, NOR's lock-up at turn 1 (lap 30): the same kind of moment as PIA's, with less at stake",
+  "Monaco, STR and LEC are the same corner: both kept, one brought the safety car and the other the red flag"
+ ]
+}
