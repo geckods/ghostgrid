@@ -429,8 +429,9 @@ The amateur model is up to 40 m off along the lap, by a different amount everywh
 Looked at side by side: chicane (52 to 58 s) and twelve places round the lap; the barriers, kerbs and bends come at the same time in both halves. Left over: a few metres at the hairpin and Portier, where the model's shape differs from the real road,
 and the tunnel, where the model's inside is another one. The film's real half now follows the wandering clock picture by picture (Austria's NOR: up to 0.106 s).
 
-**What it led to: Azerbaijan's clocks were wrong.** Checking clocks against the speed channel in all three races showed one that contradicted it. Clocks were learned from cars seeing cars alone. In Monaco and Austria the videos
-start within 0.1 s of each other, and that works. In Azerbaijan they differ by up to 0.3 s, up to 20 m at speed, so a car seen ahead was taken for its neighbour, and the clocks settled on that wrong answer, in agreement with themselves.
+**What it led to: Azerbaijan's clocks were wrong.** Checking clocks against the speed channel in all three races showed one that contradicted it. The start of each video had been tied to the start lights, and what was
+left was learned from cars seeing cars. In Monaco and Austria less than 0.1 s was left, and that works. In Azerbaijan up to 0.3 s was left (I had looked for the lights once, not in every video), up to 20 m at speed. So a car seen
+ahead was taken for its neighbour, and the clocks settled on that wrong answer, in agreement with themselves.
 
 | Azerbaijan, t 0 to 1,500 | clocks from sightings alone | speed channel first, then sightings |
 |---|---|---|
@@ -441,6 +442,30 @@ start within 0.1 s of each other, and that works. In Azerbaijan they differ by u
 | scatter along the road, sightings not used | 1.60 m | 1.42 m |
 
 Every new session now begins with the clocks from the speed channel (`street_check.first_clocks`; two halves of the race agree to some 0.03 s for most cars). Monaco's and Austria's learned clocks agree with it and stay as they are.
+
+### Pass 14: a second look at pictures not recognised
+
+Azerbaijan's gaps are not spread evenly: 60 to 94 % of the time at 1,000-1,500 m, 1,900-2,600 m and 3,000-3,350 m, about 20 % elsewhere. The map is sound there (camera heights of its five laps agree to 0.03 m), but along
+fast stretches between plain walls a picture shares only 15 to 20 points with the two map pictures it is compared with, and 25 are asked for. The place just before and after is known, so nobody has to search:
+`street.py again` compares each such picture with **nine** map pictures around it. About 40 % of them are recognised then.
+
+| Azerbaijan, t 0 to 200, same clocks | placed | within 0.5 m | J |
+|---|---|---|---|
+| first look only | 0.723 | 0.743 | 0.537 |
+| **with the second look** | **0.823** | 0.717 | **0.590** |
+
+The new places are poorer: they scatter about twice as much against their neighbours (0.32 m against 0.14 m, median). They are still pictures recognised at the right height (1.035 m), so they are `measured`, but their points count half,
+which gives them less weight and a larger `sigma_m`. Asking for 28 points instead of 25 lost more places than errors (J 0.578).
+
+Whole races with it:
+
+| | J before | J now | placed | within 0.5 m | in each other |
+|---|---|---|---|---|---|
+| Monaco | 0.6856 | @M2J@ | @M2P@ | @M2W@ | @M2O@ |
+| Austria | 0.6897 | @A2J@ | @A2P@ | @A2W@ | @A2O@ |
+| Azerbaijan | (trial 0.411) | @Z2J@ | @Z2P@ | @Z2W@ | @Z2O@ |
+
+Tried without gain: evening out the contrast before matching; more map points computed from the solved cameras (distances 25 % off).
 
 ## Which camera views the method has been checked against
 
@@ -635,6 +660,8 @@ angle at standstill differs from the one at speed. The width does not have this 
 
 | choice | reason |
 |---|---|
+| places from the second look kept as `measured`, with half weight | they are recognised pictures at the right height; their larger scatter is in `sigma_m` |
+| the first Monaco lap film render of this pass stopped half way | a ghost without a place drifted off the road; fixed first (it now takes the cars' usual line), then filmed again |
 | smoother path along the road kept, although it costs Monaco 0.004 of J | the judge hardly sees errors along the road; time with cars in each other halves |
 | a car placed by the camera behind is `inferred`, not `measured` | it leans on the other car's place as well |
 | distances from the car behind move cars along the road only | sideways the car's own picture is the better witness |

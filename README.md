@@ -23,6 +23,7 @@ python3 scripts/session.py lights <name>                                      # 
 python3 scripts/session.py laps <name>                                        # looks at the laps chosen for the map: all from the same camera?
 python3 scripts/session.py check <name>                                       # what is missing, and the command that makes it
 python3 scripts/street.py map|track|grid|watch <name>                         # needs a graphics card and venv_gpu; hours
+python3 scripts/street.py again <name>                                        # graphics card: a second look at pictures not recognised between recognised ones
 python3 scripts/street_bank.py <name>                                         # tables, checks, score
 python3 scripts/street.py seen <name> --dataset dataset/<name>_2026_street    # graphics card: cars without a place, looked for in the pictures of the car behind; then street_bank.py again
 python3 scripts/street.py pairs <name> --dataset dataset/<name>_2026_street   # graphics card: distances between cars the tables have in one place, seen by the car behind; then street_bank.py again
