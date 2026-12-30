@@ -69,16 +69,25 @@ if not only or {"cars", "track"} & set(only):
     height = lambda s: np.interp(np.asarray(s) % lap, np.arange(0, lap, 2.0), line[near, 1], period=lap)  # noqa: E731
     ground = scene.Ground(models, at)
     top = c.work.parent / "surface" / "surface.npz"         # the real road from above (scripts/surface.py): lines and kerbs where they were seen
-    if top.exists() and f["placed_by"] == "walls":
-        z = np.load(top)
-        level = scene.surface(z["image"], float(z["cell"]), float(z["half"]), road, walls, place, height, ground, out)
+    if top.exists():
+        from f1ghost.street_map import Road
+        z, road, on, high = np.load(top), Road.load(c.work / "road.npz"), place, height
+        if f["placed_by"] == "transform":                  # these tables are in the feed's frame, the surface in the map's
+            from f1ghost import street_tie
+            tie, w = dict(np.load(c.work.parent / "street" / "tie.npz")), np.load(c.work.parent / "street" / "walls.npz")
+            on = lambda s, d: place(*street_tie.apply(tie, np.minimum(s, road.length - 1e-6), np.asarray(d, float)))  # noqa: E731
+            high = lambda s: height(street_tie.apply(tie, np.minimum(s, road.length - 1e-6), 0 * np.asarray(s, float))[0])  # noqa: E731
+            walls = (w["s"], np.where(np.isfinite(w["left"]), w["left"], float(z["half"])), np.where(np.isfinite(w["right"]), w["right"], -float(z["half"])))
+        level = scene.surface(z["image"], float(z["cell"]), float(z["half"]), road, walls, on, high, ground, out)
         ground = scene.Laid(level, ground)
         scene.under(models, level)
+    if getattr(place, "beyond", None):
+        place.beyond.clear()
     if not only or "track" in only:
         track_file()
     C = scene.cars(tables, c.codes, place, ground, lap=lap, height=height, lights=c.lights_t)
     if getattr(place, "beyond", None):                     # nothing is moved for it: the model is an older year's street, our place may be wrong too
-        print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average([x for x, _ in place.beyond[1:]], weights=[n for _, n in place.beyond[1:]])), flush=True)
+        print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average([x for x, _ in place.beyond], weights=[n for _, n in place.beyond])), flush=True)
     teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())
     # the game counts a camera's stretch from its own start of the lap
     first = float(np.argmin(np.hypot(*(line[:, [0, 2]] - at[0]).T))) / len(line)

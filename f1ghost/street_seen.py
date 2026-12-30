@@ -169,6 +169,12 @@ def fill(circuit, tabs, road, folders, avoid=(0, 0)):
         i, s, d = places(f, r, lost[c])
         if len(i) < 5:
             continue
+        # between two such stretches the speed channel leads on from one to the other, and back to the car's own pictures
+        fixed = np.flatnonzero(r["basis"] != "gap")
+        k, dx = np.r_[fixed, i], np.r_[np.zeros(len(fixed)), s - r["s"][i]]
+        o = np.argsort(k)
+        r["s"] = r["s"] + np.interp(np.arange(len(r["s"])), k[o], dx[o])
+        s = r["s"][i]
         v = np.gradient(r["s"], r["t"])[i]
         slope = np.gradient(median_filter(d, 5), r["t"][i]) if len(i) > 1 else 0 * d
         slope = np.where(np.r_[True, np.diff(i) > 1] | np.r_[np.diff(i) > 1, True], 0, slope)

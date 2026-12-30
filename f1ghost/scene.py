@@ -181,7 +181,7 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         b = np.array([dict(measured=1, inferred=2).get(r.get(basis) or r["basis"], 0) for r in rows])
         sig = np.array([float(r["sigma_m"] or "nan") for r in rows])
         ok = (b > 0) & np.isfinite(d) & np.isfinite(s)
-        if (ok & (t < 80)).sum() < 100:                                # a ghost in the middle of the road all the way, where the speed channel has it
+        if (ok & (t < 80)).sum() < 20:                                # a ghost in the middle of the road all the way, where the speed channel has it
             log(code, "place not known in the first lap: only a ghost", flush=True)
             b, ok = 0 * b, ok & False
         end = t[np.argmax(s > laps * lap)] if (s > laps * lap).any() else t[-1]
@@ -356,6 +356,7 @@ def surface(image, cell, half, road, walls_of, place, height, ground, out, tile=
     wide = [uniform_filter(np.where(pale, v, 0), (61, 25), mode=("wrap", "constant")) / np.maximum(uniform_filter(pale.astype(np.float32), (61, 25), mode=("wrap", "constant")), 1e-2)
             for v in (np.nan_to_num(lum), small[..., 0], small[..., 1], small[..., 2])]
     lum = median_filter(np.where(np.isfinite(lum), lum, np.where(wide[0] > 0, wide[0], far)), (7, 7), mode="nearest")
+    lum = np.where(wide[0] > .005, np.minimum(lum, 1.25 * wide[0]), lum)              # a kerb is wider than a line: it is not a patch of sun
     tint = np.stack([w / np.maximum(wide[0], .005) for w in wide[1:]], 2)
     tint = np.clip(np.where(wide[0][..., None] > .005, tint, 1), .5, 2)
     big = lambda v: gaussian_filter1d(gaussian_filter1d(np.pad(np.repeat(np.repeat(v, q, 0), q, 1), ((0, n - n // q * q), (0, m - m // q * q)), mode="edge"), 4, axis=0), 4, axis=1)  # noqa: E731

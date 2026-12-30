@@ -297,6 +297,15 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
         tabs = {c: v for c, v in pool.imap(table, [(circuit, c, folder, BEFORE if grid else 0, stop) for c in circuit.codes]) if v is not None}
         road = street_map.Road.load(circuit.work / "road.npz")
         done = street_steady.steady(circuit, tabs, road.length, pool) if steady else None
+    other = {}
+    if steady:                                          # cars without a place that the car behind has in its picture
+        from . import street_seen
+        weak = (0, 0)
+        if (circuit.work / "tunnel" / "road.npz").exists():
+            from .street_patch import Piece
+            weak = Piece(circuit.work / "tunnel" / "road.npz").weak
+        other = street_seen.fill(circuit, tabs, road, (circuit.net, circuit.work.parent / "seen"), weak)
+        log("seen by the car behind, s:", other, flush=True)
     if grid:
         start(tabs, out)
         tabs = {c: {k: x[v["t"] > -.01] if isinstance(x, np.ndarray) else x for k, x in v.items()} for c, v in tabs.items()}
@@ -333,7 +342,7 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
         why, cnt = np.unique(r["reason"][r["reason"] != ""], return_counts=True)
         manifest[c] = dict(samples=m, camera_height_m=round(r["height"], 3), **{b: round(float(np.mean(r["basis"] == b)), 4) for b in ("measured", "inferred", "gap")},
                            gap_reasons={str(a): round(float(b / m), 4) for a, b in zip(why, cnt)})
-    (out / "manifest.json").write_text(json.dumps(dict(session=circuit.key, circuit=circuit.name, rate_hz=RATE, lap_m=L, along_the_road=done, reference="lateral_offset_m is left of the path of the map's main car", cars=manifest), indent=1))
+    (out / "manifest.json").write_text(json.dumps(dict(session=circuit.key, circuit=circuit.name, rate_hz=RATE, lap_m=L, along_the_road=done, seen_by_other_cars_s=other, reference="lateral_offset_m is left of the path of the map's main car", cars=manifest), indent=1))
     np.savez(out / "walls.npz", s=g, left=wl, right=wr)
     log({b: round(float(np.mean(np.concatenate([v["basis"] for v in tabs.values()]) == b)), 4) for b in ("measured", "inferred", "gap")}, "walls known:", np.isfinite(wl).mean().round(2), np.isfinite(wr).mean().round(2), flush=True)
     return tabs

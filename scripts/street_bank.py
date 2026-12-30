@@ -63,7 +63,9 @@ def merged(c, home, inside):
     """Map and paint as one: writes each alone and the merge as tables in the map's frame. {car: what the final table needs}, their agreement."""
     old = circuits.data(c.facts["paint_tables"])
     R = street_tie.pairs(home / "street", old, c.late)
-    tie = street_tie.fit(R, street_map.Road.load(c.work / "road.npz").length, c.length)
+    from f1ghost.pipeline import load_track
+    road, track = street_map.Road.load(c.work / "road.npz"), load_track(c.key)
+    tie = street_tie.fit(R, road.length, c.length, road.line[:, :2], track.point_at)
     np.savez(home / "street" / "tie.npz", **tie)
     rest = np.abs(R[:, 5] - street_tie.apply(tie, R[:, 2], R[:, 3])[1])
     paint = {p.name[:3]: street_merge.rows(p) for p in sorted(old.glob("???.csv*"))}
@@ -138,8 +140,8 @@ def main():
         for k, m in both.items():
             w = inside(m["t"])
             manifest["cars"][k] = dict(samples=int(w.sum()), **{x: round(float(np.mean(m["basis"][w] == x)), 4) for x in BASES}, source={str(x): round(float(np.mean(m["source"][w] == x)), 4) for x in np.unique(m["source"][w]) if x})
-        manifest.update(lap_m=c.length, reference="lateral_offset_m is left of the middle between the white lines; on route pit, of the track's middle as in the paint method's tables",
-                        source=dict(both="picture map and paint method agree within 0.6 m: three parts map, one part paint", map="picture map alone", map_not_paint="the methods disagree by difference_m; the map's value", paint="paint method alone, where it fits the map's path before and after"))
+        manifest.update(lap_m=c.length, reference="lateral_offset_m is left of the feed's own line of the lap, as in the paint method's tables, not of the road's middle; where the car is between the white lines: to_left_line_m, to_right_line_m",
+                        source=dict(both="picture map and paint method agree within 0.6 m: three parts map, one part paint", map="picture map alone", map_not_paint="the methods disagree by difference_m; the map's value", paint="paint method alone, where it fits the map's path before and after", other_car="no usable picture of its own: seen by the car behind"))
         shown = score["merged"]
     else:
         score, said, clash = judge(c, home / "street", inside)

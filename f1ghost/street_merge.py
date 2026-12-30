@@ -1,6 +1,6 @@
 """Austria: the picture map and the paint method as one table. Both measured the same sample and agree: three parts map, one part paint. They disagree: the map
 (it was nearer to what the cars behind saw), with half the difference as its error. Only one of them has it: that one, but not the paint method's
-place where it does not fit the map's path before and after (it has locked on another line there). Along the road the map's place counts. Every sample says which in ``source`` (both / map / map_not_paint / paint). Nothing is filled in. The pit lane stays the paint method's, on its own route.
+place where it does not fit the map's path before and after (it has locked on another line there). Along the road the map's place counts. Every sample says which in ``source`` (both / map / map_not_paint / paint / other_car: seen only by the car behind). Nothing is filled in. The pit lane stays the paint method's, on its own route.
 The speed comes from the map's places only: the two methods differ by metres along the track, which would show as jumps."""
 import csv
 import lzma
@@ -13,6 +13,7 @@ from . import street_tie
 AGREE = .6
 SHARE = .75                        # the map's part of the mean where both agree
 LONE = .6                          # m: what cars seeing cars add to the error the paint method states for itself, where nothing confirms it
+BENT = .5                          # m: error of the map's shape where it is only carried over from its surroundings
 SWERVE = 1.5                       # m/s: a place of the paint method alone may be this much further than AGREE from the map's path before and after it, per second of distance to it
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "route", "lateral_offset_m", "basis", "source", "sigma_m", "to_left_line_m", "to_right_line_m", "heading_rad", "speed_mps", "regime",
           "difference_m", "camera", "gap_reason")
@@ -45,7 +46,8 @@ def merge(map_rows, paint_rows, tie, late=None):
     slope = np.gradient(tie["side"], tie["grid"])
     a = dict(zip(("s", "d"), street_tie.apply(tie, dist, column(A, "lateral_offset_m"))))
     turn = np.interp(dist % L, tie["grid"], slope, period=L)
-    a.update(h=column(A, "heading_rad") + turn, sig=column(A, "sigma_m"))
+    bent = np.interp(dist % L, tie["grid"], np.where(tie.get("used", np.ones(len(slope))), 0.0, BENT), period=L)      # nothing ties the map to the lines there
+    a.update(h=column(A, "heading_rad") + turn, sig=np.hypot(column(A, "sigma_m"), bent))
     b = dict(s=column(B, "dist_m"), d=column(B, "lateral_offset_m"), h=column(B, "heading_rad"), sig=column(B, "sigma_m"))
     bb = np.array([r["lateral_basis"] for r in B])
     if late:
@@ -55,7 +57,8 @@ def merge(map_rows, paint_rows, tie, late=None):
     b["s"] = b["s"] + np.round((a["s"] - b["s"]) / F) * F            # the lap number of the map
     ba = np.array([r["basis"] for r in A])
     pit = np.array([r["route"] == "pit" for r in B])
-    ba = np.where(pit, "gap", ba)
+    seen = np.array([r["camera"] == "other_car" for r in A]) & ~pit      # only the car behind saw it: the last choice
+    ba = np.where(pit | seen, "gap", ba)
     ma, mb, ia, ib = ba == "measured", bb == "measured", ba == "inferred", bb == "inferred"
     diff = np.where((ma & mb), a["d"] - b["d"], np.nan)
     mean = ma & mb & (np.abs(diff) <= AGREE)
@@ -69,12 +72,13 @@ def merge(map_rows, paint_rows, tie, late=None):
     if own.any():                                       # along the road the paint method only has the feed; the map's path goes on through its gaps
         b["s"] = np.where(~pit & np.isfinite(a["s"]) & (t >= t[own][0]) & (t <= t[own][-1]), a["s"], b["s"])
     one = np.where(ma, 1, np.where(mb, 2, np.where(ia, 1, np.where(ib, 2, 0))))          # whose value: 1 map, 2 paint
-    pick = {k: np.where(one == 1, a[k], np.where(one == 2, b[k], np.nan)) for k in a}
+    one = np.where((one == 0) & seen, 3, one)
+    pick = {k: np.where(one % 2 == 1, a[k], np.where(one == 2, b[k], np.nan)) for k in a}
     for k in ("d", "h"):
         pick[k] = np.where(mean, SHARE * a[k] + (1 - SHARE) * b[k], pick[k])
     pick["s"] = np.where(one == 0, np.where(np.isfinite(b["s"]), b["s"], a["s"]), pick["s"])
     pick["sig"] = np.where(mean, np.hypot(SHARE * a["sig"], (1 - SHARE) * b["sig"]), np.where(apart, np.maximum(a["sig"], np.abs(diff) / 2), np.where((one == 2) & ~pit, np.hypot(b["sig"], LONE), pick["sig"])))
-    source = np.where(mean, "both", np.where(apart, "map_not_paint", np.where(one == 1, "map", np.where(one == 2, "paint", ""))))
+    source = np.where(mean, "both", np.where(apart, "map_not_paint", np.where(one == 1, "map", np.where(one == 2, "paint", np.where(one == 3, "other_car", "")))))
     basis = np.where(one == 0, "gap", np.where((one == 1) & ma | (one == 2) & mb, "measured", "inferred"))
     # back into the map's frame
     g, side = np.arange(0, L + 5, 5.0), None
@@ -84,7 +88,7 @@ def merge(map_rows, paint_rows, tie, late=None):
     m = np.interp(s - lap * F, far, np.minimum(g, L))
     side = np.interp(m % L, tie["grid"], tie["side"], period=L)
     own = dict(dist=lap * L + m, d=pick["d"] - side, h=pick["h"] - np.interp(m % L, tie["grid"], slope, period=L))
-    return dict(t=column(A, "t_s"), **pick, basis=basis, source=source, diff=diff, pit=pit, own=np.where(one == 1, a["s"], np.nan), a=A, b=B, feed=F), own
+    return dict(t=column(A, "t_s"), **pick, basis=basis, source=source, diff=diff, pit=pit, own=np.where(one % 2 == 1, a["s"], np.nan), a=A, b=B, feed=F), own
 
 
 def lines(paint, step=5.0):
@@ -120,7 +124,7 @@ def write(path, m, edge, situation=None, conflict=None):
             a, b, p = m["a"][i], m["b"][i], m["pit"][i]
             w.writerow((f"{m['t'][i]:.1f}", max(1, int(m["s"][i] // F) + 1), f"{m['s'][i] % F:.2f}", f"{m['s'][i]:.2f}", b["route"], f(m["d"][i], 3), m["basis"][i], m["source"][i],
                         f(m["sig"][i], 2), b["to_left_line_m"] if p else f(left[i] - m["d"][i], 2), b["to_right_line_m"] if p else f(m["d"][i] - right[i], 2), f(m["h"][i], 4),
-                        f(v[i], 1), b["regime"], f(m["diff"][i], 3), a["camera"] if m["source"][i] in ("map", "map_not_paint", "both") else "",
+                        f(v[i], 1), b["regime"], f(m["diff"][i], 3), a["camera"] if m["source"][i] in ("map", "map_not_paint", "both", "other_car") else "",
                         (a["gap_reason"] + "; " + (b["gap_reason"] or "off_the_maps_path")) if m["basis"][i] == "gap" else "", situation[i], conflict[i]))
 
 
