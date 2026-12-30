@@ -123,21 +123,25 @@ def info(**k):
 __all__ = ["align", "feed_line", "Road", "sim3", "median_filter"]
 
 
-def build(rec, features, length, out, main="HAM31", points=1024):
+def build(rec, features, length, out, main="HAM31", points=1024, feed=None):
     """From a pycolmap reconstruction and the feature files {lap: npz path} to ``points.npz`` (for ``street.py``) and ``road.npz``."""
-    line, tr = feed_line()
+    if feed is None:
+        feed, tr = feed_line()
+    line = feed
     names, C, Rw, S, lap, X, kp, de, sc = [], [], [], [], [], [], [], [], []
     feats = {n: np.load(p) for n, p in features.items()}
     feats = {n: {k: z[k] for k in z} for n, z in feats.items()}
     P3 = {i: p.xyz for i, p in rec.points3D.items()}
     for im in sorted((im for im in rec.images.values() if im.has_pose), key=lambda im: im.name):
         n, i = im.name.split("/")[0], int(im.name.split("/")[1].split("_")[0])
+        if not 0 <= feats[n]["s"][i] - (int(n[3:]) - 1) * length <= length + (12 if n == main else 0):
+            continue                                    # the second of lap before and after belongs to the other end of the map
         g = im.cam_from_world()
         R = g.rotation.matrix()
         C.append(-R.T @ g.translation)
         Rw.append(R)
         f = feats[n]
-        S.append(f["s"][i] - (int(n[3:]) - 1) * tr.length)
+        S.append(f["s"][i] - (int(n[3:]) - 1) * length)
         lap.append(n)
         x = np.full((points, 3), np.nan)
         for k, p in enumerate(im.points2D):
@@ -148,13 +152,13 @@ def build(rec, features, length, out, main="HAM31", points=1024):
         de.append(f["de"][i][:points])
         sc.append(f["sc"][i][:points])
     C, Rw, S, lap, X = np.array(C), np.array(Rw), np.array(S), np.array(lap), np.array(X)
-    s, R, t, e = align(C, S, line, tr.length)
+    s, R, t, e = align(C, S, line, length)
     C, X = s * C @ R.T + t, s * X @ R.T + t
     Rw = Rw @ R.T                                       # world to camera in the new frame
     # reference line: the path of the main car, closed, every metre, on the road
     k = np.flatnonzero(lap == main)
     k = k[np.argsort(S[k])]
-    k = k[(S[k] > -5) & (S[k] < tr.length + 5)]
+    k = k[(S[k] > -5) & (S[k] < length + 5)]
     p = C[k]
     d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
     start = np.interp(0, S[k], d)
@@ -183,4 +187,4 @@ def build(rec, features, length, out, main="HAM31", points=1024):
     write(out / "road.npz", line=road.line, length=lapm, up=road.up, left=road.left, right=road.right)
     al = np.array([p.xyz for p in rec.points3D.values() if p.track.length() >= 4])
     np.savez(out / "cloud.npz", xyz=s * al @ R.T + t)
-    return dict(scale=s, lap_m=lapm, feed_lap_m=tr.length, misfit_median=float(np.median(e)), misfit_95=float(np.percentile(e, 95)), pictures=len(C), with_3d=float(np.median(np.isfinite(X[:, :, 0]).sum(1))))
+    return dict(scale=s, lap_m=lapm, feed_lap_m=length, misfit_median=float(np.median(e)), misfit_95=float(np.percentile(e, 95)), pictures=len(C), with_3d=float(np.median(np.isfinite(X[:, :, 0]).sum(1))))
