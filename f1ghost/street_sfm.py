@@ -31,7 +31,7 @@ class Laps:
         self.c, self.names, self.work = circuit, list(laps), work
         work.mkdir(parents=True, exist_ok=True)
         self.L = circuit.length
-        self.offset = {}
+        self.offset, self.anchor, self.camera = {}, {}, (F0, 640.5, 359.7, 0.)
 
     def rough(self):
         """{picture name: rough place, m from the line} for all pictures."""
@@ -181,16 +181,24 @@ def solve(q, log=print):
     l_ = unit(np.column_stack([-f[:, 1], f[:, 0], 0 * f[:, 0]]))
     u = np.cross(f, l_)
     R0 = np.stack([-l_, -(np.sin(PITCH) * f + np.cos(PITCH) * u), np.cos(PITCH) * f - np.sin(PITCH) * u], 1)
-    i, j, v = relative(q)
+    fixed = {k: a for k, a in enumerate(q.anchor.get(x) for x in nm) if a is not None}        # pictures already placed in a finished map
+    held = np.zeros(n, bool)
+    held[list(fixed)] = True
+    for k, (R_, _) in fixed.items():
+        R0[k] = R_
+    if (q.work / "guide.npz").exists():
+        i, j, v = (np.load(q.work / "guide.npz")[k] for k in "ijv")
+    else:
+        i, j, v = relative(q)
     i, j = np.array([ix[k] for k in i]), np.array([ix[k] for k in j])
     Rij, t, R = v[:, :9].reshape(-1, 3, 3), v[:, 9:12], R0.copy()
     for it in range(40):
         e = Ro.from_matrix(np.einsum("nba,nbc,ncd->nad", R[j], Rij, R[i])).as_rotvec()
         a = np.linalg.norm(e, axis=1)
         w = np.minimum(v[:, 12], 150) / 50 / (1 + (a / np.radians(8 if it < 8 else 2 if it < 16 else .5)) ** 2) ** 2
-        pr, lam = Ro.from_matrix(np.einsum("nba,nbc->nac", R, R0)).as_rotvec(), (np.radians(.3) / np.radians(6)) ** 2 / 10
-        A = coo_matrix((np.r_[w, w, -w, -w, np.full(n, lam)], (np.r_[i, j, i, j, np.arange(n)], np.r_[i, j, j, i, np.arange(n)])), shape=(n, n)).tocsc()
-        b = lam * pr
+        pr, lam = Ro.from_matrix(np.einsum("nba,nbc->nac", R, R0)).as_rotvec(), np.where(held, 100., (np.radians(.3) / np.radians(2 if held.any() else 6)) ** 2 / 10)
+        A = coo_matrix((np.r_[w, w, -w, -w, lam], (np.r_[i, j, i, j, np.arange(n)], np.r_[i, j, j, i, np.arange(n)])), shape=(n, n)).tocsc()
+        b = lam[:, None] * pr
         np.add.at(b, j, w[:, None] * e)
         np.add.at(b, i, -w[:, None] * e)
         x = splu(A).solve(b)
@@ -203,6 +211,8 @@ def solve(q, log=print):
     b_ = (s[j] - s[i] + L / 2) % L - L / 2
     good &= ~((np.abs(b_) > 6) & (np.sign(b_) != np.sign(np.sum(d * (f[i] + f[j]), 1))))
     g, tgt = np.flatnonzero(good), P(s) + [0, 0, HEIGHT]
+    for k, (_, C_) in fixed.items():
+        tgt[k] = C_
     unc = .012 * np.maximum(np.abs(b_[g]), 1.5) + .03
     e_ = np.flatnonzero(same & (np.abs(b_) < 14))
     along, sd = unit(f[i[e_]] + f[j[e_]]), .03 * np.abs(b_[e_]) + .05
@@ -224,6 +234,7 @@ def solve(q, log=print):
         y.append(b_[e_] / sd)
         m += len(e_)
         for ax, z in ((f, 5.), (l_, 3.), (u, 1.)):
+            z = np.where(held, .04, z * (3 if held.any() else 1))
             for k in range(3):
                 r.append(m + np.arange(n))
                 k_.append(3 * np.arange(n) + k)
@@ -235,7 +246,7 @@ def solve(q, log=print):
         D = C[j[g]] - C[i[g]]
         h = np.linalg.norm(D - np.sum(D * d[g], 1)[:, None] * d[g], axis=1) / unc
         w = 1 / (1 + (h / 2) ** 2)
-    np.savez(q.work / "init.npz", name=nm, R=R, C=C, s=s)
+    np.savez(q.work / "init.npz", name=nm, R=R, C=C, s=s, held=held)
     log(f"headings: median misfit {np.degrees(np.median(a)):.2f} deg, {good.mean():.0%} of pairs used; positions: median misfit {np.median(h):.2f} sigma; "
         f"largest move from the feed line {np.abs(C - tgt)[:, :2].max():.1f} m", flush=True)
 
@@ -255,12 +266,15 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
     m.begin_reconstruction(r)
     by = {im.name: im for im in r.images.values()}
     for n, R, C in zip(z["name"], z["R"], C0):
+        if str(n) not in by:                            # no confirmed match with any other picture
+            continue
         fr = r.frames[by[str(n)].frame_id]
         fr.rig_from_world = pycolmap.Rigid3d(pycolmap.Rotation3d(R), -R @ C)
         r.register_frame(fr.frame_id)
     m.end_reconstruction(False)
     for c in r.cameras.values():
-        c.params = [F0, 640.5, 359.7, 0.]
+        c.params = list(q.camera)
+    held = z["held"] if "held" in z else np.zeros(len(C0), bool)
     for err, ang, sd, loss, free in rounds:
         for p in list(r.points3D):
             r.delete_point3D(p)
@@ -277,7 +291,7 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
         m.filter_points(p.mapper)
         m.end_reconstruction(False)
         b = pycolmap.BundleAdjustmentOptions()
-        b.refine_focal_length = b.refine_extra_params = free
+        b.refine_focal_length = b.refine_extra_params = free and not held.any()
         b.refine_principal_point = False
         b.ceres.loss_function_type, b.ceres.loss_function_scale = pycolmap.LossFunctionType.CAUCHY, loss
         b.ceres.solver_options.max_num_iterations, b.ceres.solver_options.num_threads = 12 if not free or sd < 2 else 18, threads
@@ -285,13 +299,15 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
         by = {im.name: im for im in r.images.values()}
         for i in r.images:
             c.add_image(i)
-        for n, C in zip(z["name"], C0):
+        for n, C, own in zip(z["name"], C0, held):
+            if str(n) not in by:
+                continue
             k = pycolmap.PosePrior()
-            k.corr_data_id, k.position, k.position_covariance = by[str(n)].data_id, C, np.eye(3) * sd ** 2
+            k.corr_data_id, k.position, k.position_covariance = by[str(n)].data_id, C, np.eye(3) * (.03 if own else sd) ** 2
             k.coordinate_system = pycolmap.PosePriorCoordinateSystem.CARTESIAN
             prior.append(k)
         pycolmap.create_pose_prior_bundle_adjuster(b, pycolmap.PosePriorBundleAdjustmentOptions(), c, prior, r).solve()
-        log(f"{r.num_points3D()} points, {r.compute_num_observations()} sightings, {r.update_point_3d_errors() or r.compute_mean_reprojection_error():.2f} px, focal lengths "
+        log(f"{r.num_points3D()} points, {r.compute_num_observations()} sightings, {r.update_point_3d_errors() or np.median([x.error for x in r.points3D.values()]):.2f} px, focal lengths "
             f"{[round(float(k.params[0]), 1) for k in r.cameras.values()]}, {time.time() - t0:.0f} s", flush=True)
     os.makedirs(q.work / "ba", exist_ok=True)
     r.write(str(q.work / "ba"))
