@@ -1,11 +1,9 @@
 """The 3-D picture map: put into metres and into the feed's frame, with a reference line, the road surface and the walls."""
-import json
 from pathlib import Path
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, median_filter
 
-from . import monaco
 from .session import Session
 
 STEP = 1.0                         # m between rows of the reference line
@@ -25,15 +23,15 @@ def sim3(a, b, w=None):
     return s, R, mb - s * R @ ma
 
 
-def feed_line(key=monaco.KEY):
-    """Centre line of the live laps with height: closed (n, 3) array every metre."""
+def feed_line(key, window=(40, 390)):
+    """Centre line of the live laps with height: closed (n, 3) array every metre; ``window``: s of the race used (four or five laps are enough)."""
     ses = Session(key)
     from .pipeline import load_track
     tr = load_track(key)
     s, z = [], []
     for d in ses.drivers:
         t, x = ses.location(d["driver_number"])
-        k = (t > 40) & (t < 390) & (np.abs(x).sum(1) > 1)
+        k = (t > window[0]) & (t < window[1]) & (np.abs(x).sum(1) > 1)
         if k.sum() > 50:
             q, off = tr.project(x[k][:, :2])
             ok = np.abs(off) < 12
@@ -82,8 +80,8 @@ class Road:
         self.tree = cKDTree(line[:, :2])
 
     @classmethod
-    def load(cls, path=None):
-        z = np.load(path or monaco.WORK / "map" / "road.npz")
+    def load(cls, path):
+        z = np.load(path)
         return cls(z["line"], float(z["length"]), z["up"], z["left"], z["right"])
 
     def project(self, p, hint=None, reach=60):
@@ -114,10 +112,6 @@ class Road:
 def write(path, **k):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     np.savez(path, **k)
-
-
-def info(**k):
-    (monaco.WORK / "map" / "info.json").write_text(json.dumps(k, indent=1))
 
 
 __all__ = ["align", "feed_line", "Road", "sim3", "median_filter"]

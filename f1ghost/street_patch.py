@@ -258,17 +258,29 @@ class Piece(street_map.Road):
         return np.interp(s, self.axis, self.h)
 
 
-PIT = ("PER4", "BOT1", "BOR1", "BEA1", "ALO3", "STR4", "PER9", "OCO9", "HUL12")
+def tunnel(circuit):
+    """The map of a badly lit stretch, from the session file's ``tunnel``: which laps, which metres to look at and which of them to solve."""
+    f = circuit.facts["tunnel"]
+    return Patch(circuit, f["laps"], circuit.work / "tunnel", tuple(map(float, f["pictures_m"])), tuple(map(float, f["solved_m"])))
+
+
+def visits(circuit):
+    """{car: [(in, out)]} of the pit lane, without the stays of a stopped race."""
+    from .street_regimes import pits
+    longest = circuit.facts.get("pit", {}).get("longest_s", 120)
+    return {k: [x for x in p if x[1] - x[0] < longest] for k, p in pits(circuit.key).items()}
 
 
 def pit(circuit, visits):
-    """The pit lane's own map from nine stops (the lap is the one the car came in on), entry and exit placed in the first map."""
-    L, times = street_map.Road.load(circuit.work / "road.npz").length, {}
-    for n in PIT:
+    """The pit lane's own map from the stops named in the session file (the lap is the one the car came in on), entry and exit placed in the first
+    map. The metres there: from before the entry to so much after the line."""
+    f, L, times = circuit.facts["pit"], street_map.Road.load(circuit.work / "road.npz").length, {}
+    for n in f["laps"]:
         c, k = n[:3], int(n[3:])
         near = min(visits[c], key=lambda v: abs(circuit.place(c, v[0]) / circuit.length - k + .1))
         times[n] = (near[0] - 8, near[1] + 6)
-    return Patch(circuit, PIT, circuit.work / "pit", (2870., L + 90.), (2950., L + 25.), times)
+    (a, b), (u, v) = f["pictures_m"], f["solved_m"]
+    return Patch(circuit, f["laps"], circuit.work / "pit", (float(a), L + b), (float(u), L + v), times)
 
 
 def run(q, log=print):
@@ -367,4 +379,4 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print, visit
     (folder / "DONE").write_text(str(len(jobs)))
 
 
-__all__ = ["Patch", "track", "pit", "Piece", "run", "even"]
+__all__ = ["Patch", "track", "pit", "tunnel", "visits", "Piece", "run", "even"]

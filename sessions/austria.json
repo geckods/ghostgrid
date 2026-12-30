@@ -1,0 +1,16 @@
+{
+ "title": "Austrian Grand Prix 2026, race",
+ "session_key": 11315,
+ "video": "/mnt/data/f1tv/out",
+ "frames_per_s": 50,
+ "lights": {"file": "multi/lights.json", "t_s": -2.3},
+ "cars": ["NOR", "VER", "PIA", "HAD", "ANT", "BOR", "GAS", "LEC", "HAM", "RUS", "LAW", "LIN", "HUL", "BEA", "COL", "OCO", "ALB", "ALO", "STR", "SAI", "PER", "BOT"],
+ "rough_place": "position",
+ "spans_s": [[0, 5300]],
+ "lenses": {"ANT": 6, "NOR": 6, "PIA": 6, "RUS": 6, "STR": 6, "VER": 6},
+ "map": {"main": "ALO35", "laps": ["ALO35", "LAW17", "PIA50", "LEC66", "GAS33"]},
+ "sightings": "multi/race/sightings/sightings_net.json",
+ "paint_tables": "dataset/austria_2026_race",
+ "events": {"start": [[-10, 30]], "virtual_safety_car": [[1772, 1944], [3821, 3869]]},
+ "scene": {"track": "ks_red_bull_ring", "files": ["ks_red_bull_ring.kn5", "1.kn5", "2.kn5", "3.kn5", "4.kn5", "6.kn5", "7.kn5", "8.kn5", "9.kn5", "100.kn5"], "spline": "layout_gp/ai/fast_lane.ai", "cameras": "layout_gp/data/cameras.ini", "placed_by": "transform"}
+}

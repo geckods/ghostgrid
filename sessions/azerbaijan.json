@@ -1,0 +1,75 @@
+{
+ "title": "Azerbaijan 2026, Race",
+ "session_key": 11377,
+ "video": "/mnt/data/f1tv/2026/azerbaijan_race",
+ "frames_per_s": 50,
+ "lights": {
+  "file": "multi/azerbaijan/lights.json",
+  "t_s": -0.3,
+  "search_s": [
+   530,
+   543
+  ]
+ },
+ "cars": [
+  "NOR",
+  "VER",
+  "BOR",
+  "HAD",
+  "GAS",
+  "PER",
+  "ANT",
+  "ALO",
+  "LEC",
+  "STR",
+  "ALB",
+  "HUL",
+  "LAW",
+  "OCO",
+  "LIN",
+  "COL",
+  "HAM",
+  "SAI",
+  "RUS",
+  "BOT",
+  "PIA",
+  "BEA"
+ ],
+ "rough_place": "position",
+ "spans_s": [
+  [
+   0,
+   5989
+  ]
+ ],
+ "lenses": {},
+ "map": {
+  "main": "ALO8",
+  "laps": [
+   "ALO8",
+   "SAI11",
+   "LAW24",
+   "LIN39",
+   "ANT51"
+  ]
+ },
+ "events": {
+  "start": [
+   [
+    -10,
+    30
+   ]
+  ],
+  "safety_car": [
+   [
+    3254.3,
+    4055.4
+   ],
+   [
+    4129.3,
+    4510.8
+   ]
+  ]
+ },
+ "why_lights_t_s": "cars reach 50 km/h at 1.92 s of the feed, in Monaco and Austria 2.0 and 2.4 s after the lights: good to 0.3 s, a shift common to all cars"
+}

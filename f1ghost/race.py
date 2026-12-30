@@ -21,6 +21,7 @@ from .session import Session
 
 RACE = ch.WORK / "race"
 LINE_FIX = Path(__file__).resolve().parents[1] / "data" / "line_fix.npz"
+KEY = 11315                     # the paint method is a method for one circuit (its white lines, the game's line map): it stays with its session
 CARS = ("NOR VER PIA HAD ANT BOR GAS LEC HAM RUS LAW LIN HUL BEA COL OCO ALB ALO STR SAI PER BOT").split()
 EVERY = 4                       # video frames per picture: 12.5 pictures a second
 CHUNK = 100.0                   # s of race per job

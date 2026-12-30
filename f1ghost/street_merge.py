@@ -81,7 +81,8 @@ def lines(paint, step=5.0):
     return (grid + .5) * step, med(left), med(right)
 
 
-def write(path, m, edge):
+def write(path, m, edge, situation=None):
+    situation = [""] * len(m["t"]) if situation is None else situation
     f = lambda v, p: f"{v:.{p}f}" if np.isfinite(v) else ""  # noqa: E731
     F = m["feed"]
     left, right = (np.interp(m["s"] % F, edge[0], e, period=F) for e in edge[1:])
@@ -92,13 +93,13 @@ def write(path, m, edge):
     v[none | np.roll(none, 1) | np.roll(none, -1)] = np.nan
     with (lzma.open(path, "wt", preset=6) if str(path).endswith("xz") else open(path, "w")) as fh:
         w = csv.writer(fh, lineterminator="\n")
-        w.writerow(FIELDS)
+        w.writerow((*FIELDS, "situation"))
         for i in range(len(m["t"])):
             a, b, p = m["a"][i], m["b"][i], m["pit"][i]
             w.writerow((f"{m['t'][i]:.1f}", max(1, int(m["s"][i] // F) + 1), f"{m['s'][i] % F:.2f}", f"{m['s'][i]:.2f}", b["route"], f(m["d"][i], 3), m["basis"][i], m["source"][i],
                         f(m["sig"][i], 2), b["to_left_line_m"] if p else f(left[i] - m["d"][i], 2), b["to_right_line_m"] if p else f(m["d"][i] - right[i], 2), f(m["h"][i], 4),
                         f(v[i], 1), b["regime"], f(m["diff"][i], 3), a["camera"] if m["source"][i] in ("map", "map_not_paint", "both") else "",
-                        (a["gap_reason"] + "; " + b["gap_reason"]) if m["basis"][i] == "gap" else ""))
+                        (a["gap_reason"] + "; " + b["gap_reason"]) if m["basis"][i] == "gap" else "", situation[i]))
 
 
 __all__ = ["merge", "write", "rows", "lines"]

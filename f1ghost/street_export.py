@@ -204,7 +204,7 @@ def table(args):
         ground = Piece(lane)
         r2[:, 16] = rough_at(r2)
         B = place(r2, road, road.length, ground)
-        for a, b in pits().get(code, []):
+        for a, b in pits(circuit.key).get(code, []):
             w = (B[:, 0] > a - 1) & (B[:, 0] < b + 2)
             A = np.vstack([A[(A[:, 0] < a - 1) | (A[:, 0] > b + 2)], B[w]])
         A = A[np.argsort(A[:, 0], kind="stable")]

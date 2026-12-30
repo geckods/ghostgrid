@@ -22,7 +22,7 @@ START = Camera(f=1310.0, k1=0.0043, h=1.061, pitch=0.0095, roll=0.0)
 # h: 1.060, 1.061 and 1.063 for RUS, LEC and HAM
 WING = [(465, 800), (465, 645), (560, 598), (965, 598), (965, 575), (1045, 575), (1045, 598), (1460, 598), (1570, 645), (1570, 800)]
 FOLDER = "rear"
-KEY = 11315
+KEY = race.KEY
 DENSE = 38                 # pictures: 3 s
 SAVED = ch.WORK / "cameras_rear.json"
 

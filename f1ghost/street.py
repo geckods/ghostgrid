@@ -107,7 +107,7 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, m
                 return
             c, a, b = j
             first = int(np.ceil(circuit.frame(c, a) / step)) * step
-            n = int((b - a) * 50 / step)
+            n = int((b - a) * circuit.fps / step)
             buf = []
             for k, g in enumerate(visual.pictures(circuit.video / f"{c}.mp4", first, n, step, card)):
                 buf.append((k, g.copy()))
