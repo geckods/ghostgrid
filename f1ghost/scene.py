@@ -158,6 +158,28 @@ def smooth(v, w, step, rounds=4, scale=1.0):
     return x
 
 
+def _usual(folder, codes, lap, step=10.0, until=400.0):
+    """Function of the place along: sideways place of the middle car there, from the first laps of all cars."""
+    S, D = [], []
+    for code in codes:
+        p = next(iter(Path(folder).glob(f"{code}.csv*")), None)
+        if p is None:
+            continue
+        with (lzma.open(p, "rt") if p.suffix == ".xz" else open(p)) as f:
+            for r in csv.DictReader(f):
+                if float(r["t_s"]) > until:
+                    break
+                if r["basis"] == "measured" and r.get("route", "") != "pit" and r.get("situation", "") != "pit_lane":
+                    S.append(float(r["dist_m"]))
+                    D.append(float(r["lateral_offset_m"]))
+    i, D = ((np.array(S) % lap) // step).astype(int), np.array(D)
+    g = np.arange(int(np.ceil(lap / step)))
+    m = np.array([np.median(D[i == k]) if (i == k).sum() >= 5 else np.nan for k in g])
+    if not np.isfinite(m).any():
+        return lambda s: 0 * s
+    return lambda s: np.interp(s % lap, (g[np.isfinite(m)] + .5) * step, m[np.isfinite(m)], period=lap)
+
+
 def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="basis", tail=45.0, height=None, lights=0.0, log=print):
     """{car: arrays at RATE}: x, y, z, yaw, pitch, roll, speed, place along, basis (1 measured, 2 inferred, 0 gap, drawn as a ghost).
     Every car drives on for ``tail`` s after its lap, so that the leaders do not stop on the road. ``place(s, d)`` gives x, z in the model's world; ``height(s)`` a first guess of the road's height."""
@@ -166,6 +188,7 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         with lzma.open(Path(folder) / "start.csv.xz", "rt") as f:
             for r in csv.DictReader(f):
                 early.setdefault(r["car"], []).append(r)
+    usual = _usual(folder, codes, lap)
     for code in codes:
         p = next(iter(Path(folder).glob(f"{code}.csv*")), None)
         if p is None:
@@ -190,7 +213,12 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         w = np.where(ok, 1.0, 0)
         # along: about 1 m of noise against a jerk of 30 m/s3; the rough place of a gap counts a little, so that the car does not drift off
         x = smooth(np.where(np.isfinite(s), s, 0), np.where(ok, 1.0, np.where(np.isfinite(s), .01, 0)), .03)
-        y = smooth(d, w / np.maximum(np.where(np.isfinite(sig), sig, 1), .08) ** 2, .006, scale=.3)
+        # more than a second from the nearest known place a ghost goes to the line cars usually take there; without that it would drift off the road
+        n = np.arange(len(t))
+        far = np.abs(n - n[ok][np.clip(np.searchsorted(n[ok], n), 0, ok.sum() - 1)]) if ok.any() else np.full(len(t), 99)
+        far = np.minimum(far, np.abs(n - n[ok][np.clip(np.searchsorted(n[ok], n) - 1, 0, ok.sum() - 1)])) if ok.any() else far
+        lone = ~ok & (far > 10) & np.isfinite(s)
+        y = smooth(np.where(lone, usual(np.nan_to_num(s)), d), np.where(lone, .5, w / np.maximum(np.where(np.isfinite(sig), sig, 1), .08) ** 2), .006, scale=.3)
         first = np.flatnonzero(ok)[0] if ok.any() else 0
         T = np.arange(round((t[-1] - start) * RATE)) / RATE + start
         go = max(lights, t[0]) + .25                                 # nobody moves in the first quarter of a second after the lights

@@ -6,21 +6,16 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 22:55 local.
+Written Dec 30, 02:10 local (eighth pass). @STATE@
 
-- **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `lap1_austria.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`,
-  `side_by_side_monaco_HAM.mp4`. All four are finished and looked at. See "See it: lap 1 as a film".
-- **Banked:** `dataset/monaco_2026_street/` (whole race, 22 cars), `dataset/austria_2026_race/` (paint method, `r1`).
+- **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`. The versions first watched are kept as `*_before.mp4`.
+- **Banked and committed:** `dataset/monaco_2026_street/` (J 0.6856), `dataset/austria_2026_street/` (J 0.6897), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **Running (detached; each can be started again with `setsid nohup`, finished stretches are skipped):**
-  1. `work/night2.sh`: Austria, all pictures (`/tmp/pose_austria.log`, at t 1,300 of 5,300 at 21:58, about 3 min for 100 s of race; at t 3,100 at 22:39). Marker `multi/austria/pose/DONE`.
-  2. `work/last.sh` (`/tmp/last.log`): then `scripts/street_bank.py austria` and a commit (`multi/austria/BANKED`); then, only before 04:15, five Monaco cars again with their own lens,
-     tables, commit (`BANKED2`). Marker `multi/LAST_DONE`.
-  3. `work/az.sh` (`/tmp/az.log`): **Azerbaijan**, a circuit the code has never seen, from `sessions/azerbaijan.json` alone. Third map (about 40 min; `MAPEND`), then three trial stretches with a score
-     (`multi/azerbaijan/trial/score.json`, marker `TRIAL`). The whole race follows only if J is 0.5 or more, after 2 is done and before 02:45; it stops by 05:40.
-     `touch multi/azerbaijan/HOLD` prevents it. The two rejected maps are `map3d_free` and `map3d_sai`.
-- **Next:** (1) Austria's whole-race numbers and situations from `dataset/austria_2026_street/score.json` into "Pass 10". Expected J about 0.64 (t 0-3,000: 0.637). (2) Azerbaijan's trial: camera height spread
-  of all five laps (should be under 0.05 m), share recognised, J; decide on `HOLD`. (3) Stopping decision: Monaco and Austria are near their ceiling, most gaps are pictures of another camera.
-- **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below).
+  1. `work/films_last.sh` (`/tmp/films_last.log`): both races' films from the final tables; ends with `LASTDONE`.
+  2. `scripts/street.py track azerbaijan` (`/tmp/az2.log`): Azerbaijan's pictures, about 5 min for 100 s of race, at t 2,200 of 5,990 at 02:00; stops at 05:15.
+  3. `work/az3.sh` (`/tmp/az3.log`): second look at pictures not recognised (`street.py again`) in Austria, Monaco and Azerbaijan, each followed by its tables and a commit; Azerbaijan's detector and tables once 2 has ended. Prints `AZ3DONE`, at the latest about 06:10.
+- **Next:** put Azerbaijan's whole-race numbers (`dataset/azerbaijan_2026_street/score.json`) into its section and the hill-climb log.
+- **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below); denser map points from the solved cameras (their distances were 25 % off).
 
 ## See it: lap 1 as a film
 
@@ -382,7 +377,7 @@ No car has a bias of its own (largest 3 mm in Monaco, HAM 0 mm). Limits of this 
 
 **An error that all cars share, found with it: Austria.** The merge carries the map's places into the paint method's frame with one correction for every 5 m of the lap. At 3,560 to 3,600 m and 2,080 to
 2,120 m that correction had been learned from 1 to 150 shared moments instead of about 1,500, most of them wrong readings. **Every car swung 2 to 5 m sideways and back there, on every lap.** The judge compares cars with
-each other, so it could not see it. Now such places are carried over from the good ones on either side (held-out error 0.06 m median, 0.25 m at 90 %). Sideways jumps of more than 0.2 m between samples: @JUMP@.
+each other, so it could not see it. Now such places are carried over from the good ones on either side (held-out error 0.06 m median, 0.25 m at 90 %). Sideways jumps of more than 0.2 m between samples: 3.1 % before, **1.5 %** now, nearly all of them in the two bent stretches named next.
 The map itself is bent at 2,075-2,125 m and 2,260-2,350 m (few features); places there are weaker, and `sigma_m` says so (+0.5 m).
 The white lines the tables imply lie on the painted lines of the road picture to 0.04 m (left) and -0.17 m (right) in the median, two thirds within 0.4 m.
 
@@ -391,7 +386,7 @@ For the place between the lines use `to_left_line_m` and `to_right_line_m`; thes
 
 **Cars without a camera of their own, seen by the car behind** (`f1ghost/street_seen.py`, basis `inferred`, camera `other_car`). In Monaco's lap 1 ANT has only a rear-facing camera, but HAM has ANT in view. Tested on cars whose
 place is known, each taken away in turn (1,009 s, Monaco): **0.17 m sideways (median), 91 % within 0.5 m, never more than 3 m; along the road 0.8 m (95 %: 3.6 m)**. In Austria 0.21 m, 84 %, and along the road 1.4 m, there with 25 % beyond 3 m. These places never count in the judge's accuracy, only in the share placed.
-@SEEN@
+It adds 1,396 s of car-time in Monaco (GAS 718, SAI 346, ALB 125, ANT 90) and 367 s in Austria.
 
 **Distances between cars, seen by the car behind** (`f1ghost/street_pairs.py`). Your idea once more: where the tables have two cars in one place, look at the pair. A picture tells the distance to a car 10 m ahead to a few decimetres,
 while the two cars' own places, each on its own clock, differ by a metre or more. Both cars are now moved a little along the road, never sideways, until the distances fit. Tried on distances it had not seen (every other 4 s left out):
@@ -403,9 +398,9 @@ Austria 1.44 -> **1.25 m**, Monaco 1.03 -> **0.90 m**; with gaps of only 1 s, 0.
 | | J | placed | within 0.5 m | in each other |
 |---|---|---|---|---|
 | Monaco before this pass | 0.6781 | 0.859 | 0.789 | 28.3 s |
-| Monaco now | @MJ@ | @MP@ | @MW@ | @MO@ |
+| Monaco now | **0.6856** | 0.872 | 0.786 | **10.0 s** |
 | Austria before this pass | 0.669 | 0.940 | 0.711 | 48.6 s |
-| Austria now | @AJ@ | @AP@ | @AW@ | @AO@ |
+| Austria now | **0.6897** | 0.944 | 0.731 | **17.6 s** |
 
 The steadier path along the road costs Monaco 0.004 of J and halves the time cars spend in each other. I kept it: the judge hardly notices errors along the road, and solid cars are a fact.
 

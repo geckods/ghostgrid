@@ -28,12 +28,13 @@ def patch(c, name, new, folder, windows, cars, **kw):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("map", "track", "grid", "tunnel", "pit", "watch", "seen", "pairs", "rear", "table"))
+    p.add_argument("stage", choices=("map", "track", "again", "grid", "tunnel", "pit", "watch", "seen", "pairs", "rear", "table"))
     p.add_argument("session", choices=circuits.names())
     p.add_argument("--out", default="pose", help="folder name of the poses")
     p.add_argument("--windows", type=json.loads, help="[[from, to], ...] s; default: all of the session file's spans in stretches of 100 s")
     p.add_argument("--cars", type=lambda v: v.split(","))
     p.add_argument("--readers", type=int, default=6)
+    p.add_argument("--until", type=float, help="again: stop at this time (seconds since 1970)")
     p.add_argument("--dataset", default="out", help="folder for the tables")
     a = p.parse_args()
     c = circuits.Circuit(a.session)
@@ -42,6 +43,9 @@ if __name__ == "__main__":
         street_sfm.run(street_sfm.Laps(c, c.laps, c.work))
     elif a.stage == "grid":                                 # the cars standing before the start, and the start itself where t = 0 is later than the lights
         street.run(c, home / (a.out + "_grid"), [(min(-7, int(c.lights_t) - 6), 0)], codes=a.cars, readers=a.readers)
+    elif a.stage == "again":                                # pictures not recognised between recognised ones, compared with more of the map
+        from f1ghost import street_again
+        street_again.run(c, home / a.out, home / (a.out + "_again"), a.windows or c.spans, a.cars, until=a.until)
     elif a.stage == "tunnel":
         patch(c, "tunnel", lambda: street_patch.tunnel(c), home / "pose_tunnel", a.windows or pieces(c.spans, 300), a.cars)
     elif a.stage == "pit":

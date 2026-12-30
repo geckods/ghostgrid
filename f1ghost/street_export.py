@@ -57,7 +57,9 @@ def sigma(points):
 
 
 def load(folder, code, late=np.zeros_like):
-    parts = [np.load(p)["rows"] for p in sorted(folder.glob(f"{code}_?????.npz"))]
+    again = folder.with_name(folder.name + "_again")    # second looks first: where a picture is in both, the first one listed is kept
+    more = [r[r[:, 14] > 0] for r in (np.load(p)["rows"] for p in sorted(again.glob(f"{code}_?????.npz")))]
+    parts = more + [np.load(p)["rows"] for p in sorted(folder.glob(f"{code}_?????.npz"))]
     parts = [p if p.shape[1] > 18 else np.column_stack([p, np.where(p[:, 14] > 0, 0, -1)]) for p in parts if len(p)]
     if not parts:
         return None
