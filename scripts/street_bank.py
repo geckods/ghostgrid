@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tables of a session from its picture map, checked and packed into dataset/<name>_2026_street/ (no graphics card).
-Same steps for every session: tables, clocks of the videos (constant from cars seeing cars, then their slow wander from all witnesses), tables again, checks, situations, score. Where the session file
+Same steps for every session: tables, clocks of the videos (constant from the speed channel and cars seeing cars, then their slow wander from all witnesses), tables again, checks, situations, score. Where the session file
 names tables of the paint method (``paint_tables``; only circuits whose white lines are visible all round), they are tied in and merged first."""
 import argparse
 import csv
@@ -121,6 +121,8 @@ def main():
         return np.any([(t >= x) & (t < y) for x, y in a.windows], 0) if a.windows else np.ones(len(t), bool)
     raw = dict(steady=False)
     if not (c.work / "clock.json").exists() or not a.windows:
+        with Pool(WORKERS) as pool:
+            street_check.first_clocks(c, home / "pose", pool)
         street_export.write(c, home / "pose", home / "street", **raw)
         for _ in range(5):                                       # until nothing moves: with the first corrections more sightings find their car
             most = street_check.clocks(c, home / "street", c.seen)

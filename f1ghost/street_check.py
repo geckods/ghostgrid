@@ -95,6 +95,34 @@ def checks(circuit, folder, net, basis=("measured",)):
     return np.array(out).reshape(-1, 9), names
 
 
+def _lag(a):
+    circuit, folder, code, number = a
+    from . import street_export, street_steady
+    r = street_export.load(folder, code)
+    if r is None:
+        return [np.nan] * 3
+    road = street_map.Road.load(circuit.work / "road.npz")
+    A = street_export.place(r, road, road.length)[:, :2]
+    feed, half = street_steady.channel(circuit.key, number), np.median(A[:, 0]) if len(A) else 0
+    wide = np.arange(-1.2, 1.21, .02)
+    P = [street_steady.pace(A[w]) if w.sum() > 60 else np.zeros((0, 4)) for w in (A[:, 0] > -1e9, A[:, 0] < half, A[:, 0] >= half)]
+    return [street_steady.delay(p, feed, wide) if len(p) > 50 and len(feed[0]) > 100 else np.nan for p in P]
+
+
+def first_clocks(circuit, folder, pool, agree=.2, log=print):
+    """Clocks to begin with: the speed channel is behind every car's pictures by the same delay, so what one car's delay differs from the usual one is its video's clock.
+    Good to some 0.04 s. Without it, videos that start 0.2 s apart make cars look a car's length from their place, and seen cars are taken for their neighbours."""
+    from .session import Session
+    number = {d["name_acronym"]: d["driver_number"] for d in Session(circuit.key).drivers}
+    lag = np.array(pool.map(_lag, [(circuit, folder, c, number[c]) for c in circuit.codes]))
+    lag = lag - np.nanmedian(lag, 0)                    # what all cars show together is the feed's own delay
+    use = np.isfinite(lag).all(1) & (np.abs(lag[:, 1] - lag[:, 2]) < agree)            # whole race, first and second half
+    add = np.where(use, np.median(lag, 1), 0)
+    note = dict(clock_s={c: round(float(q), 4) for c, q in zip(circuit.codes, add)}, from_the_speed_channel=True, not_known=[c for c, u in zip(circuit.codes, use) if not u])
+    (circuit.work / "clock.json").write_text(json.dumps(note, indent=1))
+    log("clocks from the speed channel", json.dumps(note), flush=True)
+
+
 def clocks(circuit, folder, net, log=print):
     """How far the clocks of the videos are apart: a car seen ahead or behind its own place, in proportion to its speed. Adds to the constants in ``clock.json``;
     the slow part is thrown away (``street_clock.learn`` finds it again). Returns the largest change.

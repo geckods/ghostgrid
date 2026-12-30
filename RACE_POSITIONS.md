@@ -390,7 +390,7 @@ The white lines the tables imply lie on the painted lines of the road picture to
 For the place between the lines use `to_left_line_m` and `to_right_line_m`; these were right.
 
 **Cars without a camera of their own, seen by the car behind** (`f1ghost/street_seen.py`, basis `inferred`, camera `other_car`). In Monaco's lap 1 ANT has only a rear-facing camera, but HAM has ANT in view. Tested on cars whose
-place is known, each taken away in turn (938 s): **0.17 m sideways (median), 89 % within 0.5 m, never more than 3 m; along the road 0.8 m (95 %: 3.6 m)**. These places never count in the judge's accuracy, only in the share placed.
+place is known, each taken away in turn (1,009 s, Monaco): **0.17 m sideways (median), 91 % within 0.5 m, never more than 3 m; along the road 0.8 m (95 %: 3.6 m)**. In Austria 0.21 m, 84 %, and along the road 1.4 m, there with 25 % beyond 3 m. These places never count in the judge's accuracy, only in the share placed.
 @SEEN@
 
 **Distances between cars, seen by the car behind** (`f1ghost/street_pairs.py`). Your idea once more: where the tables have two cars in one place, look at the pair. A picture tells the distance to a car 10 m ahead to a few decimetres,
@@ -408,6 +408,44 @@ Austria 1.44 -> **1.25 m**, Monaco 1.03 -> **0.90 m**; with gaps of only 1 s, 0.
 | Austria now | @AJ@ | @AP@ | @AW@ | @AO@ |
 
 The steadier path along the road costs Monaco 0.004 of J and halves the time cars spend in each other. I kept it: the judge hardly notices errors along the road, and solid cars are a fact.
+
+### Pass 13: "The simulation car is slightly ahead at the Nouvelle Chicane"
+
+> "right after the exit of the tunnel (nouvelle chicane), it seems like the simulation car is slightly ahead of the real car. It exits the chicane while the real car is still in it."
+
+**The report was right. The table was not at fault this time; the scenery was.** Checked in this order:
+
+| what could be wrong | measured | verdict |
+|---|---|---|
+| HAM's place in the table against his own pictures, 53 to 60 s | within 0.2 m, most within 0.06 m | right |
+| the clock of the two halves of the film | the real half used one constant; the learned clock moves by 0.087 s in this lap | wrong, but it made the drawn car **late**, not early |
+| the game's copy of the circuit | its chicane lies **8 to 9 m too early** along the lap | **the cause**: about 0.4 s at 20 m/s |
+
+The amateur model is up to 40 m off along the lap, by a different amount everywhere. I had matched it to our map by position, smoothed over some 50 m. That is right on average and wrong at a single bend. Now the two are matched
+**bend by bend** (`scene.along`: curvature and direction must agree, the scale may only change slowly). No car was moved: the change is where the walls and houses stand.
+
+| check | before | after |
+|---|---|---|
+| chicane: bend of the model from where it belongs | 8 to 9 m | 0 to 1 m |
+| misfit of direction there | 0.22 rad | 0.06 rad |
+| width between the walls, model against measured: agrees best when shifted by (not used in the matching) | -9 m | 0 m |
+| moments where a drawn car touches a wall of the model (not used either) | 4.9 % | **1.6 %** |
+
+Looked at side by side: chicane (52 to 58 s) and twelve places round the lap; the barriers, kerbs and bends come at the same time in both halves. Left over: a few metres at the hairpin and Portier, where the model's shape differs from the real road,
+and the tunnel, where the model's inside is another one. The film's real half now follows the wandering clock picture by picture (Austria's NOR: up to 0.106 s).
+
+**What it led to: Azerbaijan's clocks were wrong.** Checking clocks against the speed channel in all three races showed one that contradicted it. Clocks were learned from cars seeing cars alone. In Monaco and Austria the videos
+start within 0.1 s of each other, and that works. In Azerbaijan they differ by up to 0.3 s, up to 20 m at speed, so a car seen ahead was taken for its neighbour, and the clocks settled on that wrong answer, in agreement with themselves.
+
+| Azerbaijan, t 0 to 1,500 | clocks from sightings alone | speed channel first, then sightings |
+|---|---|---|
+| agreement with the speed channel (correlation) | 0.07 | the starting point |
+| J | 0.446 | **0.514** |
+| placed / within 0.5 m | 0.692 / 0.645 | 0.691 / **0.744** |
+| cars in each other | 212 s (46 %) | **15.4 s (6.9 %)** |
+| scatter along the road, sightings not used | 1.60 m | 1.42 m |
+
+Every new session now begins with the clocks from the speed channel (`street_check.first_clocks`; two halves of the race agree to some 0.03 s for most cars). Monaco's and Austria's learned clocks agree with it and stay as they are.
 
 ## Which camera views the method has been checked against
 
@@ -602,6 +640,13 @@ angle at standstill differs from the one at speed. The width does not have this 
 
 | choice | reason |
 |---|---|
+| smoother path along the road kept, although it costs Monaco 0.004 of J | the judge hardly sees errors along the road; time with cars in each other halves |
+| a car placed by the camera behind is `inferred`, not `measured` | it leans on the other car's place as well |
+| distances from the car behind move cars along the road only | sideways the car's own picture is the better witness |
+| the model's walls bent, its bends matched, the real road laid on top | scenery is moved to the measurements, never a car |
+| matching pictures to the white lines tried and not used | it locks onto kerbs |
+| Azerbaijan's clocks learned again, starting from the speed channel | the first ones contradicted the feed; the old file is kept as `clock_wrong_neighbours.json` |
+| both circuits filmed again after the last tables | the film must show the committed dataset |
 | decode most videos on the graphics card | four times cheaper; poses differ by 0.019 m (median), far below their own spread |
 | box leaves an empty second before and two after | the answer there was wrong by metres |
 | helmet views left empty (paint method) | no fixed mount, so any number would be a guess. The picture map does not need one, see Monaco |
