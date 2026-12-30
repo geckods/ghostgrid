@@ -158,23 +158,27 @@ def smooth(v, w, step, rounds=4, scale=1.0):
     return x
 
 
-def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="basis", tail=45.0, height=None, log=print):
+def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="basis", tail=45.0, height=None, lights=0.0, log=print):
     """{car: arrays at RATE}: x, y, z, yaw, pitch, roll, speed, place along, basis (1 measured, 2 inferred, 0 gap, drawn as a ghost).
     Every car drives on for ``tail`` s after its lap, so that the leaders do not stop on the road. ``place(s, d)`` gives x, z in the model's world; ``height(s)`` a first guess of the road's height."""
-    out = {}
+    out, early = {}, {}
+    if (Path(folder) / "start.csv.xz").exists():                       # the seconds before t = 0
+        with lzma.open(Path(folder) / "start.csv.xz", "rt") as f:
+            for r in csv.DictReader(f):
+                early.setdefault(r["car"], []).append(r)
     for code in codes:
         p = next(iter(Path(folder).glob(f"{code}.csv*")), None)
         if p is None:
             continue
         with (lzma.open(p, "rt") if p.suffix == ".xz" else open(p)) as f:
-            rows = []
+            rows = early.get(code, [])
             for r in csv.DictReader(f):
                 if float(r["t_s"]) > 240:
                     break
                 rows.append(r)
         t = np.array([float(r["t_s"]) for r in rows])
         s, d = (np.array([float(r[k] or "nan") for r in rows]) for k in ("dist_m", "lateral_offset_m"))
-        b = np.array([dict(measured=1, inferred=2).get(r[basis], 0) for r in rows])
+        b = np.array([dict(measured=1, inferred=2).get(r.get(basis) or r["basis"], 0) for r in rows])
         sig = np.array([float(r["sigma_m"] or "nan") for r in rows])
         ok = (b > 0) & np.isfinite(d) & np.isfinite(s)
         if (ok & (t < 80)).sum() < 100:                                # a ghost in the middle of the road all the way, where the speed channel has it
@@ -189,11 +193,12 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         y = smooth(d, w / np.maximum(np.where(np.isfinite(sig), sig, 1), .08) ** 2, .006, scale=.3)
         first = np.flatnonzero(ok)[0] if ok.any() else 0
         T = np.arange(round((t[-1] - start) * RATE)) / RATE + start
-        still = (t < .35) & np.isfinite(s)
+        go = max(lights, t[0]) + .25                                 # nobody moves in the first quarter of a second after the lights
+        still = (t < go + .1) & np.isfinite(s)
         known = bool((still & ok).any())                              # on the grid: measured there, or only the speed channel's word for it
         still = still & ok if known else still
         box = np.median(s[still]) if still.any() else x[0]
-        x = np.where(t < .25, box, np.maximum(x, box))                # standing in the box until the lights go out
+        x = np.where(t < go, box, np.maximum(x, box))                # standing in the box until the lights go out
         S = np.interp(T, t, np.maximum.accumulate(x))
         Y = np.interp(T, t, np.where(np.arange(len(y)) < first, y[first], y))
         near = np.clip(np.round((T - t[0]) * 10).astype(int), 0, len(t) - 1)
@@ -213,7 +218,7 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         front, back = wheel[:2].mean(0), wheel[2:].mean(0)
         h = back + (front - back) * 2.05 / 3.5
         out[code] = dict(x=P[:, 0], y=h, z=P[:, 1], yaw=yaw, pitch=np.arctan2(front - back, 3.5), roll=np.arctan2(wheel[[0, 2]].mean(0) - wheel[[1, 3]].mean(0), 1.4), v=v, s=S, d=Y,
-                         basis=np.where(T < .35, int(known), b[near]), end=float(end))
+                         basis=np.where(T < go + .1, int(known), b[near]), end=float(end))
         r = (d - y)[ok] if ok.any() else np.zeros(1)
         log(f"{code}: lap ends {end:.1f} s, drawn against measured sideways: median {np.median(np.abs(r)):.3f} m, 95 % {np.percentile(np.abs(r), 95):.2f} m; gaps {np.mean(b == 0):.0%}", flush=True)
     return out

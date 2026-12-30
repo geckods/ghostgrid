@@ -59,7 +59,7 @@ if not only or "cars" in only:
     at = place(np.arange(0, lap, 2.0), 0 * np.arange(0, lap, 2.0))
     near = scene.cKDTree(line[:, [0, 2]]).query(at)[1]
     height = lambda s: np.interp(np.asarray(s) % lap, np.arange(0, lap, 2.0), line[near, 1], period=lap)  # noqa: E731
-    C = scene.cars(tables, c.codes, place, scene.Ground(models, at), lap=lap, height=height)
+    C = scene.cars(tables, c.codes, place, scene.Ground(models, at), lap=lap, height=height, lights=c.lights_t)
     if getattr(place, "beyond", None):                     # nothing is moved for it: the model is an older year's street, our place may be wrong too
         print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average([x for x, _ in place.beyond[1:]], weights=[n for _, n in place.beyond[1:]])), flush=True)
     teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())

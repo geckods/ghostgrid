@@ -91,6 +91,17 @@ class OffTheRoad(unittest.TestCase):
         self.assertEqual(len(A), n - 1)
         self.assertNotIn(45, np.round(A[:, 0] * 5))
 
+    def test_a_car_on_the_grid_has_one_place(self):
+        from f1ghost import street_export
+        t = np.arange(-7, 3, .2)
+        rng = np.random.default_rng(0)
+        A = np.column_stack([t, np.where(t > 0, 25 * t ** 2 / 5, 0) - 100 + rng.normal(0, 1, len(t)), 0 * t + 3, 0 * t, 0 * t + 90, 0 * t + 1, 0 * t])
+        B = street_export.standing(A, 0.0)
+        self.assertEqual(np.std(B[B[:, 0] < .1, 1]), 0)
+        self.assertLess(abs(B[0, 1] + 100), .6)
+        np.testing.assert_array_equal(B[B[:, 0] > .1], A[A[:, 0] > .1])
+        self.assertTrue(np.all(street_export.standing(A[(t < -4.7) | (t > .1)], 0.0)[:, 0] > 0))     # two pictures do not tell
+
 
 if __name__ == "__main__":
     unittest.main()

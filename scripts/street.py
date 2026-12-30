@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Position of every car from a 3-D picture map of the circuit (walls, signs, houses, paint). What belongs to one session is in sessions/<name>.json
-(new one: scripts/session.py). Stages: map (build it), track (every picture of every car), tunnel and pit (denser maps of their own, only where the
+(new one: scripts/session.py). Stages: map (build it), track (every picture of every car), grid (the seconds before t = 0), tunnel and pit (denser maps of their own, only where the
 session file names them), watch (cars seen by cars: the independent
 check), rear (camera looking back; rejected, see RACE_POSITIONS.md), table (no graphics card). Then scripts/street_bank.py."""
 import argparse
@@ -28,7 +28,7 @@ def patch(c, name, new, folder, windows, cars, **kw):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("map", "track", "tunnel", "pit", "watch", "rear", "table"))
+    p.add_argument("stage", choices=("map", "track", "grid", "tunnel", "pit", "watch", "rear", "table"))
     p.add_argument("session", choices=circuits.names())
     p.add_argument("--out", default="pose", help="folder name of the poses")
     p.add_argument("--windows", type=json.loads, help="[[from, to], ...] s; default: all of the session file's spans in stretches of 100 s")
@@ -40,6 +40,8 @@ if __name__ == "__main__":
     home = c.work.parent
     if a.stage == "map":
         street_sfm.run(street_sfm.Laps(c, c.laps, c.work))
+    elif a.stage == "grid":                                 # the cars standing before the start, and the start itself where t = 0 is later than the lights
+        street.run(c, home / (a.out + "_grid"), [(min(-7, int(c.lights_t) - 6), 0)], codes=a.cars, readers=a.readers)
     elif a.stage == "tunnel":
         patch(c, "tunnel", lambda: street_patch.tunnel(c), home / "pose_tunnel", a.windows or pieces(c.spans, 300), a.cars)
     elif a.stage == "pit":

@@ -87,6 +87,23 @@ def merged(c, home, inside):
     return out, street_merge.lines(paint.values()), dict(moments=len(rest), median_m=round(float(np.median(rest)), 3), within_half_m=round(float(np.mean(rest < .5)), 3), within_0_6_m=round(float(np.mean(rest < .6)), 3))
 
 
+def before(c, street, out):
+    """start.csv.xz: the seconds before t = 0, in the frame of the tables beside it."""
+    if not (street / "start.csv").exists():
+        return
+    with open(street / "start.csv") as f:
+        rows = list(csv.DictReader(f))
+    if c.facts.get("paint_tables"):
+        tie = dict(np.load(street / "tie.npz"))
+        s, d = street_tie.apply(tie, street_merge.column(rows, "dist_m"), street_merge.column(rows, "lateral_offset_m"))
+        rows = [dict(r, dist_m=f"{x:.2f}", lateral_offset_m=f"{y:.3f}" if np.isfinite(y) else "") for r, x, y in zip(rows, s, d)]
+    text = io.StringIO()
+    w = csv.DictWriter(text, list(rows[0]), lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    (out / "start.csv.xz").write_bytes(lzma.compress(text.getvalue().encode(), preset=6))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("session", choices=circuits.names())
@@ -126,6 +143,7 @@ def main():
         with Pool(WORKERS) as pool:
             pool.starmap(packed, [(home / "street" / f"{k}.csv", out / f"{k}.csv.xz", said[k], clash[k]) for k in said])
         shown = score
+    before(c, home / "street", out)
     manifest["conflict"] = f"the other car's code where two bodies of {overlap.LONG} x {overlap.WIDE} m would be more than {overlap.DEEP} m in each other: one of the two places is wrong, the table does not know which"
     manifest["clocks"] = json.loads((c.work / "clock.json").read_text())
     (out / "score.json").write_text(json.dumps(score, indent=1))
