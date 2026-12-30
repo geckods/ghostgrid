@@ -21,9 +21,11 @@ from .session import Session, epoch
 
 KNOT = 10.0                             # s between the points of the clock's line
 WALK = .004                             # s per knot
+STEADY = 3.0                            # walk steps: a clock drifts, it does not jump; at .5 it took steps of .2 s where little was seen (safety car, just before a crash)
 SPEED, POSITION, LAPS, SEEN = .08, .08, .04, 1.2        # s, s, s, m: scatter of one reading
 ALIKE = .15                             # weight of one sighting: those of one pass are not independent
 FREE, BESIDE = 5.5, 1.4                 # m: middle to middle of two cars in line; nearer than this sideways they are in line
+TURNED, CRASH = .2, 20.0                # rad, s
 HALF, STEP = 10.0, 2.5                  # s: window and step of the readings from the feeds
 
 
@@ -137,11 +139,15 @@ def laps(tabs, number, circuit, length):
 
 def contacts(tabs, length, every=2, reach=80):
     """Moments of two cars in line: [t, car a, car b, how far the one ahead is ahead (m), +1: b is ahead / -1: a, speed of a, speed of b]. Who is ahead comes
-    from the nearest moments when they are clearly apart, at most 8 s away; if those contradict each other (an overtake) the moment is left out."""
+    from the nearest moments when they are clearly apart, at most 8 s away; if those contradict each other (an overtake) the moment is left out. So is a car that is turned
+    against the road and the last seconds of one that retires: cars that crash do touch, and pushing them apart put a step of 0.25 s into a clock."""
     names, n = list(tabs), max(len(v["t_s"]) for v in tabs.values())
     S, D = np.full((2, len(names), n), np.nan)
+    end = max(v["t_s"][-1] for v in tabs.values())
     for i, v in enumerate(tabs.values()):
-        ok = v["basis"] != "gap"
+        ok = (v["basis"] != "gap") & (np.abs(np.nan_to_num(v["heading_rad"])) < TURNED)
+        if ok.any() and v["t_s"][ok][-1] < end - 60:
+            ok &= v["t_s"] < v["t_s"][ok][-1] - CRASH
         S[i, :len(ok)][ok], D[i, :len(ok)][ok] = v["dist_m"][ok], v["lateral_offset_m"][ok]
     V, out = np.full_like(S, np.nan), [np.zeros((0, 7))]
     V[:, 2:-2] = (S[:, 4:] - S[:, :-4]) / .4
@@ -259,7 +265,7 @@ def fit(W, use=None, walk=WALK, rounds=8, hard=()):
     for _ in range(rounds):
         z = spsolve((A.T @ sp.diags(w * w * r) @ A + 1e-6 * sp.identity(A.shape[1])).tocsc(), A.T @ (w * w * r * y))
         s = (y - A @ z) * w
-        r = np.where(kind == 3, 1, np.where(kind == 0, bump(s, .5), bump(s, 1.5))) * np.where(kind == 2, ALIKE, 1)
+        r = np.where(kind == 3, 1, np.where(kind == 0, bump(s, STEADY), bump(s, 1.5))) * np.where(kind == 2, ALIKE, 1)
     return z[:n].reshape(N, K)
 
 

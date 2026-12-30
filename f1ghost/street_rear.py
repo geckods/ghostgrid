@@ -11,7 +11,7 @@ class Rear(street_sfm.Laps):
     def __init__(self, circuit, laps, work, drift=None):
         """``drift`` = (places, metres): how far the first map's places run ahead of the driven distance."""
         super().__init__(circuit, laps, work)
-        self.circuit, self.road = circuit, street_map.Road.load(circuit.work / "road.npz")
+        self.circuit, self.road = circuit, street_map.frame(circuit.work)
         self.L, self.back, self.horizon, self.pitch = self.road.length, True, 373.0, -.01
         self.c, self.thin, self.trust = SimpleNamespace(line=self.road.line), True, (4., 1.2, .3, 1.2)
         self.lens = {n: (905.0, 640.5, 359.7, -.25) if n[:3] in ("GAS", "COL") else (1090.0, 640.5, 359.7, -.12) for n in self.names}

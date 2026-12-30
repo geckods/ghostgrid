@@ -32,7 +32,7 @@ def missing(r, road):
 def run(circuit, folder, out, windows, codes=None, step=street.STEP, until=None, log=print):
     """For every finished stretch in ``folder`` that begins inside ``windows``. Stops at the time of day ``until`` (seconds since 1970)."""
     import torch
-    road, pm = street_map.Road.load(circuit.work / "road.npz"), street.PictureMap(circuit.work / "points.npz")
+    road, pm = street_map.frame(circuit.work), street.PictureMap(circuit.work / "points.npz")
     net, match, pool = visual.Points(street.N), visual.Matcher(6), ThreadPoolExecutor(6)
     out.mkdir(parents=True, exist_ok=True)
     jobs = [p for p in sorted(folder.glob("???_?????.npz"), key=lambda p: (p.stem[4:], p.stem)) if any(a <= int(p.stem[4:]) < b for a, b in windows)

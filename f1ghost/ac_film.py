@@ -18,6 +18,27 @@ RADIUS, BASE = .331, 3.50
 WHEEL = -10.6                                            # steering wheel per degree of the front wheels, and to the other side: read off replays of a driven Ferrari
 
 
+def calm(known, short=.3, brief=1.0, rate=FPS):
+    """For the eye only; tables and scenes keep every sample's basis. A car must not flicker between solid and see-through: up to ``short`` s without a place between two known
+    ones stay solid (it moves by a car's length or two there), up to ``brief`` s with a place between two unknown ones stay see-through. Also returned: s since the last or to the next known moment."""
+    known, depth = known.copy(), np.zeros(known.shape)
+    for k in known:
+        for value, most in ((False, short), (True, brief)):
+            e = np.flatnonzero(np.diff(np.r_[False, (k > 0) == value, False].astype(int)))
+            for a, b in zip(e[::2], e[1::2]):
+                if a > 0 and b < len(k) and b - a <= most * rate:
+                    k[a:b] = 0 if value else 2
+    for k, d in zip(known, depth):
+        at = np.flatnonzero(k > 0)
+        if len(at):
+            j = np.arange(len(k))
+            i = np.clip(np.searchsorted(at, j), 1, len(at) - 1) if len(at) > 1 else np.zeros(len(k), int)
+            d[:] = np.minimum(np.abs(j - at[i]), np.abs(j - at[np.maximum(i - 1, 0)])) / rate
+        else:
+            d[:] = 9
+    return known, depth
+
+
 class Scene:
     """What scripts/scene.py wrote, at 50 rows a second."""
 
@@ -34,6 +55,7 @@ class Scene:
         line = np.stack([[np.interp(self.t, t, F[c, :, k]) for k in range(9)] for c in range(len(F))]).transpose(0, 2, 1)
         self.F = np.where(np.abs(soft - line) < .05, soft, line)
         self.known = F[:, np.clip(np.round((self.t - t[0]) * self.info["rate"]).astype(int), 0, F.shape[1] - 1), 9]
+        self.known, self.depth = calm(self.known)
         self.lap = self.info["lap"]
 
     def row(self, t):

@@ -15,7 +15,7 @@ from .sightings import REAR
 NEAREST, FARTHEST = 4.0, 34.0             # m ahead of the watching car
 OWN = (7.0, 4.0)                          # m along, m sideways: a sighting this near to a placed car is that car
 WRONG, SECOND = 25.0, 12.0                # m: how far the speed channel's place may be off; how much farther the next car without a place must be
-JUMP, REACH = 2.5, .55                    # m along against the running middle; s from the nearest sighting
+JUMP, REACH = 4.0, .55                    # m along against the running middle (2.5 finds 2.5 % fewer places, no better ones); s from the nearest sighting
 LEAST = 5                                 # sightings within +-1 s
 SIGMA = .35                               # m sideways, see ``trial``
 CAM = 4                                   # its number in street_export.CAMERAS

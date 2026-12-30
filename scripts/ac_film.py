@@ -98,9 +98,9 @@ def play(job, limit):
 
 def ready(args):
     """One finished picture: the game's, blended with the one without the unknown cars, with the words on it."""
-    v, files = args
+    v, fade, files = args
     a = [Image.open(f).convert("RGB") for f in files]
-    im = a[0] if len(a) == 1 else Image.blend(a[1], a[0], .4)
+    im = a[0] if len(a) == 1 else Image.blend(a[1], a[0], 1 - .6 * fade)
     for f in files:
         os.unlink(f)
     im.paste(im.crop((1890, 1040, 1905, 1080)), (1905, 1040))      # a mark of the game's own in the corner of its window
@@ -141,13 +141,14 @@ def main():
         T = a + np.arange(round((b - a) * ac_film.FPS)) / ac_film.FPS
         views = [cams.view("real", s.codes.index(who), t) if who else cams.film(t) for t in T]
     W = ac_film.Words(s, plain=what == "real")
-    shots, parts = [], []
+    shots, parts, fades = [], [], []
     for v in views:
         i, q = s.row(v["t"]), W.seen(v)
         row = [i, *(round(float(x), 5) for x in (*v["at"], *v["look"], v["fov"]))]
         lost = [int(c) for c in np.flatnonzero(s.known[:, i] == 0) if not (c == v["car"] and v["kind"] in ("onboard", "real")) and q[c, 2] > -8 and abs(q[c, 0] - 960) < 960 + 6000 / max(q[c, 2], 1)]
         shots.append(row)
         parts.append([len(shots)])
+        fades.append(min(1.0, max(s.depth[c, i] for c in lost) / .25) if lost else 0)            # it fades within a quarter of a second
         if lost:                                          # a car whose place is not known is drawn see-through: half of a picture with it, half of one without
             shots.append(row + [lost])
             parts[-1].append(len(shots))
@@ -155,12 +156,12 @@ def main():
     done, t0 = play(dict(mode="film", out="Z:/dev/shm/f1film/", shots=shots, wait=int(os.environ.get("WAIT", 12 if what == "stills" else 2)), log=log, halo=True), 60), time.time()
 
     def finished():
-        for v, p in zip(views, parts):
+        for v, p, fade in zip(views, parts, fades):
             for _ in p:
                 k = next(done)
             if k % 500 < len(p):
                 print(k, "shots,", round(k / (time.time() - t0), 1), "a second", flush=True)
-            yield v, [SHM / f"{j:06d}.bmp" for j in p]
+            yield v, fade, [SHM / f"{j:06d}.bmp" for j in p]
         for _ in done:
             pass
     if what != "stills":

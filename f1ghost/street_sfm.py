@@ -334,7 +334,7 @@ def build(q, log=print):
     import pycolmap
     r = pycolmap.Reconstruction(str(q.work / "ba"))
     log(street_map.build(r, {n: q.work / f"{n}.npz" for n in q.names}, q.L, q.work, main=q.names[0], feed=q.c.line), flush=True)
-    z, road = np.load(q.work / "points.npz"), street_map.Road.load(q.work / "road.npz")
+    z, road = np.load(q.work / "points.npz"), street_map.frame(q.work)
     _, d, h = road.project(z["centre"])
     for n in q.names:
         k = z["lap"] == n

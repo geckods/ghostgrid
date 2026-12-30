@@ -109,6 +109,12 @@ class Road:
         return np.interp(np.asarray(s) % self.length, self.arc, self.left if side > 0 else self.right, period=self.length)
 
 
+def frame(work):
+    """The line the pictures were solved against. ``road.npz`` is the same, unless the map was broken and its line has been made whole (``street_unfold``)."""
+    broken = Path(work) / "road_broken.npz"
+    return Road.load(broken if broken.exists() else Path(work) / "road.npz")
+
+
 def write(path, **k):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     np.savez(path, **k)

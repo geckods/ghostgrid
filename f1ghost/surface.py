@@ -9,7 +9,7 @@ import numpy as np
 
 from . import street, visual
 from .street_export import load
-from .street_map import Road
+from .street_map import Road, frame
 
 CELL, HALF = .05, 9.0                             # m: size of a cell; how far to each side of the reference line
 NEAR, FAR = 6.0, 30.0                             # m ahead of the camera that are used
@@ -49,7 +49,7 @@ def colour(path, first, count, every):
 def lap(args):
     """One lap laid flat: (along, across, 3) as bytes, 0 where nothing was seen."""
     video, work, code, frames, rows, out = args
-    road = Road.load(Path(work) / "road.npz")
+    road = frame(work)
     s, d, X = cells(road)
     img, dist = np.zeros((len(s), len(d), 3), np.uint8), np.full((len(s), len(d)), 1e9, np.float32)
     wrong = visual.car_mask()
@@ -99,7 +99,7 @@ def limits(work, road):
 
 def choose(circuit, many, codes=None):
     """[(car, first and last frame, rows)]: the best recognised laps, at most two of a car, spread over the race."""
-    road, got = Road.load(circuit.work / "road.npz"), []
+    road, got = frame(circuit.work), []
     for c in codes or circuit.codes:
         r = load(circuit.work.parent / "pose", c)
         if r is None:

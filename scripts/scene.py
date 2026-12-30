@@ -66,7 +66,10 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
             edge = own_track.limits(place, tables, c.codes, np.load(c.work.parent / "street" / "walls.npz"))
             print("walls measured: left %.0f %%, right %.0f %% of the lap" % (100 * edge[3].mean(), 100 * edge[4].mean()), flush=True)
             z = np.load(c.work.parent / "surface" / "surface.npz")
-            scene.surface(z["image"], float(z["cell"]), float(z["half"]), road, edge[:3], place, height, ground, out)
+            from f1ghost import street_unfold
+            whole = street_unfold.load(c.work)
+            image = z["image"] if whole is None else whole.rows(z["image"], float(z["cell"]))
+            scene.surface(image, float(z["cell"]), float(z["half"]), road, edge[:3], place, height, ground, out)
             own_track.build(c, place, edge, out, ac_film.GAME / "content/tracks" / (f["track"] + "_measured"), (scene.AC / "tracks/monaco_2020/monaco_2020.kn5", "tree06a.dds"))
             sys.exit()
     else:

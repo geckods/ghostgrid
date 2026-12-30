@@ -9,7 +9,7 @@ from multiprocessing import Pool
 import numpy as np
 from scipy.ndimage import median_filter
 
-from . import street_map, street_steady
+from . import street_map, street_steady, street_unfold
 from .onboard_merge import CAMERA_LEFT
 
 RATE, NEAR, BRIDGE = 10, .13, 1.01   # pictures are 0.2 s apart and clocks move by a few ms: a gap of one second stays one second
@@ -50,6 +50,12 @@ def walls(road, cloud, step=2.0, reach=5.0, length=None):
         m[~good | (np.abs(w - m) > .6)] = np.nan
         out.append(sign * m)
     return grid, out[0], out[1]
+
+
+def _nearest(at, x, v):
+    """The value of the sample next to ``at``; unlike a straight line between two it keeps what is not known."""
+    i = np.clip(np.searchsorted(x, at), 1, len(x) - 1)
+    return v[np.where(at - x[i - 1] < x[i] - at, i - 1, i)]
 
 
 def sigma(points):
@@ -179,9 +185,10 @@ def lap_shape(s, e, length, cells=120, rounds=4):
     return lambda x: np.interp(x % length / length * cells - .5, np.arange(cells), p, period=cells)
 
 
-def carried(t, rough, A, at_pictures, length, near=5.0):
+def carried(t, rough, A, at_pictures, length, near=100):
     """Places for times ``t`` from the feed's ``rough`` ones, corrected by pictures ``A`` (t, place, ...), where the feed says ``at_pictures``: the part of the error that comes
-    back every lap by place, the rest straight between pictures, and beyond the first and last one as it was in their ``near`` s (one picture can be metres off)."""
+    back every lap by place, the rest straight between pictures, and beyond the first and last one as it was in the ``near`` pictures there (the very last
+    ones, seen in passing between two cameras, can be false ones)."""
     e = A[:, 1] - at_pictures
     ok = np.isfinite(e)
     if ok.sum() < 500 or np.ptp(A[ok, 1]) < 3 * length:                  # too few laps to tell the two parts apart
@@ -190,7 +197,7 @@ def carried(t, rough, A, at_pictures, length, near=5.0):
     f = lap_shape(s, e, length)
     rest = e - f(s)
     level = np.interp(t, T, rest)
-    level = np.where(t > T[-1], np.median(rest[T > T[-1] - near]), np.where(t < T[0], np.median(rest[T < T[0] + near]), level))
+    level = np.where(t > T[-1], np.median(rest[-near:]), np.where(t < T[0], np.median(rest[:near]), level))
     x = rough + level
     for _ in range(5):                                                   # the shape is by the true place
         x = rough + level + f(np.where(np.isfinite(x), x, 0))
@@ -217,8 +224,18 @@ def standing(A, lights):
 def table(args):
     """One car as columns, from ``begin`` to ``stop`` (s)."""
     circuit, code, folder, begin, stop = args
-    road = street_map.Road.load(circuit.work / "road.npz")
+    road, raw, whole = street_map.Road.load(circuit.work / "road.npz"), street_map.frame(circuit.work), street_unfold.load(circuit.work)
     late = partial(circuit.late, code)
+
+    def put(q, ground=None):
+        """Places on the map's own line, and from there on the whole one; none in a joint of the map."""
+        q = q.copy()
+        q[:, 16] *= raw.length / road.length
+        A = place(q, raw, raw.length, ground)
+        if whole is not None and len(A):
+            A = A[~whole.inside(A[:, 1])]
+            A[:, 1] = whole(A[:, 1])
+        return A
     r = load(folder, code, late)
     if r is None:
         return code, None
@@ -227,13 +244,13 @@ def table(args):
         r = np.vstack([grid[grid[:, 0] < r[0, 0] - .05], r]) if len(r) else grid
     rough_at = lambda q: circuit.place(code, q[:, 0]) * road.length / circuit.length  # noqa: E731    today's lap count, not the one stored with the picture
     r[:, 16] = rough_at(r)
-    A = place(r, road, road.length)
+    A = put(r)
     r3 = load(folder.parent / (folder.name + "_rear"), code, late)
     if r3 is not None and len(r3):                      # pictures of the camera that looks back
         r3 = r3.copy()
         r3[:, 16] = rough_at(r3)
         r3[r3[:, 18] >= 3, 18] = 3
-        B = place(r3, road, road.length)
+        B = put(r3)
         i = np.clip(np.searchsorted(A[:, 0], B[:, 0]), 1, max(len(A) - 1, 1))
         lone = np.minimum(np.abs(A[i, 0] - B[:, 0]), np.abs(A[i - 1, 0] - B[:, 0])) > .1 if len(A) > 1 else np.ones(len(B), bool)
         A = np.vstack([A, B[lone]])
@@ -268,7 +285,7 @@ def table(args):
         from .street_regimes import pits
         ground = Piece(lane)
         r2[:, 16] = rough_at(r2)
-        B = place(r2, road, road.length, ground)
+        B = put(r2, ground)
         for a, b in pits(circuit.key).get(code, []):
             w = (B[:, 0] > a - 1) & (B[:, 0] < b + 2)
             A = np.vstack([A[(A[:, 0] < a - 1) | (A[:, 0] > b + 2)], B[w]])
@@ -349,13 +366,25 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
             weak = Piece(circuit.work / "tunnel" / "road.npz").weak
         folders = [circuit.net] + [circuit.work.parent / k for k in ("seen", "pairs", "moments")]
         spaced = street_pairs.settle(circuit, tabs, road, folders, weak)
-        other = street_seen.fill(circuit, tabs, road, folders, weak)
+        other = {}
+        for _ in range(3):                              # once a car is seen its place is better before and after, too, and more sightings are near enough to be it
+            more = street_seen.fill(circuit, tabs, road, folders, weak)
+            other = {c: round(other.get(c, 0) + more.get(c, 0), 1) for c in {**other, **more}}
+            if sum(more.values()) < 1:
+                break
         log("distances seen by the car behind:", spaced, flush=True)
         log("seen by the car behind, s:", other, flush=True)
     if grid:
         start(tabs, out)
         tabs = {c: {k: x[v["t"] > -.01] if isinstance(x, np.ndarray) else x for k, x in v.items()} for c, v in tabs.items()}
-    g, wl, wr = walls(road, np.load(circuit.work / "cloud.npz")["xyz"])
+    g, wl, wr = walls(street_map.frame(circuit.work), np.load(circuit.work / "cloud.npz")["xyz"])
+    whole = street_unfold.load(circuit.work)
+    if whole is not None:                                                # to the whole line; in a joint no wall is known
+        k, even = ~whole.inside(g), np.arange(0, road.length, g[1] - g[0])
+        to = whole(g[k])
+        near = np.abs(to[np.clip(np.searchsorted(to, even), 0, len(to) - 1)] - even) < 2 * (g[1] - g[0])
+        wl, wr = (np.where(near, _nearest(even, to, w[k]), np.nan) for w in (wl, wr))
+        g = even
     tunnel = circuit.work / "tunnel"
     if (tunnel / "road.npz").exists():
         from .street_patch import Piece
