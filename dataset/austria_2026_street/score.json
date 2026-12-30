@@ -1351,7 +1351,7 @@
     "pairs": 98
    },
    "close_behind": {
-    "car_seconds": 2068.6,
+    "car_seconds": 2068.7,
     "measured": 0.84,
     "inferred": 0.056,
     "gap": 0.104,
@@ -1363,14 +1363,14 @@
     "pairs": 178
    },
    "lone": {
-    "car_seconds": 56780.6,
+    "car_seconds": 56780.4,
     "measured": 0.868,
     "inferred": 0.019,
     "gap": 0.112,
     "checks": 0
    },
    "other_traffic": {
-    "car_seconds": 34136.8,
+    "car_seconds": 34136.9,
     "measured": 0.837,
     "inferred": 0.03,
     "gap": 0.132,
@@ -1600,7 +1600,7 @@
     "median_m": 0.265,
     "within_half_m": 0.714,
     "over_1_m": 0.116,
-    "bias_m": 0.029,
+    "bias_m": 0.028,
     "pairs": 145
    },
    "100": {
@@ -2030,7 +2030,7 @@
     "median_m": 0.263,
     "within_half_m": 0.718,
     "over_1_m": 0.116,
-    "bias_m": 0.041,
+    "bias_m": 0.042,
     "pairs": 136
    },
    "virtual_safety_car": {

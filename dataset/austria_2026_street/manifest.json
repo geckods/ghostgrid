@@ -39,7 +39,7 @@
  },
  "distances_between_cars": {
   "distances": 12317,
-  "scatter_m": 1.453,
+  "scatter_m": 1.454,
   "scatter_held_out_m": 1.259,
   "moved_m": [
    0.45,
