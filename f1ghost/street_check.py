@@ -125,6 +125,25 @@ def clocks(circuit, folder, net, log=print):
     log("clocks", json.dumps(dict(clock_s=new, **note)), flush=True)
 
 
+def ladder(path, lights, step=8.0):
+    """The starting grid as a ruler: slots are 8 m apart by the rules, one side after the other. How well do the standing cars' places fit such a
+    ladder? Tells the error along the road, which cars seeing cars cannot tell from that of the video clocks. None: too few cars measured."""
+    R = {}
+    if Path(path).exists():
+        for r in csv.DictReader(open(path)):
+            if float(r["t_s"]) < lights and r["basis"] == "measured":
+                R.setdefault(r["car"], []).append(float(r["dist_m"]))
+    s = np.sort([np.median(v) for v in R.values() if len(v) >= 10])[::-1]
+    if len(s) < 6:
+        return None
+    off = lambda a: (s - a + step / 2) % step - step / 2  # noqa: E731
+    a = min(np.arange(0, step, .05), key=lambda x: np.median(np.abs(off(x))))
+    k = np.round((s - a) / step)
+    p = np.polyfit(k, s, 1)
+    e = s - np.polyval(p, k)
+    return dict(cars=len(s), spacing_m=round(float(p[0]), 3), scatter_m=round(float(np.std(e)), 2), median_m=round(float(np.median(np.abs(e))), 2), worst_m=round(float(np.abs(e).max()), 2))
+
+
 def summary(e):
     a = np.abs(e[:, 3])
     return dict(checks=len(e), median_m=round(float(np.median(a)), 3), within_half_m=round(float(np.mean(a < .5)), 3), over_1_m=round(float(np.mean(a > 1)), 3),
@@ -151,4 +170,4 @@ def report(circuit, folder, net, log=print):
     return e
 
 
-__all__ = ["checks", "clocks", "summary", "stretches", "straight", "report"]
+__all__ = ["checks", "ladder", "clocks", "summary", "stretches", "straight", "report"]

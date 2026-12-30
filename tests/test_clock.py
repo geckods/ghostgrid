@@ -91,6 +91,20 @@ class OffTheRoad(unittest.TestCase):
         self.assertEqual(len(A), n - 1)
         self.assertNotIn(45, np.round(A[:, 0] * 5))
 
+    def test_the_grid_is_a_ruler(self):
+        import tempfile
+        from pathlib import Path
+        from f1ghost import street_check
+        rng = np.random.default_rng(1)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "start.csv"
+            p.write_text("car,t_s,dist_m,basis\n" + "".join(f"C{k:02d},{t},{-31.7 - 8 * k + e:.2f},measured\n" for k, e in enumerate(rng.normal(0, .3, 20)) if k != 7 for t in range(-20, -5)))
+            r = street_check.ladder(p, 0.0)
+            self.assertEqual(r["cars"], 19)
+            self.assertAlmostEqual(r["spacing_m"], 8, delta=.05)
+            self.assertLess(abs(r["scatter_m"] - .3), .2)
+            self.assertIsNone(street_check.ladder(p, -30.0))
+
     def test_a_car_on_the_grid_has_one_place(self):
         from f1ghost import street_export
         t = np.arange(-7, 3, .2)

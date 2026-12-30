@@ -144,11 +144,12 @@ def main():
             pool.starmap(packed, [(home / "street" / f"{k}.csv", out / f"{k}.csv.xz", said[k], clash[k]) for k in said])
         shown = score
     before(c, home / "street", out)
+    score["grid"] = street_check.ladder(home / "street" / "start.csv", c.lights_t)
     manifest["conflict"] = f"the other car's code where two bodies of {overlap.LONG} x {overlap.WIDE} m would be more than {overlap.DEEP} m in each other: one of the two places is wrong, the table does not know which"
     manifest["clocks"] = json.loads((c.work / "clock.json").read_text())
     (out / "score.json").write_text(json.dumps(score, indent=1))
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    print(json.dumps({k: shown[k] if k != "overlap" else {q: x for q, x in shown[k].items() if q != "longest"} for k in ("J", "placed", "all", "straight_ahead_6_to_22_m", "overlap")}), flush=True)
+    print(json.dumps({k: shown[k] if k != "overlap" else {q: x for q, x in shown[k].items() if q != "longest"} for k in ("J", "placed", "all", "straight_ahead_6_to_22_m", "overlap")} | dict(grid=score["grid"])), flush=True)
 
 
 if __name__ == "__main__":
