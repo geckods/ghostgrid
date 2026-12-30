@@ -15,6 +15,8 @@ VIEWS = ("front", "rear", "helmet", "unknown")
 STEP = 10                         # frames between pictures: 5 a second
 N = 1024                          # points per picture
 BATCH = 16
+NEARBY = (0.0, -8.0, 9.0, -20.0, 21.0, -34.0, 35.0)              # m: where else to look when the car was recognised just before ...
+ANYWHERE = (0.0, -25.0, 25.0, -12.0, 12.0, -40.0, 40.0, -55.0, 55.0)     # ... and when not
 REFS = tuple(json.loads(os.environ.get("F1GHOST_REFS", "[-3.0, 4.0]")))            # m: map pictures compared with, relative to where the car should be
 
 
@@ -134,7 +136,7 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, m
             s0 = circuit.place(c, t) * pm.length / circuit.length
             x, d, v = net(grey)
             found = [None] * len(buf)
-            tries = [shift[j], shift[j] - 8.0, shift[j] + 9.0] if j in shift else [0.0, -25.0, 25.0, -55.0, 55.0]
+            tries = [shift[j] + x for x in NEARBY] if j in shift else list(ANYWHERE)
             # nothing recognised for a while (another camera, a logo): a few pictures are searched for; all of them once one is found
             probe = lost.get(j, 0) >= 2
             for g0 in tries + ([0.0] if probe else []):
