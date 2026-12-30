@@ -9,9 +9,9 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 Written Dec 30, 02:50 local (eighth pass). **Monaco and Austria are finished: see "Stopping decision". Only Azerbaijan is still running.**
 
 - **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`. The versions first watched are kept as `*_before.mp4`.
-- **Banked and committed:** `dataset/monaco_2026_street/` (J 0.6869), `dataset/austria_2026_street/` (J 0.6908), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
+- **Banked and committed:** `dataset/monaco_2026_street/` (J 0.6870), `dataset/austria_2026_street/` (J 0.6908), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **Running (detached; each can be started again with `setsid nohup`, finished stretches are skipped):**
-  1. `work/films_last.sh` (`/tmp/films_last.log`): both races' films from the final tables; ends with `LASTDONE`.
+  1. `work/films_mo.sh` (`/tmp/films_mo.log`): Monaco's films from the final tables; ends with `MOFILMED`. Austria's are finished.
   2. `scripts/street.py track azerbaijan` (`/tmp/az2.log`): Azerbaijan's pictures, about 5 min for 100 s of race, at t 3,100 of 5,990 at 02:44; stops at 05:15.
   3. `work/az3.sh` (`/tmp/az3.log`): Azerbaijan's detector, second look (until 05:05), tables and commit (`AZBANKED`), then what the cars behind see, tables and commit again (`AZ3DONE`, about 06:00).
 - **Next:** put Azerbaijan's whole-race numbers (`dataset/azerbaijan_2026_street/score.json`) into its section and the hill-climb log.
@@ -461,9 +461,12 @@ Whole races with it:
 
 | | J before | J now | placed | within 0.5 m | in each other |
 |---|---|---|---|---|---|
-| Monaco | 0.6856 | **0.6869** | 0.874 | 0.786 | 10.0 s |
+| Monaco | 0.6856 | **0.6870** | 0.874 | 0.786 | 10.1 s |
 | Austria | 0.6897 | **0.6908** | 0.944 | 0.732 | **15.4 s** |
 | Azerbaijan | (trial 0.411) | @Z2J@ | @Z2P@ | @Z2W@ | @Z2O@ |
+
+**A side effect at the start, found in the film and corrected.** With better pictures from 1.3 s on, a doubtful one at 0.7 s dropped out, and HAM had no place from the lights to 1.2 s: more than the 1 s a table may bridge. The grid place is measured, though,
+and nobody moves in the first 0.25 s after the lights. Tables now use that (`inferred`). 19 of 22 Monaco cars have a place from the lights on, STR from 1.2 s; ANT and BOR show no usable picture there.
 
 Tried without gain: evening out the contrast before matching; more map points computed from the solved cameras (distances 25 % off).
 
@@ -505,7 +508,7 @@ places agree to 0.3 to 0.35 m (median), and contact needs centimetres. Earlier, 
 
 | whole race | J at the start of the night's last two passes | after the clocks, smoother and pairs | after the second look | last step |
 |---|---|---|---|---|
-| Monaco | 0.6781 | 0.6856 | 0.6869 | **+0.0013** |
+| Monaco | 0.6781 | 0.6856 | 0.6870 | **+0.0014** |
 | Austria | 0.669 | 0.6897 | 0.6908 | **+0.0011** |
 
 **Stop for Monaco and Austria.** A complete further look at every picture that was not recognised moved J by 0.001. That is less than what the judge can resolve (standard error on a whole race 0.022 in Monaco and 0.014 in Austria, from drawing its 100 s blocks again).
