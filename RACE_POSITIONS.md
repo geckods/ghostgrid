@@ -15,6 +15,87 @@ Written Dec 30, 07:55 local, end of the ninth pass (films in Assetto Corsa only)
 - **If work goes on, in this order:** (0) the ten side-by-side films of edge cases (crash, spin, contact ...) that the user asked for next, with `scripts/ac_films.sh`; today a scene holds lap 1 only, so moments later in the race need a scene of their own from the tables; (1) Azerbaijan's three fast stretches with a denser map from ten laps; (2) a map for the camera that looks back (some 6,900 s of car-time in Azerbaijan alone); (3) Sao Paulo.
 - **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); denser map points from the solved cameras (their distances were 25 % off).
 
+<!-- moments -->
+## Fifteen moments, filmed in both worlds
+
+Asked: *"just get it to pick 5 most critical moments from each race (so 15 in total) (irrespective of lap 1 or later), create scenes, and then render the side by side real vs AC videos."* Left the real onboard video, right Assetto Corsa from the same place on the car at the same moment. The list is in `data/moments.json`; to disagree with a pick, change a line there and run the three commands at the end of this section.
+
+"Known" = share of the filmed time in which the place of the filmed car, and of the cars within 80 m, comes from pictures. The rest is drawn see-through; if it is the filmed car itself, a red line in the film says so. Times are seconds after the session's start (`t_s` in the tables).
+
+### The list
+
+Files: `/home/hermes/tmp/f1-lapview/moment_<no>_<race>_<name>.mp4`
+
+| no. | film | seen from | time t | UTC | what happened | why it was picked | from | known: own / others |
+|---|---|---|---|---|---|---|---|---|
+| 01 | monaco, ver_start | VER | -3 to 20 | 13:03:08 | VER, second on the grid, does not get away; the whole field goes past | takes the fastest rival out of the race on the first metres; first retirement | Wikipedia, formula1.com | 95 / 91 % |
+| 02 | monaco, str_crash | STR | 4570 to 4596 | 14:19:21 | STR crashes into the wall at the last corner | safety car; everybody stops again | race control 14:19:45, Wikipedia | 64 / 100 % |
+| 03 | monaco, lec_crash | LEC | 5236 to 5262 | 14:30:27 | LEC, third, crashes at the same corner as the race goes green | red flag for the broken road surface; Ferrari loses a podium | race control 14:30:49, Wikipedia | 74 / 86 % |
+| 04 | monaco, restart | RUS | 8005 to 8029 | 15:16:36 | standing restart: RUS gets past GAS and HAD on the way to the first corner | decides the order for the last seven laps | race control 15:14:26, Wikipedia | 100 / 99 % |
+| 05 | monaco, sai_collisions | SAI | 8046 to 8076 | 15:17:17 | SAI hit twice around the hairpin and Portier: HUL, then COL | SAI out; ten seconds for HUL | race control 15:21:30 (17:17:33), Wikipedia | 61 / 94 % |
+| 06 | austria, ant_off | ANT | -3 to 31 | 13:03:17 | start; ANT runs off the road at turn 1 and again at turn 3 | championship leader falls back; two incidents noted | race control 13:06:16, 13:06:47, Wikipedia | 91 / 96 % |
+| 07 | austria, ver_ham_gravel | VER | 752 to 790 | 13:15:52 | VER and HAM side by side from turn 3; VER is pushed to the gravel at turn 6 | fight for second; investigated | race control 13:20:50 (15:16:15), Wikipedia | 100 / 100 % |
+| 08 | austria, ver_takes_second | VER | 1556 to 1598 | 13:29:16 | VER dives past HAM at turn 3, HAM comes back, VER passes for good | decides second place | Wikipedia, Pit Debrief | 100 / 94 % |
+| 09 | austria, sai_stops | SAI | 1722 to 1754 | 13:32:02 | SAI's car dies and stops on the start-finish straight | virtual safety car; ANT had just stopped and loses two places | race control 13:32:26, 13:32:52, Wikipedia | 96 / 100 % |
+| 10 | austria, pia_lec_contact | HAM | 2694 to 2728 | 13:48:14 | PIA attacks LEC into turn 3, they touch; HAM, filming, passes LEC too | Ferrari's podium hopes end; LEC stops at once | Pit Debrief, Wikipedia | 100 / 77 % |
+| 11 | azerbaijan, alb_crash | OCO | 3204 to 3228 | 11:57:15 | ALB hits the barrier; seen from OCO, the next car behind (ALB's own camera looked back) | first safety car; RUS loses a lead of eleven seconds | race control 11:57:46, Wikipedia | 43 / 22 % |
+| 12 | azerbaijan, col_gas_nor | NOR | 4044 to 4066 | 12:11:15 | restart: COL locks up, hits GAS, who hits NOR; all three out | biggest crash of the race; second safety car, penalty for COL | race control 12:18:38 (16:11:31), Wikipedia | 82 / 90 % |
+| 13 | azerbaijan, law_spin | LAW | 4050 to 4078 | 12:11:21 | same restart, further back: LAW is hit by the team mate LIN and spins | spin; investigated | race control 12:22:28 (16:11:33), Wikipedia, PlanetF1 | 64 / 88 % |
+| 14 | azerbaijan, pia_lockup | PIA | 4608 to 4640 | 12:20:39 | PIA, third, locks up at turn 1 defending from HAD and ends in the escape road | from third to fifteenth | race control 12:21:01, Wikipedia, PlanetF1 | 57 / 87 % |
+| 15 | azerbaijan, bot_crash | BOT | 5798 to 5824 | 12:40:29 | BOT goes straight into the barrier at turn 15 on the last lap | yellow flags that shrink RUS's lead to 0.196 s at the line | race control 12:40:52, Wikipedia, PlanetF1 | 60 / - % |
+
+Sources: race control's messages (OpenF1), [Monaco, Wikipedia](https://en.wikipedia.org/wiki/2026_Monaco_Grand_Prix), [Monaco, formula1.com](https://www.formula1.com/en/latest/article/antonelli-secures-brilliant-victory-in-chaotic-monaco-grand-prix-amid-multiple-shock-retirements.27e644586K83z0NZd6efsz), [Austria, Wikipedia](https://en.wikipedia.org/wiki/2026_Austrian_Grand_Prix), [Austria, Pit Debrief](https://www.pitdebrief.com/post/f1-2026-austrian-gp-race-report/), [Azerbaijan, Wikipedia](https://en.wikipedia.org/wiki/2026_Azerbaijan_Grand_Prix), [Azerbaijan, PlanetF1](https://www.planetf1.com/news/azerbaijan-grand-prix-2026-race-report). What happened and why comes from there; the second it happened was found in the videos and the tables.
+
+Looked at and left out:
+- Austria, finish: ANT 0.375 s behind VER, no contact and no change of place
+- Austria, ALB hits a bollard at turn 3 (lap 52, short virtual safety car): no consequence for the order
+- Azerbaijan, finish: RUS 0.196 s ahead of VER. VER's camera showed the driver's face and RUS's looked ahead, so neither video shows the other car
+- Azerbaijan, NOR's lock-up at turn 1 (lap 30): the same kind of moment as PIA's, with less at stake
+- Monaco, STR and LEC are the same corner: both kept, one brought the safety car and the other the red flag
+
+### What was wrong with the first Baku films
+
+*"these baku videos are a mess. they're inaccurate, wrong cars, weird collisions, jerky movements, lots of of inconsistencies. barely even watchable."* He was right on all four. They were faults in the data, not in the drawing.
+
+| what he saw | what was behind it | what was done | before -> after |
+|---|---|---|---|
+| **jerky movements** | The picture map of Baku consists of pieces joined with sideways steps of up to 6 m. Every car made the same jump at the same spot, and the lap came out 6,136 m long | The pieces are laid along the timing feed's own smooth line (`f1ghost/street_unfold.py`). The 30 joints, 19 % of the lap, count as "place not known" | in the Baku scenes: braking and accelerating up to 341 -> 22-34 m/s²; sideways 478 -> 22-59 m/s²; turning 882 -> under 95 degrees/s; lap 5,947 m (feed 5,955, official 6,003) |
+| **jerky**, second cause | The videos' clocks were allowed to step, by up to 0.24 s | A clock may only drift | 131 steps -> 0. Price: 1.60 instead of 1.57 m on distances held back for the test |
+| **inaccurate, wrong cars** | A car that no picture places was carried on with the last error it had. ALB was some 70 m from where it was, so a different car was in the picture | The feed's error repeats at the same place every lap; it is learned from the other laps and taken off. Distances between cars were read from all cars' pictures around the fifteen moments | place of a car hidden on purpose for 60 s: Baku 4.7 -> 2.2 m, Monaco 10.9 -> 2.2 m, Austria 3.6 -> 2.6 m (median) |
+| **weird collisions** | (1) GAS's clock jumped just before the pile-up, because a rule pushed apart cars that really did touch. (2) The two directions of one street share a barrier, and each had its own: OCO drove through a wall | (1) The rule leaves out cars that are turned or about to retire. (2) One shared barrier | cars inside each other at the restart 12-13 -> 5.9 car-seconds. 1.1 of these with both places known: LAW and LIN, who did touch. In the rest one car is a spun one whose place nobody measured (see-through). GAS against NOR: +13, +3, 0 m at 4058, 4059, 4060 s, as in the video |
+| **inconsistencies** | Cars changed between solid and see-through many times a second; walls and houses were a stand-in | Short changes are bridged for the eye (up to 0.3 s) and faded. The circuit is now built from the measured road | |
+
+Found while checking the new films, and corrected in the tables of all three races:
+- **Monaco:** no picture shows ANT on the grid, and the scene had this car standing inside HAD's. A car like that now stands in its grid slot (order from the feed, 8 m a slot).
+- **Austria:** LEC, HAD, HUL, LIN and BOR were 12 to 18 m too far ahead in the first second after t = 0, because the painted-line tables carry the raw feed's place along the road. This was there in all earlier versions. Cars inside each other in film 06: 4.3 -> 0.4 car-seconds.
+- **A standing car does not slide 12 m sideways.** After the spin false picture matches did that to LAW, and the film drove the car through a wall. A place is now dropped if the car would have moved further sideways than it drove: 240 of 2.7 million places in the three races.
+- **BOR started from the pit lane in Monaco** (16 m/s all through the formation lap and the start); the lap-1 film had the car standing and then leaping.
+- **Name tags** stood above houses for cars in other streets. In Monaco and Baku a tag now appears only if the straight line to the car runs over the road.
+
+**The price in the score.** Azerbaijan's J falls from 0.5186 to **0.4584**: places in the joints were counted before although they were wrong, and are gaps now (placed 75.2 -> 65.5 %). What is left is slightly better: within half a metre 69.0 -> 70.0 %, straight ahead 86.2 -> 88.2 %. Monaco 0.6869 (was 0.6870) and Austria 0.6910 (was 0.6908) are the same.
+
+### Baku's circuit
+
+The game has no Baku. The road is laid from our own map (`f1ghost/own_track.py`); the houses and trees are © OpenStreetMap contributors (ODbL), and OpenStreetMap's road runs 2.1 m from ours in the median (95 % within 6.1 m). **Only 23 % of the left and 31 % of the right walls are measured;** the rest continue between the measured ones. Houses have invented facades.
+
+### What to distrust when watching
+
+- **After a crash or a spin the crashed car's place is not known.** Its camera sees smoke, sky or a wall at an angle the map does not know. The car is see-through then, the red line appears if it is the filmed car, and other cars may drive through it. That is so at the end of films 02, 03, 05, 11, 12, 13 and 15.
+- **PIA's lock-up (14) and LAW's spin (13)** are not shown as they were: exactly there the pictures give no reliable place. The film shows the way before and after, and the way between is a bridge.
+- **ALB's crash (11):** ALB is known from OCO's pictures only until about 3217 s, then the car is in the shade of the trees. The hit itself is not measured.
+- **How far ahead another car is:** in Baku about 1.5 m of scatter along the road on the straight, 2.2 m in the median where a car was not seen for a minute.
+- **Not measured at all:** steering, gears, hands and helmets, the look of houses and walls in Baku, tyre colours, damage, smoke, flags. The cars are the game's 2015 Ferrari in team colours.
+
+### Commands
+
+```
+python3 scripts/street.py moments <race>                                       # all cars' pictures around the moments
+python3 scripts/scene.py <race> dataset/<race>_2026_street <out> moments       # scenes
+python3 scripts/scene.py azerbaijan dataset/azerbaijan_2026_street <out> game  # Baku's circuit for the game
+scripts/ac_films.sh moment:azerbaijan_1_alb_crash ...                          # films, 2 to 3 minutes each
+```
+<!-- /moments -->
+
 ## See it: lap 1 as a film
 
 **The films are drawn by Assetto Corsa itself since Dec 30 (pass 9).** Before, a three.js page drew them from the same game files; those versions are kept as `*_threejs.mp4`.
@@ -504,14 +585,18 @@ Tried without gain: evening out the contrast before matching; more map points co
 
 `dataset/azerbaijan_2026_street/`, 22 cars, t 0 to 5,989 s. Made from `sessions/azerbaijan.json` with the same code; no line of code names the circuit. **It is the weakest of the three races**, and its tables say so sample by sample.
 
-| | Azerbaijan | Monaco | Austria |
-|---|---|---|---|
-| J | **0.5186** (trial 0.411) | 0.6870 | 0.6908 |
-| placed | 0.752 | 0.874 | 0.944 |
-| within 0.5 m (checks) | 0.690 (5,059) | 0.786 (13,100) | 0.732 (22,075) |
-| straight ahead, 6 to 22 m: median, within 0.5 m | 0.20 m, 0.862 | 0.14 m, 0.924 | 0.17 m, 0.867 |
-| cars in each other | 26.5 s (7.4 % of the time side by side) | 10.1 s (2.3 %) | 15.4 s (2.4 %) |
-| starting grid: cars, spacing (rule: 8 m), scatter | 15, 7.95 m, 2.1 m | 19, 7.97 m, 0.5 m | 17, 8.01 m, 1.5 m |
+**Numbers changed on Dec 30 (pass 11), see "Fifteen moments":** the map turned out to be broken into pieces; the places in the 30 joints (19 % of the lap) are gaps now.
+
+| | Azerbaijan now | Azerbaijan before | Monaco | Austria |
+|---|---|---|---|---|
+| J | **0.4584** | 0.5186 | 0.6869 | 0.6910 |
+| placed | 0.655 | 0.752 | 0.874 | 0.944 |
+| within 0.5 m (checks) | 0.700 (4,145) | 0.690 (5,059) | 0.786 (13,105) | 0.732 (22,109) |
+| straight ahead, 6 to 22 m: median, within 0.5 m | 0.20 m, 0.882 | 0.20 m, 0.862 | 0.14 m, 0.924 | 0.17 m, 0.867 |
+| cars in each other | 23.4 s (6.9 %) | 26.5 s (7.4 % of the time side by side) | 9.1 s (2.1 %) | 14.0 s (2.2 %) |
+| starting grid: cars, spacing (rule: 8 m), scatter | 15, 8.06 m, 1.9 m | 15, 7.95 m, 2.1 m | 19, 7.97 m, 0.5 m | 17, 8.01 m, 1.5 m |
+
+By situation (tables before this pass; the shares of gaps are now about ten points higher):
 
 | situation | car-seconds | measured | inferred | gap | checks | median | within 0.5 m |
 |---|---|---|---|---|---|---|---|
@@ -780,6 +865,14 @@ angle at standstill differs from the one at speed. The width does not have this 
 
 | choice | reason |
 |---|---|
+| fifteen moments picked by consequence for the race (retirement, safety car or red flag, change among the first places), not by how well they are measured | asked for: "most critical"; so some of them show how little is known after a crash |
+| ALB's crash is filmed from OCO's car | ALB's own camera looked back |
+| Azerbaijan's joints between map pieces are gaps, although that lowers J from 0.519 to 0.458 | places there were up to 6 m wrong; a number that counts them is not better |
+| the film of the pile-up (12) ends 4 s after the hit | from there on NOR's place is a guess, and the others would drive through the car for the rest of it |
+| clocks of the videos may drift only, although held-out distances get 0.03 m worse | a clock that steps makes a car jump, and it did so exactly at the crash |
+| impossible sideways moves are dropped, not smoothed | the place is wrong, not noisy |
+| changes between solid and see-through shorter than 0.3 s are not drawn | only for the eye; the tables keep them |
+| Baku built from our road with OpenStreetMap's houses, no downloaded circuit | keeps road and places in one frame; a circuit made by others would have to be bent to fit |
 | places from the second look kept as `measured`, with half weight | they are recognised pictures at the right height; their larger scatter is in `sigma_m` |
 | the first Monaco lap film render of this pass stopped half way | a ghost without a place drifted off the road; fixed first (it now takes the cars' usual line), then filmed again |
 | smoother path along the road kept, although it costs Monaco 0.004 of J | the judge hardly sees errors along the road; time with cars in each other halves |

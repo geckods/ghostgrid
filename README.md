@@ -30,6 +30,17 @@ python3 scripts/street.py pairs <name> --dataset dataset/<name>_2026_street   # 
 python3 scripts/surface.py <name>                                             # the road from above, 5 cm cells: lines and kerbs as an independent check, and for the film
 ```
 
+If the lap of the new map comes out longer than the feed's, or all cars jump at the same places, the map is broken into pieces (Azerbaijan was): `python3 -c "from f1ghost import circuits, street_unfold; street_unfold.run(circuits.Circuit('<name>'))"` lays the pieces along the feed's line, the joints become gaps.
+
+**Single moments of a race**, real video and Assetto Corsa side by side ([data/moments.json](data/moments.json): car, seconds, what, why, source; add a line to add a film):
+
+```sh
+python3 scripts/street.py moments <name>                                      # graphics card: distances between cars, from all cars' pictures around the moments; then street_bank.py again
+python3 scripts/scene.py <name> dataset/<name>_2026_street <scenes>/<name> moments
+python3 scripts/scene.py azerbaijan dataset/azerbaijan_2026_street <scenes>/azerbaijan game   # once: a circuit the game does not have, built from the measured road
+scripts/ac_films.sh moment:<name>_<id> ...                                    # two to three minutes a film
+```
+
 Films of lap 1 in Assetto Corsa itself: `scripts/scene.py` places the cars, `scripts/ac_film.py` writes them as a replay and films it (`scripts/ac_films.sh` for all). Without the game: `web/film.mjs` (three.js). Method, checks and what is not solved: [RACE_POSITIONS.md](RACE_POSITIONS.md).
 
 ## Run it
