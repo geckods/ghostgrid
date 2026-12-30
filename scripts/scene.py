@@ -60,6 +60,8 @@ if not only or "cars" in only:
     near = scene.cKDTree(line[:, [0, 2]]).query(at)[1]
     height = lambda s: np.interp(np.asarray(s) % lap, np.arange(0, lap, 2.0), line[near, 1], period=lap)  # noqa: E731
     C = scene.cars(tables, c.codes, place, scene.Ground(models, at), lap=lap, height=height)
+    if getattr(place, "beyond", None):                     # nothing is moved for it: the model is an older year's street, our place may be wrong too
+        print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average(*np.array(place.beyond[1:]).T)), flush=True)
     teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())
     # the game counts a camera's stretch from its own start of the lap
     first = float(np.argmin(np.hypot(*(line[:, [0, 2]] - at[0]).T))) / len(line)

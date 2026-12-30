@@ -277,10 +277,13 @@ def onto(road, walls_of, line, models, log=print):
     shift = gaussian_filter1d(median_filter(np.interp(s, s[good], shift[good], period=road.length), 7, mode="wrap"), 2.5, mode="wrap")
     lo, hi = (np.where(np.isfinite(v), v, w) for v, w in ((d, -99), (c, 99)))
 
+    beyond = []                                         # share of places where the body would touch a wall of the model: the model's error or ours
+
     def place(S, D):
         S = np.asarray(S, float) % road.length
         x = guess_at(S) + np.interp(S, s, off, period=road.length)
-        D = np.clip(D + np.interp(S, s, shift, period=road.length), np.interp(S, s, lo, period=road.length) + 1.0, np.interp(S, s, hi, period=road.length) - 1.0)
+        D = D + np.interp(S, s, shift, period=road.length)              # the same for every car: it lays the model's road on ours. Never one car's own place
+        beyond.append((np.mean((D < np.interp(S, s, lo, period=road.length) + .95) | (D > np.interp(S, s, hi, period=road.length) - .95)), len(S)))
         i = x % length
         e = np.column_stack([np.interp(i, grid, soft[:, k], period=length) for k in range(2)])
         h = np.interp(i, grid, np.unwrap(th))
@@ -289,6 +292,7 @@ def onto(road, walls_of, line, models, log=print):
 
     def guess_at(S):
         return S * length / road.length
+    place.beyond = beyond
     return place, lambda S: np.interp((guess_at(np.asarray(S) % road.length) + np.interp(np.asarray(S) % road.length, s, off, period=road.length)) % length, grid, q[:, 2], period=length)
 
 
