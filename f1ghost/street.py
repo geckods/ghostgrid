@@ -35,10 +35,10 @@ class PictureMap:
         return np.abs(g).argmin(1)
 
 
-def solve(xy, xyz, guess=None):
-    """(R 3x3 world to camera, centre, inliers, rms px, spread) of one picture, or None."""
+def solve(xy, xyz, camera=None):
+    """(R 3x3 world to camera, centre, inliers) of one picture, or None. ``camera`` = number in LENSES."""
     import poselib
-    cam = {"model": "SIMPLE_RADIAL", "width": visual.W, "height": visual.H, "params": CAMERA}
+    cam = {"model": "SIMPLE_RADIAL", "width": visual.W, "height": visual.H, "params": LENSES[camera or 0]}
     if len(xy) < 12:
         return None
     pose, info = poselib.estimate_absolute_pose(xy.astype(float), xyz.astype(float), cam,
@@ -52,8 +52,25 @@ def solve(xy, xyz, guess=None):
 CAMERA = [718.0, 640.5, 359.7, -.005]          # px at 1280 x 720, solved with the map from five cars (716.7 to 720.0)
 
 
-def run(circuit, folder, windows, codes=None, step=STEP, readers=5, log=print, map_path=None):
-    """Rows: t, frame, centre (3), rotation (9), recognised points, tried points, rough place, view (-1 = placed, else index in VIEWS).
+# the forward view above the driver; the camera on the side pod; the camera in the visor. The map gives the place of the camera itself,
+# so a camera that turns with the head is no problem
+LENSES = (CAMERA, [520.0, 640.5, 359.7, 0.0], [850.0, 640.5, 359.7, -.15])
+
+
+def solve_any(xy, xyz, first=0):
+    """Like ``solve``, trying the other forward-looking cameras when the first one does not fit: (..., number of the lens)."""
+    best = None
+    for k in (first, *(j for j in range(len(LENSES)) if j != first)):
+        got = solve(xy, xyz, k)
+        if got is not None and (best is None or got[2].sum() > best[2].sum()):
+            best = (*got, k)
+        if best is not None and best[2].sum() >= .5 * len(xy):
+            break
+    return best
+
+
+def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, map_path=None):
+    """Rows: t, frame, centre (3), rotation (9), recognised points, tried points, rough place, view (-1 = placed, else index in VIEWS), number of the lens.
     Pictures of ``codes`` in ``windows`` [(from, to)] s. One file per car and window: t, frame, centre, R, number of points, view."""
     import torch
     from . import view
@@ -61,11 +78,11 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=5, log=print, m
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     codes = codes or circuit.codes
-    pm, net, match = PictureMap(map_path or circuit.work / "points.npz"), visual.Points(N), visual.Matcher()
+    pm, net, match = PictureMap(map_path or circuit.work / "points.npz"), visual.Points(N), visual.Matcher(6)      # 6 of 9 layers: 2 mm different (median), same share placed
     todo = [(c, a, b) for a, b in windows for c in codes if a < circuit.end(c) + 3 and not (folder / f"{c}_{int(a):05d}.npz").exists()]
     jobs, out, lock = iter(todo), queue.Queue(maxsize=24), threading.Lock()
 
-    def read():
+    def read(card):
         while True:
             with lock:
                 j = next(jobs, None)
@@ -76,17 +93,18 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=5, log=print, m
             first = int(np.ceil(circuit.frame(c, a) / step)) * step
             n = int((b - a) * 50 / step)
             buf = []
-            for k, g in enumerate(visual.pictures(circuit.video / f"{c}.mp4", first, n, step)):
+            for k, g in enumerate(visual.pictures(circuit.video / f"{c}.mp4", first, n, step, card)):
                 buf.append((k, g.copy()))
                 if len(buf) == BATCH:
                     out.put((j, first, n, buf, False))
                     buf = []
             out.put((j, first, n, buf, True))
 
-    for _ in range(readers):
-        threading.Thread(target=read, daemon=True).start()
+    for k in range(readers):                            # the card decodes about 550 frames a second in all; the processor adds to that
+        threading.Thread(target=read, args=(k < 2,), daemon=True).start()
     from concurrent.futures import ThreadPoolExecutor
     pool, ended, res, shift, start, done = ThreadPoolExecutor(6), 0, {}, {}, time.time(), 0
+    lens, lost, points = {}, {}, {}
     while ended < readers:
         q = out.get()
         if q is None:
@@ -101,8 +119,17 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=5, log=print, m
             x, d, v = net(grey)
             found = [None] * len(buf)
             tries = [shift[j], shift[j] - 8.0, shift[j] + 9.0] if j in shift else [0.0, -25.0, 25.0, -55.0, 55.0]
-            for g0 in tries:
+            # nothing recognised for a while (another camera, a logo): a few pictures are searched for; all of them once one is found
+            probe = lost.get(j, 0) >= 2
+            for g0 in tries + ([0.0] if probe else []):
                 miss = [i for i in range(len(buf)) if found[i] is None]
+                if probe:
+                    hit = [i for i in range(len(buf)) if found[i] is not None]
+                    if hit:                             # found again: the whole batch at the place just learned
+                        k = int(np.argmin(np.sum((pm.centre - found[hit[0]][1]) ** 2, 1)))
+                        g0, probe = (pm.s[k] - s0[hit[0]] + pm.length / 2) % pm.length - pm.length / 2, False
+                    else:
+                        miss = miss[1::7]
                 if not miss:
                     break
                 ref = np.stack([pm.near(s0[miss] + g0 + r) for r in REFS], 1)
@@ -120,8 +147,8 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=5, log=print, m
                         P.append(xy[miss[k]][o[good]] + .5)
                         Q.append(X[good])
                     P, Q = np.vstack(P), np.vstack(Q)
-                    got = solve(P, Q)
-                    return None if got is None else (*got[:2], int(got[2].sum()), len(P), ref[k, len(REFS) // 2], len(np.unique(P[got[2]], axis=0)))
+                    got = solve_any(P, Q, lens.get(j, 0)) if len(P) >= 25 else None
+                    return None if got is None else (*got[:2], int(got[2].sum()), len(P), ref[k, len(REFS) // 2], len(np.unique(P[got[2]], axis=0)), got[3], P[got[2]], Q[got[2]])
                 for k, got in zip(miss, pool.map(one, range(len(miss)))):
                     if got is not None and got[5] >= 25:
                         found[k] = got
@@ -131,21 +158,28 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=5, log=print, m
             def kind(i):                                  # why not placed: another camera, or a forward view that was not recognised?
                 return -1 if found[i] is not None else VIEWS.index(kinds.kind(grey[i].reshape(36, 20, 64, 20).mean((1, 3)))[0])
             seen_by = list(pool.map(kind, range(len(buf))))
-            store = res.setdefault(j, [])
+            store, kept = res.setdefault(j, []), points.setdefault(j, [])
             off = []
             for i in range(len(buf)):
                 g = found[i]
-                store.append((t[i], first + step * buf[i][0], *(g[1] if g else [np.nan] * 3), *(g[0].ravel() if g else [np.nan] * 9), g[5] if g else 0, g[3] if g else 0, s0[i], seen_by[i]))
+                store.append((t[i], first + step * buf[i][0], *(g[1] if g else [np.nan] * 3), *(g[0].ravel() if g else [np.nan] * 9), g[5] if g else 0, g[3] if g else 0, s0[i], seen_by[i], g[6] if g else -1))
+                if g and g[6] > 0:                      # kept, so that these can be solved again with a better lens
+                    kept.append((first + step * buf[i][0], g[7], g[8]))
                 if g:
                     k = int(np.argmin(np.sum((pm.centre - g[1]) ** 2, 1)))
                     off.append((pm.s[k] - s0[i] + pm.length / 2) % pm.length - pm.length / 2)
+            lost[j] = 0 if off else lost.get(j, 0) + 1
+            if off:
+                lens[j] = int(np.bincount([g[6] for g in found if g is not None]).argmax())
             if len(off) >= 3:
                 shift[j] = float(np.median(off))
             elif j in shift and not off:
                 del shift[j]
             done += len(buf)
         if last:
-            A = np.array(res.pop(j, []), float).reshape(-1, 18)
-            np.savez_compressed(folder / f"{c}_{int(a):05d}.npz", rows=A)
+            A = np.array(res.pop(j, []), float).reshape(-1, 19)
+            K = points.pop(j, [])
+            more = dict(of=np.repeat([k[0] for k in K], [len(k[1]) for k in K]), xy=np.vstack([k[1] for k in K]).astype(np.float32), xyz=np.vstack([k[2] for k in K]).astype(np.float32)) if K else {}
+            np.savez_compressed(folder / f"{c}_{int(a):05d}.npz", rows=A, **more)
             log(f"{time.strftime('%H:%M:%S')} {c} {a:.0f}: {np.mean(A[:, 14] > 0) if len(A) else 0:.0%} of {len(A)} placed, median points {np.median(A[A[:, 14] > 0, 14]) if (A[:, 14] > 0).any() else 0:.0f}; {done / (time.time() - start):.0f} pictures/s", flush=True)
     (folder / "DONE").write_text(json.dumps([len(todo)]))

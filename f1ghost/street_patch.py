@@ -259,7 +259,7 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print):
     from . import view
     kinds, road = view.default(), Piece(patch / "road.npz")
     folder.mkdir(parents=True, exist_ok=True)
-    pm, net, match = street.PictureMap(patch / "points.npz"), visual.Points(street.N), visual.Matcher()
+    pm, net, match = street.PictureMap(patch / "points.npz"), visual.Points(street.N), visual.Matcher(6)
     refs, pool = np.array([-6., -1., 4.]), ThreadPoolExecutor(6)
     jobs = [(c, a, b) for a, b in windows for c in codes or circuit.codes if a < circuit.end(c) and not (folder / f"{c}_{int(a):05d}.npz").exists()]
 
@@ -290,7 +290,7 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print):
                 ahead.append(readers.submit(read, jobs[n + 5]))
             rows = []
             for first, g, at, s in passes:
-                shift = None
+                shift, lens = None, 0
                 for q in range(0, len(g), 12):
                     e = min(len(g), q + 12)
                     x, d, v = net(even(g[q:e]))
@@ -313,20 +313,22 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print):
                                 A.append(xy[miss[k]][o[good]] + .5)
                                 B.append(X[good])
                             A, B = np.vstack(A), np.vstack(B)
-                            z = street.solve(A, B)
-                            return None if z is None else (*z[:2], len(np.unique(A[z[2]], axis=0)), len(A))
+                            z = street.solve_any(A, B, lens) if len(A) >= 25 else None
+                            return None if z is None else (*z[:2], len(np.unique(A[z[2]], axis=0)), len(A), z[3])
                         for k, z in zip(miss, pool.map(one, range(len(miss)))):
                             if z is not None and z[2] >= 25:
                                 found[k] = z
                     off = []
                     for k, z in enumerate(found):
                         kind = -1 if z else street.VIEWS.index(kinds.kind(g[q + k].reshape(36, 20, 64, 20).mean((1, 3)))[0])
-                        rows.append((at[q + k], first + step * (q + k), *(z[1] if z else [np.nan] * 3), *(z[0].ravel() if z else [np.nan] * 9), z[2] if z else 0, z[3] if z else 0, s[q + k], kind))
+                        rows.append((at[q + k], first + step * (q + k), *(z[1] if z else [np.nan] * 3), *(z[0].ravel() if z else [np.nan] * 9), z[2] if z else 0, z[3] if z else 0, s[q + k], kind, z[4] if z else -1))
                         if z:
                             off.append((road.project(z[1][None])[0][0] - s[q + k] + road.total / 2) % road.total - road.total / 2)
+                    if off:
+                        lens = int(np.bincount([z[4] for z in found if z]).argmax())
                     if len(off) >= 3:
                         shift = float(np.median(off))
-            A = np.array(rows, float).reshape(-1, 18)
+            A = np.array(rows, float).reshape(-1, 19)
             np.savez_compressed(folder / f"{job[0]}_{int(job[1]):05d}.npz", rows=A)
             done += len(A)
             log(f"{time.strftime('%H:%M:%S')} {job[0]} {job[1]:.0f}: {np.mean(A[:, 14] > 0) if len(A) else 0:.0%} of {len(A)} placed; {done / (time.time() - start):.0f} pictures/s", flush=True)

@@ -32,6 +32,7 @@ class Laps:
         work.mkdir(parents=True, exist_ok=True)
         self.L = circuit.length
         self.offset, self.anchor, self.camera = {}, {}, (F0, 640.5, 359.7, 0.)
+        self.back, self.horizon, self.pitch = False, HORIZON, PITCH             # looking back?
 
     def rough(self):
         """{picture name: rough place, m from the line} for all pictures."""
@@ -117,7 +118,7 @@ def match(q, log=print, batch=24):
             w2 = m[w]
             x, y = X[a]["kp"][i][w, 1], X[b]["kp"][j][w2, 1]
             ahead = (S[name(b, j)] - S[name(a, i)] + L / 2) % L - L / 2
-            ok = (X[a]["sc"][i][w] > .01) & (X[b]["sc"][j][w2] > .01) & plausible(x, y, ahead, a == b)
+            ok = (X[a]["sc"][i][w] > .01) & (X[b]["sc"][j][w2] > .01) & (plausible(y, x, ahead, a == b, q.horizon) if q.back else plausible(x, y, ahead, a == b, q.horizon))
             kept[0] += len(w)
             kept[1] += ok.sum()
             if ok.sum() >= 18:
@@ -131,12 +132,12 @@ def match(q, log=print, batch=24):
     pycolmap.verify_matches(str(path), str(q.work / "pairs.txt"), o)
 
 
-def plausible(ya, yb, ahead, same):
+def plausible(ya, yb, ahead, same, horizon=HORIZON):
     """Rows of the same points in two pictures, the second ``ahead`` metres further on: do they move outwards as they must?"""
     if ahead < 0:
         ya, yb = yb, ya
     ahead = abs(ahead)
-    a, b = np.asarray(ya, float) - HORIZON, np.asarray(yb, float) - HORIZON
+    a, b = np.asarray(ya, float) - horizon, np.asarray(yb, float) - horizon
     d, share = (ahead, .45) if same else (max(ahead - 3, 0), .3)
     need = 1 + share * np.minimum(d * np.clip(a, 0, None) / (F0 * HEIGHT), 1.5)
     return (a <= 22) | (b > need * a)
@@ -180,7 +181,8 @@ def solve(q, log=print):
     f = unit(P(s + 4) - P(s - 4))
     l_ = unit(np.column_stack([-f[:, 1], f[:, 0], 0 * f[:, 0]]))
     u = np.cross(f, l_)
-    R0 = np.stack([-l_, -(np.sin(PITCH) * f + np.cos(PITCH) * u), np.cos(PITCH) * f - np.sin(PITCH) * u], 1)
+    e_, g_ = (-l_, f) if not q.back else (l_, -f)            # right of the picture, way it looks
+    R0 = np.stack([e_, -(np.sin(q.pitch) * g_ + np.cos(q.pitch) * u), np.cos(q.pitch) * g_ - np.sin(q.pitch) * u], 1)
     fixed = {k: a for k, a in enumerate(q.anchor.get(x) for x in nm) if a is not None}        # pictures already placed in a finished map
     held = np.zeros(n, bool)
     held[list(fixed)] = True

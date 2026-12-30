@@ -27,11 +27,48 @@ def car_mask():
     return binary_dilation(np.array(im, bool), iterations=8)
 
 
-def pictures(path, first, count, every=1):
-    """Grey pictures ``first, first + every, ...`` (frame numbers), decoded and scaled on the card."""
-    vf = f"select='not(mod(n,{every}))',scale_cuda={W}:{H}:interp_algo=bicubic,hwdownload,format=nv12"
-    cmd = ["ffmpeg", "-v", "error", "-threads", "1", "-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-ss", f"{(first + .5) / 50:.4f}", "-i", str(path),
-           "-frames:v", str(count), "-vf", vf, "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
+def rear_mask():
+    """The same for the camera that looks back: rear wing, its light, wheels."""
+    m = np.zeros((H, W), bool)
+    m[424:, 325:1105] = True
+    m[380:424, 630:730] = True
+    m[575:] = True
+    for x0, y0, x1, y1 in BOXES[-2:] if len(BOXES) >= 2 else ():
+        m[int((y0 - 9) * K) - 8:int((y1 - 9) * K) + 8, int((x0 - 6) * K) - 8:int((x1 - 6) * K) + 8] = True
+    m[25:75, 90:195] = m[25:75, 1060:1220] = True          # F1 and F1 TV signs
+    return m
+
+
+_FRAMES = {}
+
+
+def ahead(path, first, count):
+    """Asks the disk for the whole stretch in one go; several videos read in small pieces at once make it seek all the time."""
+    path = str(path)
+    if path not in _FRAMES:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", path], capture_output=True, text=True).stdout
+        _FRAMES[path] = int(out.strip().strip(",") or 0)
+    total, size = _FRAMES[path], os.path.getsize(path)
+    if not total:
+        return
+    a, b = max(0, int((first - 200) / total * size) - (2 << 20)), int((first + count + 200) / total * size) + (2 << 20)
+    with open(path, "rb") as f:
+        for x in range(a, min(b, size), 8 << 20):
+            os.posix_fadvise(f.fileno(), x, 8 << 20, os.POSIX_FADV_WILLNEED)
+
+
+def pictures(path, first, count, every=1, card=True):
+    """Grey pictures ``first, first + every, ...`` (frame numbers), decoded and scaled on the card or on the processor."""
+    if count * every > 400:
+        ahead(path, first, count * every)
+    head = ["ffmpeg", "-v", "error", "-threads", "1" if card else "2"]
+    if card:
+        vf = f"select='not(mod(n,{every}))',scale_cuda={W}:{H}:interp_algo=bicubic,hwdownload,format=nv12"
+        head += ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"]
+    else:
+        vf = f"select='not(mod(n,{every}))',scale={W}:{H}:flags=bicubic,format=nv12"
+    cmd = head + ["-ss", f"{(first + .5) / 50:.4f}", "-i", str(path),
+                  "-frames:v", str(count), "-vf", vf, "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
     size = W * H
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size) as p:
         for _ in range(count):
@@ -44,12 +81,12 @@ def pictures(path, first, count, every=1):
 class Points:
     """SuperPoint on batches: always ``n`` points per picture (score 0 where there were fewer)."""
 
-    def __init__(self, n=1024):
+    def __init__(self, n=1024, mask=None):
         import torch
         from transformers import SuperPointForKeypointDetection
         self.torch, self.n = torch, n
         self.net = SuperPointForKeypointDetection.from_pretrained(MODELS / "superpoint", local_files_only=True).eval().cuda().half().to(memory_format=torch.channels_last)
-        self.free = torch.from_numpy(~car_mask()[:ROWS]).cuda()
+        self.free = torch.from_numpy(~(car_mask() if mask is None else mask)[:ROWS]).cuda()
 
     def __call__(self, grey):
         torch, F_ = self.torch, self.torch.nn.functional
@@ -75,7 +112,7 @@ class Points:
 class Matcher:
     """LightGlue on batches of pairs that all have the same number of points."""
 
-    def __init__(self, layers=9, threshold=.1):
+    def __init__(self, layers=int(os.environ.get("F1GHOST_LAYERS", 9)), threshold=.1):
         import torch
         from transformers import LightGlueForKeypointMatching
         from transformers.models.lightglue.modeling_lightglue import normalize_keypoints

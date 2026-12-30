@@ -13,7 +13,9 @@ from .onboard_merge import CAMERA_LEFT
 RATE, NEAR, BRIDGE = 10, .13, 1.0
 LEAST = 25                         # recognised points a picture needs
 HEIGHT = .20                       # m: a camera that seems this much higher or lower over the road than the car's median is wrong
-FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason")
+FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason", "camera")
+CAMERAS = ("top", "side", "visor", "rear")
+TALL = (.20, .25, .30, .20)         # m: how far the height of each camera may be from its own median
 
 
 def walls(road, cloud, step=2.0, reach=5.0, length=None):
@@ -46,7 +48,7 @@ def walls(road, cloud, step=2.0, reach=5.0, length=None):
 
 def load(folder, code):
     parts = [np.load(p)["rows"] for p in sorted(folder.glob(f"{code}_?????.npz"))]
-    parts = [p for p in parts if len(p)]
+    parts = [p if p.shape[1] > 18 else np.column_stack([p, np.where(p[:, 14] > 0, 0, -1)]) for p in parts if len(p)]
     if not parts:
         return None
     r = np.vstack(parts)
@@ -54,17 +56,61 @@ def load(folder, code):
 
 
 def place(r, road, length):
-    """Recognised pictures that are also possible (height, heading). Columns t, s (unwrapped), d, heading against the line, points, height."""
+    """Recognised pictures that are also possible (height, heading). Columns t, s (unwrapped), d, heading against the line, points, height, camera."""
     q = r[r[:, 14] >= LEAST]
     if len(q) < 8:
-        return np.zeros((0, 6))
+        return np.zeros((0, 7))
+    cam = q[:, 18].astype(int)
+    # one camera at a time: a picture solved with another lens than its neighbours is a false fit
+    e = np.searchsorted(q[:, 0], [q[:, 0] - 1.5, q[:, 0] + 1.5])
+    n = np.array([np.r_[0, np.cumsum(cam == k)] for k in range(len(CAMERAS))])
+    share = (n[cam, e[1]] - n[cam, e[0]]) / np.maximum(e[1] - e[0], 1)
     s, d, h = road.project(q[:, 2:5])
-    f = q[:, 5:14].reshape(-1, 3, 3)[:, 2]
+    f = q[:, 5:14].reshape(-1, 3, 3)[:, 2] * np.where(cam == 3, -1, 1)[:, None]
     yaw = np.arctan2(f[:, 1], f[:, 0]) - road.heading(s)
     yaw = (yaw + np.pi) % (2 * np.pi) - np.pi
-    ok = (np.abs(h - np.median(h)) < HEIGHT) & (np.abs(yaw) < 1.2)
+    ok = (share > .5) & (np.abs(yaw) < 1.2)
+    for k in range(len(CAMERAS)):
+        w = cam == k
+        if w.any():
+            ok[w] &= np.abs(h[w] - np.median(h[w])) < TALL[k]
     s = s + np.round((q[:, 16] - s) / length) * length   # the rough place says which lap; it is good to a few tens of metres
-    return np.column_stack([q[:, 0], s, d, yaw, q[:, 14], h])[ok]
+    return np.column_stack([q[:, 0], s, d, yaw, q[:, 14], h, cam])[ok]
+
+
+def middle(A, offsets):
+    """From the camera to the car's middle. The visor turns with the head, so there the direction of travel gives the car's heading."""
+    A = A.copy()
+    for k in range(len(CAMERAS)):
+        w = np.flatnonzero(A[:, 6] == k)
+        if not len(w):
+            continue
+        if k == 2:
+            a, b = np.maximum(w - 1, 0), np.minimum(w + 1, len(A) - 1)
+            ds, dd, dt = A[b, 1] - A[a, 1], A[b, 2] - A[a, 2], A[b, 0] - A[a, 0]
+            A[w, 3] = np.where((ds > 1) & (dt < 1), np.arctan2(dd, np.maximum(ds, 1)), 0)
+        A[w, 2] -= offsets[k] * np.cos(A[w, 3])
+    return A
+
+
+def switches(A, reach=1.2, wait=1.6):
+    """At every change of camera: (from, to, t, s, jump of the sideways place in m), both sides carried to the middle by straight lines."""
+    out = []
+    for i in np.flatnonzero(np.diff(A[:, 6]) != 0):
+        a, b = A[max(0, i - 8):i + 1], A[i + 1:i + 10]
+        a, b = a[(a[:, 6] == A[i, 6]) & (a[:, 0] > A[i, 0] - reach)], b[(b[:, 6] == A[i + 1, 6]) & (b[:, 0] < A[i + 1, 0] + reach)]
+        if len(a) < 4 or len(b) < 4 or b[0, 0] - a[-1, 0] > wait:
+            continue
+        m = (a[-1, 0] + b[0, 0]) / 2
+        out.append((A[i, 6], A[i + 1, 6], m, A[i, 1], np.polyval(np.polyfit(b[:, 0] - m, b[:, 2], 1), 0) - np.polyval(np.polyfit(a[:, 0] - m, a[:, 2], 1), 0)))
+    return np.array(out).reshape(-1, 5)
+
+
+def offsets(circuit, code):
+    """Metres left of the car's middle of each camera: the fixed one, and what the camera changes said about the others."""
+    p = circuit.work / "offsets.json"
+    known = json.loads(p.read_text()) if p.exists() else {}
+    return [CAMERA_LEFT] + [known.get(code, {}).get(k, known.get("all", {}).get(k, np.nan)) for k in CAMERAS[1:]]
 
 
 def clean(A):
@@ -99,7 +145,7 @@ def table(args):
     if r is None:
         return code, None
     A, tunnel = place(r, road, road.length), circuit.work / "tunnel" / "road.npz"
-    high = float(np.median(A[:, 5])) if len(A) else np.nan
+    high = float(np.median(A[A[:, 6] == 0, 5])) if (A[:, 6] == 0).any() else np.nan
     if tunnel.exists():                                 # the weak stretch comes from its own map, where that has been run
         from .street_patch import Piece
         piece, r2 = Piece(tunnel), load(folder.parent / (folder.name + "_tunnel"), code)
@@ -117,11 +163,14 @@ def table(args):
         weak = piece.weak
     else:
         weak = (0, 0)
-    A = clean(A)
+    own = offsets(circuit, code)
+    A = clean(middle(A, own))
+    A = A[np.isfinite(A[:, 2])]                         # a camera whose distance from the middle is not known gives no sideways place
     end = min(circuit.end(code), stop)
     t = np.arange(0, end, 1 / RATE)
     n = len(t)
     val, basis, reason = np.full((n, 4), np.nan), np.full(n, "gap", object), np.full(n, "", object)
+    cam = np.full(n, -1)
     rough = circuit.place(code, t) * road.length / circuit.length
     if len(A) > 8:
         j = np.searchsorted(A[:, 0], t)
@@ -133,6 +182,7 @@ def table(args):
         meas = inside & (near <= NEAR) & (gap <= .5)
         inf = inside & ~meas & (gap <= BRIDGE)
         val[meas | inf] = got[meas | inf]
+        cam[meas | inf] = A[np.where(u < .5, a, b), 6][meas | inf]
         basis[meas], basis[inf] = "measured", "inferred"
         spread = np.where(inf, .25 * gap, 0)
     else:
@@ -151,7 +201,7 @@ def table(args):
     v = np.gradient(s, t) if n > 2 else np.zeros(n)
     v[none | np.roll(none, 1) | np.roll(none, -1)] = np.nan
     sig = np.where(none, np.nan, np.hypot(street.SIGMA * np.sqrt(np.clip(60 / np.maximum(val[:, 3], 1), .5, 3)) * np.where((s % road.length > weak[0]) & (s % road.length < weak[1]), 2.5, 1), spread))
-    return code, dict(t=t, s=s, d=val[:, 1] - CAMERA_LEFT * np.cos(np.nan_to_num(val[:, 2])), yaw=val[:, 2], points=val[:, 3], basis=basis, reason=reason, sigma=sig, v=v, height=high,
+    return code, dict(t=t, s=s, d=val[:, 1], cam=cam, yaw=val[:, 2], points=val[:, 3], basis=basis, reason=reason, sigma=sig, v=v, height=high,
                       pictures=len(r), used=len(A))
 
 
@@ -186,7 +236,7 @@ def write(circuit, folder, out, stop=1e9, workers=8, log=print):
             w.writerow(FIELDS)
             for q in range(m):
                 w.writerow((f"{r['t'][q]:.1f}", r["lap"][q], f"{r['s'][q] % L:.2f}", f"{r['s'][q]:.2f}", f(r["d"][q], 3), r["basis"][q], f(r["sigma"][q], 2), f(r["left"][q], 2), f(r["right"][q], 2),
-                            f(r["yaw"][q], 4), f(r["v"][q], 1), f(r["points"][q], 0), r["other"][q], f(gap[q], 1), r["reason"][q]))
+                            f(r["yaw"][q], 4), f(r["v"][q], 1), f(r["points"][q], 0), r["other"][q], f(gap[q], 1), r["reason"][q], CAMERAS[r["cam"][q]] if r["cam"][q] >= 0 else ""))
         why, cnt = np.unique(r["reason"][r["reason"] != ""], return_counts=True)
         manifest[c] = dict(samples=m, camera_height_m=round(r["height"], 3), **{b: round(float(np.mean(r["basis"] == b)), 4) for b in ("measured", "inferred", "gap")},
                            gap_reasons={str(a): round(float(b / m), 4) for a, b in zip(why, cnt)})

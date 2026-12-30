@@ -273,6 +273,36 @@ distances from the car's middle to the walls, known for about 70 % of the lap on
 - **Merging:** the picture map is a second, separate source. For Austria it is running now and will be compared with the paint positions before
   anything is merged.
 
+### Monaco edge cases
+
+**Turn 8 collision, COL and SAI (every video frame, 50 a second).** Car bodies taken as 5.3 x 1.9 m rectangles, tail 1.0 m behind the rear axle (assumed).
+
+| t (s) | gap between the bodies | what happens |
+|---|---|---|
+| 8058.0 | +3.3 m | COL 8.6 m behind, 0.7 m to the left of SAI |
+| 8058.9 | -0.16 m | COL cuts behind SAI to the inside. The video shows **no** contact here: this is error |
+| 8059.7 | +0.98 m | side by side, COL inside |
+| 8060.4 | +0.02 m | the gap closes in the corner |
+| 8060.7 | -0.38 m | largest overlap. The headings begin to swing apart: 22 degrees, then 56 at 8061.0 and 82 at 8061.2 |
+| 8063-8064 | +1.2 to 1.9 m | SAI stands across the track, then COL drives past |
+
+The video shows COL's front left wheel against SAI's right rear at 8060.4-8060.7. So: **that they touched, and when, is found to about 0.2 s. Which parts touched, and how hard,
+is not.** Bodies cannot overlap, so the -0.38 and -0.16 m are direct readings of the error between two cars. Contact needs centimetres; this method has 0.2 to 0.4 m.
+
+**Crashes of STR and LEC (same barrier).** Followed at every frame down to 66 and 59 km/h at s 2,988 and 2,991, both turning in with the wall 1.6 m to the right of the
+car's middle line. The last 0.2 to 0.5 s before the stop, and everything after it, are not recognised: gaps.
+
+**Shares and agreement by situation, t 0-600 s** (the whole race follows when it is processed):
+
+| situation | car-seconds | measured | inferred | checks | median | within 0.5 m |
+|---|---|---|---|---|---|---|
+| start (first 30 s) | 660 | 85 % | 6 % | 3,974 | 0.20 m | 78 % |
+| close behind another car (under 15 m) | 862 | 87 % | 6 % | 951 | 0.21 m | 80 % |
+| side by side (under 5.3 m along the track) | 225 | 69 % | 5 % | 290 | 0.38 m | 57 % |
+| pit lane | 162 | 0 | 0 | 0 | | |
+
+The pit lane is not in the map. Side by side is the weakest situation for the checking detector too, because the other car is cut off by the edge of the picture.
+
 ### Cameras, for this method
 
 | view | state |

@@ -17,7 +17,7 @@ if __name__ == "__main__":
     p.add_argument("--out", default="pose", help="folder name of the poses")
     p.add_argument("--windows", type=json.loads, help="[[from, to], ...] s; default: the whole race in stretches of 100 s")
     p.add_argument("--cars", type=lambda v: v.split(","))
-    p.add_argument("--readers", type=int, default=5)
+    p.add_argument("--readers", type=int, default=6)
     p.add_argument("--dataset", default="out", help="folder for the tables")
     a = p.parse_args()
     c = Circuit(a.circuit)
