@@ -12,7 +12,7 @@ Written Dec 30, 02:50 local (eighth pass). **Monaco and Austria are finished: se
 - **Banked and committed:** `dataset/monaco_2026_street/` (J 0.6870), `dataset/austria_2026_street/` (J 0.6908), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **Running (detached; each can be started again with `setsid nohup`, finished stretches are skipped):**
   1. `scripts/street.py track azerbaijan` (`/tmp/az2.log`): Azerbaijan's pictures, about 5 min for 100 s of race, at t 3,100 of 5,990 at 02:44; stops at 05:15.
-  2. `work/az3.sh` (`/tmp/az3.log`): Azerbaijan's detector, second look (until 05:05), tables and commit (`AZBANKED`), then what the cars behind see, tables and commit again (`AZ3DONE`, about 06:00).
+  2. `work/az4.sh` (`/tmp/az4.log`): waits for 1, then second look (until 05:20), tables and commit (`AZBANKED`), what the cars behind see, tables and commit again (`AZ4DONE`, about 06:00).
 - **Next:** put Azerbaijan's whole-race numbers (`dataset/azerbaijan_2026_street/score.json`) into its section and the hill-climb log.
 - **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below); denser map points from the solved cameras (their distances were 25 % off).
 
