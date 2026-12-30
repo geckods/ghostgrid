@@ -80,6 +80,7 @@ def readings(circuit, tabs, road, folders, avoid=(0, 0)):
         f = np.column_stack([np.cos(h), np.sin(h)])
         at = p + (q[:, 1] * street_check.FAR + street_check.ALONG)[:, None] * f + (q[:, 2] * street_check.LEFT + CAMERA_LEFT)[:, None] * np.column_stack([-f[:, 1], f[:, 0]])
         a, b, _ = road.project(np.column_stack([at, np.zeros(len(at))]), hint=s + q[:, 1])
+        b = b - street_check.FLANK * np.sin(road.heading(a) - h)      # a turned car shows its side
         a = s + (a - s + L / 2) % L - L / 2 + REAR                  # the tyres seen are the rear ones: to where the seen car's camera is
         out.append(np.column_stack([q[:, 0], a, b, np.full(len(q), names.index(c)), q[:, 1]]))
     return np.vstack(out) if out else np.zeros((0, 5)), names

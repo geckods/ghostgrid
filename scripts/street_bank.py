@@ -51,6 +51,7 @@ def judge(c, folder, inside, skip=None):
     share, every = placed / total, street_check.summary(e)
     out = dict(J=round(share * every.get("within_half_m", 0), 4), placed=round(share, 4), all=every, straight_ahead_6_to_22_m=street_check.summary(e[street_check.straight(e)]))
     off = {k: ~inside(v["t_s"]) | np.isin(said[k], (street_regimes.STOPPED_RACE, "pit_lane")) | (skip[k][:len(said[k])] if skip else False) for k, v in tabs.items()}
+    out["turned_cars_corrected"] = street_check.summary(street_check.flank(e))
     out["overlap"], clash = overlap.report(tabs, length, off), overlap.marks(tabs, length, off)
     out["stretches"] = {k: street_check.summary(e[w]) for k, w in street_check.stretches(c, e).items()}
     out["by_100_s"] = {int(w) * 100: street_check.summary(e[e[:, 0] // 100 == w]) for w in np.unique(e[:, 0] // 100)}

@@ -12,6 +12,15 @@ from .sightings import REAR
 
 FAR, LEFT, ALONG = .994, .965, .6          # detector rows to the true focal length and a 1.90 m wide car (the same fit in Monaco and Austria)
 
+FLANK = .5                                  # m: a car that is turned shows its side, which moves the middle of what is seen by this much times the sine of the angle
+
+
+def flank(e):
+    """The same checks with that taken out. The usual numbers leave it in, so that they stay comparable with earlier ones."""
+    e = e.copy()
+    e[:, 3] -= FLANK * e[:, 8]
+    return e
+
 
 def read(path):
     out = {k: [] for k in ("t_s", "dist_m", "lateral_offset_m", "heading_rad", "basis")}
@@ -34,7 +43,7 @@ def sighted(path, names):
 
 
 def checks(circuit, folder, net, basis=("measured",)):
-    """Rows: t, place, along, sideways, distance, seen left, watcher, seen car."""
+    """Rows: t, place, along, sideways, distance, seen left, watcher, seen car, sine of how far that car is turned to the left of the watcher's own direction."""
     road, piece = street_map.Road.load(circuit.work / "road.npz"), None
     if (circuit.work / "tunnel" / "road.npz").exists():
         from .street_patch import Piece
@@ -82,8 +91,8 @@ def checks(circuit, folder, net, basis=("measured",)):
             ok[me] = False
             if ok.any():
                 o = int(np.argmin(np.where(ok, np.hypot(al, 2 * la), 1e9)))
-                out.append((t, s, al[o], la[o], far, left, me, o))
-    return np.array(out).reshape(-1, 8), names
+                out.append((t, s, al[o], la[o], far, left, me, o, np.sin(at[o, 2] - at[me, 2])))
+    return np.array(out).reshape(-1, 9), names
 
 
 def clocks(circuit, folder, net, log=print):
