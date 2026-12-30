@@ -15,6 +15,7 @@ from .onboard_merge import CAMERA_LEFT
 RATE, NEAR, BRIDGE = 10, .13, 1.01   # pictures are 0.2 s apart and clocks move by a few ms: a gap of one second stays one second
 BEFORE = -5                        # s: tables begin here where the grid was looked at; what is before t = 0 goes into start.csv
 LEAST = 25                         # recognised points a picture needs
+SECOND = .5                        # weight of a point found at the second look only (street_again): those places scatter about twice as much
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason", "camera")
 SHARED = Path(__file__).resolve().parents[1] / "data" / "cameras.json"
 CAMERAS = ("top", "side", "visor", "rear", "other_car")      # other_car: not its own camera, see street_seen
@@ -58,7 +59,7 @@ def sigma(points):
 
 def load(folder, code, late=np.zeros_like):
     again = folder.with_name(folder.name + "_again")    # second looks first: where a picture is in both, the first one listed is kept
-    more = [r[r[:, 14] > 0] for r in (np.load(p)["rows"] for p in sorted(again.glob(f"{code}_?????.npz")))]
+    more = [np.column_stack([r[:, :17], np.full(len(r), -2.0), r[:, 18:]])[r[:, 14] >= LEAST] for r in (np.load(p)["rows"] for p in sorted(again.glob(f"{code}_?????.npz")))]
     parts = more + [np.load(p)["rows"] for p in sorted(folder.glob(f"{code}_?????.npz"))]
     parts = [p if p.shape[1] > 18 else np.column_stack([p, np.where(p[:, 14] > 0, 0, -1)]) for p in parts if len(p)]
     if not parts:
@@ -92,7 +93,7 @@ def place(r, road, length, ground=None):
         if w.any():
             ok[w] &= np.abs(h[w] - np.median(h[w])) < TALL[k] + OFF * np.maximum(0, np.abs(d[w]) - FLAT)
     s = s + np.round((q[:, 16] - s) / length) * length   # the rough place says which lap; it is good to a few tens of metres
-    return np.column_stack([q[:, 0], s, d, yaw, q[:, 14], h, cam])[ok]
+    return np.column_stack([q[:, 0], s, d, yaw, q[:, 14] * np.where(q[:, 17] == -2, SECOND, 1), h, cam])[ok]
 
 
 def middle(A, offsets, ahead=(0, 0, 0, 0)):
@@ -268,7 +269,7 @@ def table(args):
     i0 = np.maximum(i - 1, 0)
     i = np.where(np.abs(r[i0, 0] - t) < np.abs(r[i, 0] - t), i0, i)
     seen = np.abs(r[i, 0] - t) < .21
-    view = r[i, 17].astype(int) if r.shape[1] > 17 else np.full(n, -1)
+    view = np.maximum(r[i, 17], -1).astype(int) if r.shape[1] > 17 else np.full(n, -1)
     words = {-1: "not_consistent", 0: "not_recognised", 1: "rear_camera", 2: "helmet_camera", 3: "other_picture"}
     reason[none] = np.where(seen, np.array([words[v] for v in view], object), "no_picture_processed")[none]
     if len(A) > 8:                                      # in a gap: the driven distance, moved to fit the recognised pictures around it
