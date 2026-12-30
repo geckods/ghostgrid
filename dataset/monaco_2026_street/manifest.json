@@ -3,20 +3,42 @@
  "circuit": "monaco",
  "rate_hz": 10,
  "lap_m": 3321.7186804871867,
+ "along_the_road": {
+  "feed_late_s": {
+   "NOR": 0.179,
+   "VER": 0.137,
+   "PIA": 0.064,
+   "HAD": 0.161,
+   "ANT": 0.002,
+   "BOR": 0.138,
+   "GAS": 0.199,
+   "LEC": 0.117,
+   "HAM": 0.048,
+   "RUS": 0.134,
+   "LAW": 0.098,
+   "LIN": 0.178,
+   "HUL": 0.092,
+   "BEA": 0.108,
+   "COL": 0.102,
+   "OCO": 0.107,
+   "ALB": 0.104,
+   "ALO": 0.08,
+   "STR": 0.117,
+   "SAI": 0.104,
+   "PER": 0.093,
+   "BOT": 0.16
+  },
+  "moved_median_m": 0.08,
+  "moved_95_m": 1.63,
+  "places_of_the_feed": 30823,
+  "picture_error_m": [
+   0.15,
+   0.16,
+   1.02
+  ]
+ },
  "reference": "lateral_offset_m is left of the path of the map's main car",
  "cars": {
-  "VER": {
-   "samples": 1212,
-   "camera_height_m": 1.046,
-   "measured": 0.8201,
-   "inferred": 0.0743,
-   "gap": 0.1056,
-   "gap_reasons": {
-    "not_consistent": 0.0091,
-    "not_recognised": 0.0932,
-    "other_picture": 0.0033
-   }
-  },
   "NOR": {
    "samples": 34800,
    "camera_height_m": 1.043,
@@ -30,18 +52,29 @@
     "rear_camera": 0.0129
    }
   },
-  "GAS": {
-   "samples": 87524,
-   "camera_height_m": 1.037,
-   "measured": 0.2915,
-   "inferred": 0.025,
-   "gap": 0.6835,
+  "VER": {
+   "samples": 1212,
+   "camera_height_m": 1.046,
+   "measured": 0.8201,
+   "inferred": 0.0743,
+   "gap": 0.1056,
    "gap_reasons": {
-    "no_picture_processed": 0.2685,
-    "not_consistent": 0.0085,
-    "not_recognised": 0.0093,
-    "other_picture": 0.3919,
-    "rear_camera": 0.0054
+    "not_consistent": 0.0091,
+    "not_recognised": 0.0932,
+    "other_picture": 0.0033
+   }
+  },
+  "PIA": {
+   "samples": 87560,
+   "camera_height_m": 1.042,
+   "measured": 0.6385,
+   "inferred": 0.0421,
+   "gap": 0.3194,
+   "gap_reasons": {
+    "no_picture_processed": 0.2684,
+    "not_consistent": 0.0318,
+    "not_recognised": 0.0156,
+    "other_picture": 0.0037
    }
   },
   "HAD": {
@@ -72,17 +105,31 @@
     "rear_camera": 0.0273
    }
   },
-  "PIA": {
-   "samples": 87560,
+  "BOR": {
+   "samples": 87850,
    "camera_height_m": 1.042,
-   "measured": 0.6385,
-   "inferred": 0.0421,
-   "gap": 0.3194,
+   "measured": 0.6651,
+   "inferred": 0.0418,
+   "gap": 0.2931,
    "gap_reasons": {
-    "no_picture_processed": 0.2684,
-    "not_consistent": 0.0318,
-    "not_recognised": 0.0156,
-    "other_picture": 0.0037
+    "no_picture_processed": 0.2606,
+    "not_consistent": 0.0149,
+    "not_recognised": 0.0166,
+    "other_picture": 0.001
+   }
+  },
+  "GAS": {
+   "samples": 87524,
+   "camera_height_m": 1.037,
+   "measured": 0.2915,
+   "inferred": 0.025,
+   "gap": 0.6835,
+   "gap_reasons": {
+    "no_picture_processed": 0.2685,
+    "not_consistent": 0.0085,
+    "not_recognised": 0.0093,
+    "other_picture": 0.3919,
+    "rear_camera": 0.0054
    }
   },
   "LEC": {
@@ -95,19 +142,6 @@
     "not_consistent": 0.0213,
     "not_recognised": 0.0183,
     "other_picture": 0.0216
-   }
-  },
-  "BOR": {
-   "samples": 87850,
-   "camera_height_m": 1.042,
-   "measured": 0.6651,
-   "inferred": 0.0418,
-   "gap": 0.2931,
-   "gap_reasons": {
-    "no_picture_processed": 0.2606,
-    "not_consistent": 0.0149,
-    "not_recognised": 0.0166,
-    "other_picture": 0.001
    }
   },
   "HAM": {
@@ -149,18 +183,6 @@
     "other_picture": 0.0032
    }
   },
-  "BEA": {
-   "samples": 23112,
-   "camera_height_m": 1.032,
-   "measured": 0.8924,
-   "inferred": 0.0527,
-   "gap": 0.0549,
-   "gap_reasons": {
-    "not_consistent": 0.0209,
-    "not_recognised": 0.0307,
-    "other_picture": 0.0033
-   }
-  },
   "LIN": {
    "samples": 87591,
    "camera_height_m": 1.041,
@@ -188,18 +210,16 @@
     "other_picture": 0.0251
    }
   },
-  "OCO": {
-   "samples": 87832,
-   "camera_height_m": 1.039,
-   "measured": 0.6391,
-   "inferred": 0.061,
-   "gap": 0.2999,
+  "BEA": {
+   "samples": 23112,
+   "camera_height_m": 1.032,
+   "measured": 0.8924,
+   "inferred": 0.0527,
+   "gap": 0.0549,
    "gap_reasons": {
-    "helmet_camera": 0.0,
-    "no_picture_processed": 0.2607,
-    "not_consistent": 0.0163,
-    "not_recognised": 0.0107,
-    "other_picture": 0.0121
+    "not_consistent": 0.0209,
+    "not_recognised": 0.0307,
+    "other_picture": 0.0033
    }
   },
   "COL": {
@@ -216,17 +236,18 @@
     "rear_camera": 0.0017
    }
   },
-  "BOT": {
-   "samples": 13564,
+  "OCO": {
+   "samples": 87832,
    "camera_height_m": 1.039,
-   "measured": 0.8027,
-   "inferred": 0.0492,
-   "gap": 0.1481,
+   "measured": 0.6391,
+   "inferred": 0.061,
+   "gap": 0.2999,
    "gap_reasons": {
-    "not_consistent": 0.0188,
-    "not_recognised": 0.0296,
-    "other_picture": 0.0708,
-    "rear_camera": 0.0289
+    "helmet_camera": 0.0,
+    "no_picture_processed": 0.2607,
+    "not_consistent": 0.0163,
+    "not_recognised": 0.0107,
+    "other_picture": 0.0121
    }
   },
   "ALB": {
@@ -242,6 +263,19 @@
     "not_recognised": 0.0141,
     "other_picture": 0.0603,
     "rear_camera": 0.011
+   }
+  },
+  "ALO": {
+   "samples": 87665,
+   "camera_height_m": 1.057,
+   "measured": 0.6666,
+   "inferred": 0.0418,
+   "gap": 0.2916,
+   "gap_reasons": {
+    "no_picture_processed": 0.2612,
+    "not_consistent": 0.0152,
+    "not_recognised": 0.0137,
+    "other_picture": 0.0015
    }
   },
   "STR": {
@@ -270,19 +304,6 @@
     "rear_camera": 0.0441
    }
   },
-  "ALO": {
-   "samples": 87665,
-   "camera_height_m": 1.057,
-   "measured": 0.6666,
-   "inferred": 0.0418,
-   "gap": 0.2916,
-   "gap_reasons": {
-    "no_picture_processed": 0.2612,
-    "not_consistent": 0.0152,
-    "not_recognised": 0.0137,
-    "other_picture": 0.0015
-   }
-  },
   "PER": {
    "samples": 87763,
    "camera_height_m": 1.04,
@@ -294,6 +315,19 @@
     "not_consistent": 0.0127,
     "not_recognised": 0.017,
     "other_picture": 0.0022
+   }
+  },
+  "BOT": {
+   "samples": 13564,
+   "camera_height_m": 1.039,
+   "measured": 0.8027,
+   "inferred": 0.0492,
+   "gap": 0.1481,
+   "gap_reasons": {
+    "not_consistent": 0.0188,
+    "not_recognised": 0.0296,
+    "other_picture": 0.0708,
+    "rear_camera": 0.0289
    }
   }
  },

@@ -203,7 +203,7 @@ def steady(circuit, tabs, length, pool):
     for v, x in zip(tabs.values(), X):
         if x is None:
             continue
-        k = np.isfinite(x) & (v["t"] > circuit.lights_t)          # standing cars stay where they are
+        k = np.isfinite(x) & (v["t"] > circuit.lights_t - .3)     # before that the cars stand
         e = np.where(k, x - v["s"], 0)
         v["d"] = v["d"] + e * np.tan(np.clip(np.nan_to_num(v["yaw"]), -.6, .6))
         v["s"] = v["s"] + e
