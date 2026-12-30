@@ -1,0 +1,216 @@
+"""Places along the road and the speed channel as one path. A single picture on a straight can be metres wrong along the road (little in it changes with a
+few metres), and neighbouring pictures share the error, so it passes any check of one against the next. The speed channel cannot tell where a car is, but how
+far it went between two pictures: to decimetres in a second. The path with the smallest weighted misfit to both is found; a picture far from it counts little.
+A sample is still only "measured" where a picture was recognised."""
+import numpy as np
+from scipy.linalg import solveh_banded
+from scipy.ndimage import gaussian_filter1d
+
+from . import fetch
+from .session import Session, epoch
+
+RATE = 10
+PICTURE = 1.0                       # m: usual error of a picture along the road
+LEAST = .15                         # m
+ROLL = .1                           # m: usual error of the distance driven in one step of 0.1 s ...
+ANCHOR = 4.0                        # m: error of a place of the feed (3.7 a second, neighbours share theirs)
+LATE = .08                          # s: ... and of the speed channel's clock, which matters when braking
+STEP = 25.0                         # m: spacing of the places where the length of the map's line is compared with the distance driven
+
+
+def channel(key, number):
+    """(t, speed in m/s) of the feed."""
+    r = fetch.get(f"car_data?session_key={key}&driver_number={number}")
+    t, v = np.array([epoch(a["date"]) for a in r]) - Session(key).t0, np.array([a["speed"] for a in r], float) / 3.6
+    o = np.argsort(t, kind="stable")
+    t, v = t[o], v[o]
+    k = np.r_[True, np.diff(t) > .01]
+    return t[k], v[k]
+
+
+def pace(A):
+    """Speeds on the map's line from pictures about a second apart: rows t, place, speed, seconds between."""
+    t, s = A[:, 0], A[:, 1]
+    j = np.searchsorted(t, t + .75)
+    k = np.flatnonzero(j < len(t))
+    j = j[k]
+    dt = t[j] - t[k]
+    ok = dt < 1.25
+    return np.column_stack([(t[k] + t[j]) / 2, (s[k] + s[j]) / 2, (s[j] - s[k]) / dt, dt])[ok]
+
+
+def delay(P, feed, grid=np.arange(-.6, .61, .02)):
+    """s by which the speed channel is behind the pictures: where the two speeds fit best."""
+    t, v = feed
+    way = np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2 * np.diff(t))]
+    P = P[P[:, 2] > 12]
+    if len(P) < 50:
+        return np.nan
+    e = [np.median(np.abs((np.interp(P[:, 0] + P[:, 3] / 2 + g, t, way) - np.interp(P[:, 0] - P[:, 3] / 2 + g, t, way)) / P[:, 3] / P[:, 2] - 1)) for g in grid]
+    i = int(np.clip(np.argmin(e), 1, len(grid) - 2))
+    a, b, c = e[i - 1:i + 2]
+    return grid[i] + (grid[1] - grid[0]) * (a - c) / (2 * (a - 2 * b + c)) if a - 2 * b + c > 0 else grid[i]
+
+
+def stretch(P, feed, late, length):
+    """Rows place, metres on the map's line per metre driven (a car cuts a bend or takes the outside)."""
+    t, v = feed
+    w = np.interp(P[:, 0] + late, t, v)
+    k = (w > 12) & (P[:, 2] > 8)
+    return np.column_stack([P[k, 1] % length, P[k, 2] / w[k]])
+
+
+def scale(rows, length):
+    """The same for every place, from all cars."""
+    g = np.arange(0, length, STEP)
+    i = np.round(rows[:, 0] / STEP).astype(int) % len(g)
+    o = np.argsort(i, kind="stable")
+    cut = np.searchsorted(i[o], np.arange(len(g) + 1))
+    m = np.array([np.median(rows[o[a:b], 1]) if b - a >= 20 else np.nan for a, b in zip(cut, cut[1:])])
+    good = np.isfinite(m)
+    m = np.interp(g, g[good], m[good], period=length) if good.any() else np.ones(len(g))
+    return g, gaussian_filter1d(np.clip(m, .8, 1.25), 1.0, mode="wrap")
+
+
+def path(A, feed, late, line, length, rough, rounds=6, error=None, anchors=None):
+    """(t, place) ten times a second from the first to the last picture. ``rough``: function of t, only used to look up the scale of the line.
+    ``anchors``: places of the feed, rows like A."""
+    size = np.full(len(A), PICTURE) if error is None else np.interp(A[:, 1] % length, *error, period=length)
+    if anchors is not None and len(anchors):
+        k = (anchors[:, 0] > A[:, 0].min()) & (anchors[:, 0] < A[:, 0].max())
+        A, size = np.vstack([A[:, :2], anchors[k]]), np.r_[size, np.full(k.sum(), ANCHOR)]
+    t0, t1 = np.floor(A[:, 0].min() * RATE) / RATE, np.ceil(A[:, 0].max() * RATE) / RATE
+    t = np.arange(round(t0 * RATE), round(t1 * RATE) + 1) / RATE
+    n, m = len(t), (t[1:] + t[:-1]) / 2
+    v = np.interp(m + late, *feed)
+    a = np.gradient(np.interp(t + late, *feed), t)
+    go = v / RATE * np.interp(rough(m) % length, *line, period=length)
+    known = np.interp(m + late, feed[0], np.r_[np.diff(feed[0]), 0]) < 1.5
+    w = 1 / (ROLL ** 2 + (np.abs(a[1:] + a[:-1]) / 2 * LATE / RATE) ** 2)
+    w = np.where(known, w, 1.0)                        # the feed is silent: 1 m a step
+    u = (A[:, 0] - t[0]) * RATE
+    j = np.minimum(u.astype(int), n - 2)
+    u = u - j
+    base = np.r_[0, np.cumsum(go)]                      # solved as a correction to the distance driven: small numbers
+    y, r = A[:, 1] - (base[j] * (1 - u) + base[j + 1] * u), np.ones(len(A))
+    for q in range(rounds):
+        p = r / size ** 2
+        d, e = np.full(n, 1e-9), np.zeros(n)
+        d[:-1] += w
+        d[1:] += w
+        e[1:] -= w
+        b = np.zeros(n)
+        np.add.at(d, j, p * (1 - u) ** 2)
+        np.add.at(d, j + 1, p * u ** 2)
+        np.add.at(e, j + 1, p * u * (1 - u))
+        np.add.at(b, j, p * (1 - u) * y)
+        np.add.at(b, j + 1, p * u * y)
+        x = solveh_banded(np.vstack([e, d]), b)
+        r = 1 / (1 + ((y - x[j] * (1 - u) - x[j + 1] * u) / (1.5 * size)) ** 2)
+    return t, base + x
+
+
+def errors(rows, length, step=50.0):
+    """How far pictures usually are from such paths, by place: rows (place, difference) of all cars. Corners show the place well, straights do not."""
+    g = np.arange(0, length, step)
+    i = np.round(rows[:, 0] / step).astype(int) % len(g)
+    o = np.argsort(i, kind="stable")
+    cut = np.searchsorted(i[o], np.arange(len(g) + 1))
+    m = np.array([1.48 * np.median(np.abs(rows[o[a:b], 1])) if b - a >= 20 else PICTURE for a, b in zip(cut, cut[1:])])
+    return g, np.clip(gaussian_filter1d(m, .7, mode="wrap"), LEAST, 4)
+
+
+def places(circuit, tabs, number, length, feeds, step=10.0):
+    """{car: rows t, place on the map's line} from the feed's positions, where the session has them. What lies between the two lines is learned from all
+    cars by place, and one delay for each car."""
+    from .pipeline import load_track
+    session = Session(circuit.key)
+    try:
+        track = load_track(circuit.key)
+    except FileNotFoundError:
+        return {}
+    R, names = [], list(tabs)
+    for i, c in enumerate(names):
+        t, xyz = session.location(number[c])
+        if len(t) < 50:
+            continue
+        v = tabs[c]
+        k = (t > v["t"][0]) & (t < v["t"][-1]) & np.r_[False, np.abs(np.diff(xyz[:, :2], axis=0)).sum(1) > 0]
+        if k.sum() < 50:
+            continue
+        t, s = t[k], track.project(xyz[k][:, :2])[0] * length / track.length
+        x, w = np.interp(t, v["t"], v["s"]), np.interp(t, *feeds[c])
+        e = (x - s + length / 2) % length - length / 2
+        j = np.clip(np.round((t - v["t"][0]) * RATE).astype(int), 0, len(v["t"]) - 1)
+        R.append(np.column_stack([t, x - e, e, w, v["basis"][j] == "measured", np.full(len(t), i)])[np.abs(e) < 60])
+    if not R:
+        return {}
+    R = np.vstack(R)
+    grid, own, car = np.arange(0, length, step), np.zeros(len(names)), R[:, 5].astype(int)
+    good = (R[:, 4] > 0) & (R[:, 3] > 5)
+    cell = np.round(R[:, 1] / step).astype(int) % len(grid)
+    o = np.flatnonzero(good)
+    o = o[np.argsort(cell[o], kind="stable")]
+    cut = np.searchsorted(cell[o], np.arange(len(grid) + 1))
+    for _ in range(4):
+        y = R[:, 2] - R[:, 3] * own[car]
+        base = np.array([np.median(y[o[a:b]]) if b - a > 5 else np.nan for a, b in zip(cut, cut[1:])])
+        ok = np.isfinite(base)
+        if ok.sum() < 10:
+            return {}
+        left = R[:, 2] - np.interp(R[:, 1] % length, grid[ok], base[ok], period=length)
+        own = np.array([np.median((left / np.maximum(R[:, 3], 1))[(car == i) & good & (R[:, 3] > 12)]) if ((car == i) & good & (R[:, 3] > 12)).sum() > 20 else np.nan for i in range(len(names))])
+        own = np.where(np.isfinite(own), own, np.nanmedian(own))
+    x = R[:, 1] + np.interp(R[:, 1] % length, grid[ok], base[ok], period=length) + R[:, 3] * own[car]
+    return {c: np.column_stack([R[car == i, 0], x[car == i]]) for i, c in enumerate(names) if (car == i).any()}
+
+
+def _first(a):
+    t, s, ok, key, number, length = a
+    A, feed = np.column_stack([t, s])[ok], channel(key, number)
+    P = pace(A) if len(A) > 50 else np.zeros((0, 4))
+    late = delay(P, feed) if len(feed[0]) > 100 else np.nan
+    return A, feed, late, stretch(P, feed, late, length) if np.isfinite(late) else np.zeros((0, 2))
+
+
+def _second(a):
+    t, A, feed, late, line, length, error, anchors, lights = a
+    if len(A) < 50 or len(feed[0]) < 100:
+        return None
+    m = A[:, 0] < lights + .1                           # standing on the grid, where that was measured: the start goes from there
+    B = np.vstack([A[m]] * 20 + [A[~m]]) if m.sum() >= 5 else A
+    q, x = path(B, feed, late, line, length, lambda m: np.interp(m, A[:, 0], A[:, 1]), error=error, anchors=anchors)
+    return np.where((t >= q[0]) & (t <= q[-1]), np.interp(t, q, x), np.nan)
+
+
+def steady(circuit, tabs, length, pool):
+    """Moves the places of all cars' tables (columns t, s, d, yaw, basis) onto such paths, sideways along the car's own heading; in gaps the path is only the
+    speed channel between the pictures around, and the sample stays a gap. Returns what was done, for the manifest."""
+    number = {d["name_acronym"]: d["driver_number"] for d in Session(circuit.key).drivers}
+    names, line, error = list(tabs), None, None
+    G = pool.map(_first, [(v["t"], v["s"], (v["basis"] == "measured"), circuit.key, number[c], length) for c, v in tabs.items()])
+    late = np.array([g[2] for g in G])
+    if not np.isfinite(late).any():
+        return None
+    late = np.where(np.isfinite(late), late, np.nanmedian(late))
+    line = scale(np.vstack([g[3] for g in G]), length)
+    held = places(circuit, tabs, number, length, {c: g[1] for c, g in zip(names, G)}) if ANCHOR < 100 else {}
+    for _ in range(2):                                  # the second time with what the first says about the pictures at every place
+        X = pool.map(_second, [(tabs[c]["t"], g[0], g[1], q, line, length, error, held.get(c), circuit.lights_t) for c, g, q in zip(names, G, late)])
+        rows = [np.column_stack([v["s"] % length, v["s"] - x])[(v["basis"] == "measured") & np.isfinite(x)] for v, x in zip(tabs.values(), X) if x is not None]
+        error = errors(np.vstack(rows), length)
+    move = []
+    for v, x in zip(tabs.values(), X):
+        if x is None:
+            continue
+        k = np.isfinite(x) & (v["t"] > circuit.lights_t)          # standing cars stay where they are
+        e = np.where(k, x - v["s"], 0)
+        v["d"] = v["d"] + e * np.tan(np.clip(np.nan_to_num(v["yaw"]), -.6, .6))
+        v["s"] = v["s"] + e
+        move.append(np.abs(e[k & (v["basis"] != "gap")]))
+    move = np.concatenate(move)
+    return dict(feed_late_s={c: round(float(q), 3) for c, q in zip(names, late)}, moved_median_m=round(float(np.median(move)), 2), moved_95_m=round(float(np.percentile(move, 95)), 2),
+                places_of_the_feed=int(sum(map(len, held.values()))), picture_error_m=[round(float(q), 2) for q in np.percentile(error[1], [10, 50, 90])])
+
+
+__all__ = ["steady", "channel", "pace", "delay", "stretch", "scale", "path"]

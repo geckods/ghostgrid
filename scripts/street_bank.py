@@ -116,15 +116,16 @@ def main():
 
     def inside(t):
         return np.any([(t >= x) & (t < y) for x, y in a.windows], 0) if a.windows else np.ones(len(t), bool)
-    street_export.write(c, home / "pose", home / "street")
+    raw = dict(steady=False)
     if not (c.work / "clock.json").exists() or not a.windows:
+        street_export.write(c, home / "pose", home / "street", **raw)
         for _ in range(5):                                       # until nothing moves: with the first corrections more sightings find their car
             most = street_check.clocks(c, home / "street", c.seen)
-            street_export.write(c, home / "pose", home / "street")
+            street_export.write(c, home / "pose", home / "street", **raw)
             if most < .01:
                 break
         street_clock.learn(c, home / "street", c.seen)
-        street_export.write(c, home / "pose", home / "street")
+    street_export.write(c, home / "pose", home / "street")
     manifest = json.loads((home / "street" / "manifest.json").read_text())
     if c.facts.get("paint_tables"):
         both, edge, agree = merged(c, home, inside)

@@ -9,10 +9,11 @@ from multiprocessing import Pool
 import numpy as np
 from scipy.ndimage import median_filter
 
-from . import street_map
+from . import street_map, street_steady
 from .onboard_merge import CAMERA_LEFT
 
 RATE, NEAR, BRIDGE = 10, .13, 1.01   # pictures are 0.2 s apart and clocks move by a few ms: a gap of one second stays one second
+BEFORE = -5                        # s: tables begin here where the grid was looked at; what is before t = 0 goes into start.csv
 LEAST = 25                         # recognised points a picture needs
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason", "camera")
 SHARED = Path(__file__).resolve().parents[1] / "data" / "cameras.json"
@@ -278,23 +279,27 @@ def table(args):
                       pictures=len(r), used=len(A))
 
 
-def start(circuit, folder, out, begin=-5, workers=8):
+def start(tabs, out):
     """``start.csv``: the same for the seconds before t = 0, where the pictures of the grid were processed (``street.py grid``)."""
-    if not (folder.parent / (folder.name + "_grid")).is_dir():
-        return
-    with Pool(workers) as pool, (out / "start.csv").open("w", newline="") as fh:
+    with (out / "start.csv").open("w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(("car", "t_s", "dist_m", "lateral_offset_m", "heading_rad", "basis", "sigma_m"))
-        for c, r in pool.imap(table, [(circuit, c, folder, begin, 0) for c in circuit.codes]):
-            for q in range(len(r["t"]) if r else 0):
+        for c, r in tabs.items():
+            for q in np.flatnonzero(r["t"] < -.01):
                 w.writerow((c, f"{r['t'][q]:.1f}", f"{r['s'][q]:.2f}", *("" if not np.isfinite(x) else f"{x:.{p}f}" for x, p in ((r["d"][q], 3), (r["yaw"][q], 4))), r["basis"][q], "" if not np.isfinite(r["sigma"][q]) else f"{r['sigma'][q]:.2f}"))
 
 
-def write(circuit, folder, out, stop=1e9, workers=8, log=print):
+def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
+    """``steady``: places along the road tied to the speed channel (``street_steady``). Not for learning the clocks, which look at the same channel."""
     out.mkdir(parents=True, exist_ok=True)
+    grid = (folder.parent / (folder.name + "_grid")).is_dir()
     with Pool(workers) as pool:
-        tabs = {c: v for c, v in pool.imap_unordered(table, [(circuit, c, folder, 0, stop) for c in circuit.codes]) if v is not None}
-    road = street_map.Road.load(circuit.work / "road.npz")
+        tabs = {c: v for c, v in pool.imap(table, [(circuit, c, folder, BEFORE if grid else 0, stop) for c in circuit.codes]) if v is not None}
+        road = street_map.Road.load(circuit.work / "road.npz")
+        done = street_steady.steady(circuit, tabs, road.length, pool) if steady else None
+    if grid:
+        start(tabs, out)
+        tabs = {c: {k: x[v["t"] > -.01] if isinstance(x, np.ndarray) else x for k, x in v.items()} for c, v in tabs.items()}
     g, wl, wr = walls(road, np.load(circuit.work / "cloud.npz")["xyz"])
     tunnel = circuit.work / "tunnel"
     if (tunnel / "road.npz").exists():
@@ -310,6 +315,9 @@ def write(circuit, folder, out, stop=1e9, workers=8, log=print):
     at = lambda w, s: w[np.round((s % L) / (g[1] - g[0])).astype(int) % len(w)]  # noqa: E731
     for i, (c, r) in enumerate(tabs.items()):
         m = len(r["t"])
+        if done and m > 2:
+            v = np.gradient(r["s"], r["t"])
+            r["v"] = np.where(np.isfinite(r["v"]), v, np.nan)
         gap = (S[:, :m] - r["s"] + L / 2) % L - L / 2
         gap[i] = np.nan
         k = np.where(np.isfinite(gap), np.abs(gap), 1e9).argmin(0)
@@ -325,8 +333,7 @@ def write(circuit, folder, out, stop=1e9, workers=8, log=print):
         why, cnt = np.unique(r["reason"][r["reason"] != ""], return_counts=True)
         manifest[c] = dict(samples=m, camera_height_m=round(r["height"], 3), **{b: round(float(np.mean(r["basis"] == b)), 4) for b in ("measured", "inferred", "gap")},
                            gap_reasons={str(a): round(float(b / m), 4) for a, b in zip(why, cnt)})
-    (out / "manifest.json").write_text(json.dumps(dict(session=circuit.key, circuit=circuit.name, rate_hz=RATE, lap_m=L, reference="lateral_offset_m is left of the path of the map's main car", cars=manifest), indent=1))
-    start(circuit, folder, out)
+    (out / "manifest.json").write_text(json.dumps(dict(session=circuit.key, circuit=circuit.name, rate_hz=RATE, lap_m=L, along_the_road=done, reference="lateral_offset_m is left of the path of the map's main car", cars=manifest), indent=1))
     np.savez(out / "walls.npz", s=g, left=wl, right=wr)
     log({b: round(float(np.mean(np.concatenate([v["basis"] for v in tabs.values()]) == b)), 4) for b in ("measured", "inferred", "gap")}, "walls known:", np.isfinite(wl).mean().round(2), np.isfinite(wr).mean().round(2), flush=True)
     return tabs

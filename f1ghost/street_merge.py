@@ -66,11 +66,8 @@ def merge(map_rows, paint_rows, tie, late=None):
     doubt = np.zeros(n, bool)
     doubt[asked] = np.abs(b["d"][asked] - way) > AGREE + SWERVE * far                    # it has locked on another line there
     mb, ib = mb & ~doubt, ib & ~doubt
-    if own.any():                                       # along the road the paint method only has the feed: tied to the map's places around
-        free = ~own & ~pit & np.isfinite(b["s"])
-        both = own & np.isfinite(b["s"])
-        if both.any():
-            b["s"] = np.where(own, a["s"], b["s"] + np.where(free, np.interp(t, t[both], (a["s"] - b["s"])[both]), 0))
+    if own.any():                                       # along the road the paint method only has the feed; the map's path goes on through its gaps
+        b["s"] = np.where(~pit & np.isfinite(a["s"]) & (t >= t[own][0]) & (t <= t[own][-1]), a["s"], b["s"])
     one = np.where(ma, 1, np.where(mb, 2, np.where(ia, 1, np.where(ib, 2, 0))))          # whose value: 1 map, 2 paint
     pick = {k: np.where(one == 1, a[k], np.where(one == 2, b[k], np.nan)) for k in a}
     for k in ("d", "h"):

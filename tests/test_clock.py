@@ -70,6 +70,29 @@ class Overlap(unittest.TestCase):
         self.assertGreater(overlap.depth(0.0, 2.2, 0.0, .3), 0)
 
 
+class Steady(unittest.TestCase):
+    def test_a_slip_on_the_straight_is_undone(self):
+        """Pictures of 2 s that are all 12 m too far forward agree with each other, but not with the distance driven."""
+        from f1ghost import street_steady as Y
+        rng = np.random.default_rng(3)
+        q = np.arange(0, 200, .25)
+        v = 50 + 25 * np.sin(q / 6)
+        way = lambda t: np.interp(t, np.arange(0, 200, .01), np.cumsum(np.interp(np.arange(0, 200, .01), q, v)) * .01)  # noqa: E731
+        t = np.arange(1, 190, .2)
+        slip = np.where((t > 100) & (t < 102), 12, 0)
+        A = np.column_stack([t, way(t) * 1.02 + rng.normal(0, .3, len(t)) + slip])
+        feed = (q + .3, v)                              # the feed comes 0.3 s late
+        P = Y.pace(A)
+        late = Y.delay(P, feed)
+        self.assertAlmostEqual(late, .3, delta=.03)
+        line = Y.scale(np.repeat(Y.stretch(P, feed, late, 3000.0), 20, 0), 3000.0)      # as if from many cars
+        self.assertAlmostEqual(float(np.median(line[1])), 1.02, delta=.005)
+        T, x = Y.path(A, feed, late, line, 3000.0, lambda m: np.interp(m, A[:, 0], A[:, 1]))
+        e = np.interp(t, T, x) - way(t) * 1.02
+        self.assertLess(np.abs(e).max(), 2.5)
+        self.assertLess(np.median(np.abs(e)), .3)
+
+
 class OffTheRoad(unittest.TestCase):
     def test_run_off_is_not_thrown_away(self):
         """The road's surface is only known on the road: a car ten metres beside it may seem half a metre too high, one on the road may not."""
