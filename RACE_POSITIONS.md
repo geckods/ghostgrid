@@ -347,8 +347,9 @@ Share of samples, t 0-300 s, all 22 cars:
 - **Not solved:** pictures from cameras that look back or at the driver, see below. Reason given in each row.
 - **The whole race, all cars** (t 0-5,515 and 7,870 to the end): 85.9 % of car-time placed. **12,426 checks, 131 pairs: median 0.204 m, 78.9 % within 0.5 m, 8 % over 1 m**; straight ahead at 6-22 m
   0.135 m, 93.3 %. Tunnel: 120 checks, 0.38 m, 58 %. Quality does not fall off with time: 0.19 to 0.28 m after the restart, against 0.17 m at the start.
-- **What is missing** is mostly another camera's picture (6 % of all samples, the red flag included in that count), then pictures not recognised (2.0 %), not consistent (1.7 %), known to look back (0.9 %).
-  Worst cars: GAS 29 % measured, SAI 43 %, HAD 47 %, ANT 48 %. Best: BEA, STR, LEC 88 to 89 %. These shares include the red flag, 19 % of all samples.
+- **What is missing**, in shares of racing time (red flag left out): another camera's picture 8.9 %, not consistent with its neighbours 2.1 %, not recognised 2.0 %, known to look back 1.1 %.
+  Measured 80.3 %, inferred 5.6 %. So nearly two thirds of the gaps are moments in which the video does not show the road ahead; no better method would fill them.
+  Worst cars: GAS 40 % measured (54 % other pictures), SAI 60 %, HAD 64 %, ANT 65 %. Twelve cars have 85 to 91 %.
 - **Not processed:** t 5,520-7,870, the red flag. Nobody was racing.
 - `s_m` runs 3-4 % long through the tunnel compared with the speed channel. The camera height there (1.05 m) supports the map, not the speed, but this is
   **not established**. It does not affect the sideways number.
