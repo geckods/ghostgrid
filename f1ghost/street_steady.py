@@ -207,10 +207,10 @@ def steady(circuit, tabs, length, pool, slots=None):
         rows = [np.column_stack([v["s"] % length, v["s"] - x])[(v["basis"] == "measured") & np.isfinite(x)] for v, x in zip(tabs.values(), X) if x is not None]
         error = errors(np.vstack(rows), length)
     move = []
-    for v, x in zip(tabs.values(), X):
+    for c, v, x in zip(names, tabs.values(), X):
         if x is None:
             continue
-        k = np.isfinite(x) & (v["t"] > circuit.lights_t - .3)     # before that the cars stand
+        k = np.isfinite(x) & ((v["t"] > circuit.lights_t - .3) | (c in (slots or {})))     # before that the cars stand: where the pictures say, or in their slot
         e = np.where(k, x - v["s"], 0)
         v["d"] = v["d"] + e * np.tan(np.clip(np.nan_to_num(v["yaw"]), -.6, .6))
         v["s"] = v["s"] + e

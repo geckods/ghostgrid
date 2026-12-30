@@ -1394,7 +1394,7 @@
   "J": 0.691,
   "placed": 0.9439,
   "all": {
-   "checks": 22084,
+   "checks": 22109,
    "median_m": 0.253,
    "within_half_m": 0.732,
    "over_1_m": 0.107,
@@ -1402,26 +1402,26 @@
    "pairs": 292
   },
   "straight_ahead_6_to_22_m": {
-   "checks": 5874,
-   "median_m": 0.168,
-   "within_half_m": 0.868,
-   "over_1_m": 0.042,
+   "checks": 5884,
+   "median_m": 0.169,
+   "within_half_m": 0.867,
+   "over_1_m": 0.043,
    "bias_m": 0.038,
    "pairs": 178
   },
   "turned_cars_corrected": {
-   "checks": 22084,
-   "median_m": 0.253,
+   "checks": 22109,
+   "median_m": 0.252,
    "within_half_m": 0.737,
    "over_1_m": 0.103,
    "bias_m": 0.054,
    "pairs": 292
   },
   "overlap": {
-   "side_by_side_s": 649.0,
-   "overlapping_s": 14.3,
-   "share": 0.022,
-   "cases": 25,
+   "side_by_side_s": 646.4,
+   "overlapping_s": 14.0,
+   "share": 0.0217,
+   "cases": 24,
    "longest": [
     [
      1448.7,
@@ -1499,13 +1499,6 @@
      "LAW",
      "LIN",
      0.48
-    ],
-    [
-     1782.3,
-     1782.5,
-     "NOR",
-     "SAI",
-     0.54
     ],
     [
      45.8,
@@ -1603,12 +1596,12 @@
   "stretches": {},
   "by_100_s": {
    "0": {
-    "checks": 11421,
+    "checks": 11442,
     "median_m": 0.266,
     "within_half_m": 0.714,
-    "over_1_m": 0.116,
+    "over_1_m": 0.115,
     "bias_m": 0.029,
-    "pairs": 145
+    "pairs": 144
    },
    "100": {
     "checks": 1138,
@@ -2011,19 +2004,19 @@
     "pairs": 11
    },
    "5100": {
-    "checks": 58,
-    "median_m": 0.303,
-    "within_half_m": 0.655,
-    "over_1_m": 0.155,
-    "bias_m": 0.173,
-    "pairs": 8
+    "checks": 61,
+    "median_m": 0.324,
+    "within_half_m": 0.656,
+    "over_1_m": 0.18,
+    "bias_m": 0.177,
+    "pairs": 9
    },
    "5200": {
-    "checks": 114,
-    "median_m": 0.261,
-    "within_half_m": 0.851,
+    "checks": 115,
+    "median_m": 0.25,
+    "within_half_m": 0.852,
     "over_1_m": 0.026,
-    "bias_m": 0.107,
+    "bias_m": 0.093,
     "pairs": 6
    }
   },
@@ -2033,18 +2026,18 @@
     "measured": 0.962,
     "inferred": 0.026,
     "gap": 0.012,
-    "checks": 6669,
-    "median_m": 0.264,
+    "checks": 6690,
+    "median_m": 0.263,
     "within_half_m": 0.717,
-    "over_1_m": 0.116,
+    "over_1_m": 0.115,
     "bias_m": 0.042,
-    "pairs": 136
+    "pairs": 135
    },
    "virtual_safety_car": {
-    "car_seconds": 4063.3,
+    "car_seconds": 4065.7,
     "measured": 0.903,
     "inferred": 0.023,
-    "gap": 0.074,
+    "gap": 0.075,
     "checks": 81,
     "median_m": 0.21,
     "within_half_m": 0.728,
@@ -2060,14 +2053,14 @@
     "checks": 0
    },
    "stopped": {
-    "car_seconds": 3.9,
-    "measured": 0.154,
+    "car_seconds": 1.6,
+    "measured": 0.0,
     "inferred": 0.0,
-    "gap": 0.846,
+    "gap": 1.0,
     "checks": 0
    },
    "side_by_side": {
-    "car_seconds": 1098.1,
+    "car_seconds": 1096.4,
     "measured": 0.841,
     "inferred": 0.049,
     "gap": 0.11,
@@ -2079,7 +2072,7 @@
     "pairs": 90
    },
    "close_behind": {
-    "car_seconds": 2160.9,
+    "car_seconds": 2160.6,
     "measured": 0.912,
     "inferred": 0.039,
     "gap": 0.049,
@@ -2098,11 +2091,11 @@
     "checks": 0
    },
    "other_traffic": {
-    "car_seconds": 33518.1,
+    "car_seconds": 33520.0,
     "measured": 0.889,
     "inferred": 0.044,
     "gap": 0.067,
-    "checks": 11008,
+    "checks": 11012,
     "median_m": 0.238,
     "within_half_m": 0.762,
     "over_1_m": 0.09,

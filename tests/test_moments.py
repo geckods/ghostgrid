@@ -1,6 +1,7 @@
 """Scenes of any seconds of the race, and the circuit built from our own map."""
 import csv
 import json
+import lzma
 import sys
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from f1ghost import own_track, scene, street_map  # noqa: E402
 
+ROOT = Path(__file__).resolve().parents[1]
 COLUMNS = "t_s lap s_m dist_m lateral_offset_m basis sigma_m heading_rad speed_mps situation".split()
 
 
@@ -98,6 +100,19 @@ class Carried(unittest.TestCase):
         t = np.arange(0, 100, .1)
         x = carried(t, 60 * t - 5, np.column_stack([t[:600], 60 * t[:600]]), 60 * t[:600] - 5, 5000.0)
         self.assertLess(np.abs(x - 60 * t).max(), 1e-6)
+
+
+class Start(unittest.TestCase):
+    def test_no_car_jumps_when_the_race_clock_starts(self):
+        """The seconds before t = 0 and the tables from t = 0 on are two files; a car stood in its grid slot in one and 12 to 34 m further in the other."""
+        for race in ("monaco", "austria", "azerbaijan"):
+            folder, last = ROOT / "dataset" / f"{race}_2026_street", {}
+            with lzma.open(folder / "start.csv.xz", "rt") as f:
+                for r in csv.DictReader(f):
+                    last[r["car"]] = float(r["dist_m"])
+            for car, x in last.items():
+                with lzma.open(folder / f"{car}.csv.xz", "rt") as f:
+                    self.assertLess(abs(float(next(csv.DictReader(f))["dist_m"]) - x), 3.0, (race, car))
 
 
 if __name__ == "__main__":
