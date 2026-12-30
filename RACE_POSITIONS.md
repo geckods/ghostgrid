@@ -40,10 +40,10 @@ To fly around in it yourself: `node web/film.mjs /mnt/data/f1-ghost-pack/scene a
 
 What is measured in it and what is not:
 - **Measured:** where every car is. The film uses the tables as they are, smoothed for the eye: median change 0.03 to 0.13 m sideways.
-- **See-through car = place not known** at that moment; it is drawn where the speed channel has it. In Monaco ANT has no usable picture in lap 1 and is see-through all the way.
+- **See-through car = place not known** at that moment; it is drawn where the speed channel has it. In Monaco ANT has only a rear-facing camera in lap 1: solid where HAM behind has ANT in view, see-through elsewhere.
 - **Not real:** the car is a 2015 Ferrari with a halo added, in team colours. Steering, suspension and wheel spin are for show.
-- **Monaco's circuit model is an amateur's and 4 to 10 m off in places.** The cars are placed between its walls as they were between the real ones, so distances between cars are true but a wall
-  can be some decimetres off.
+- **The road under the cars is real**: laid flat from the cars' own pictures, with its lines and kerbs (Pass 12). Only where the picture map is bent (Austria, two places of about 100 m) and in Monaco's tunnel the model's own road shows.
+- **Monaco's circuit model is an amateur's and 4 to 10 m off in places.** Its walls were moved to the measured ones; where a wall is not measured (30 % of the lap) it can still be some decimetres off.
 - **Two faults found by looking:** VER had no lap 1 in Monaco (lap count off by four; VER is now known 88 % of it), and cars used to stop 4 s after their own lap, which spoiled the order at the end.
 
 Circuit and car models belong to the game, and the videos to F1 TV, so films and models are not in the repository, only the code.
@@ -351,6 +351,56 @@ its film had been missing the first 30 m of the race.
 
 **What the film does with the tables, in one line:** places are smoothed (median change 0.03 to 0.09 m sideways), gaps are bridged with the speed channel and drawn see-through; nothing else. One exception was found and removed: in
 Monaco a car near a wall of the circuit model was pushed 1 m clear of it. Without it a body touches a wall of the model in 2 % of the moments.
+
+### Pass 12: "The start is completely off", "he isn't that close to the kerb"
+
+> "First of all, the start (first 3 seconds) is completely off, and then the car randomly snaps into position. Second of all, it seems like in general our data doesn't have Hamilton going as close to the inside curb as he actually is."
+
+Two different causes. **The start was a fault in the data. The kerb was not: there the data was right and the scenery wrong.** Both are fixed, and the check of the second one found a third fault, in Austria.
+
+**The start.** Until now nothing had measured where HAM stood on the grid. The first pictures after t = 0 were bad (-50, -61, -64, -36 m), so the table began with the speed channel's guess, about 27 m too far
+back, and the first good picture pulled the car forward. That was the snap. Now the seconds before the start are measured as well: HAM stood at **-41.7 m**. The path along the road is now one curve
+through pictures and speed channel together (`f1ghost/street_steady.py`), and nobody moves before the lights go out: -41.7, -41.3 (0.5 s), -39.3 (1.0 s) ...
+
+**The kerb.** To settle it I built a picture of the real road from above (`f1ghost/surface.py`, `scripts/surface.py`): 16 race laps, every picture laid flat on the road by the pose it was recognised with, in cells
+of 5 cm. It shows white lines, kerbs, grid boxes, even tyre marks. HAM's lap 1 from the table, drawn on it, is `/home/hermes/tmp/f1-lapview/hamilton_lap1_on_the_real_road_monaco.png`:
+**at Ste Devote his right wheels run over the red and white kerb, as in the video.** What was wrong is the circuit model from the game, an amateur's copy of the 2020 street. Between the walls it is
+0.54 m wider than the real road (median; 10 % of the places more than 1.7 m), so a car at the right distance from the middle looked too far from the edge.
+
+What was done, without moving any car:
+- the model's walls are put where the measured walls are (moved by 0.37 m median, up to 1.4 m);
+- the real road surface, lines and kerbs included, lies on top of the model's.
+
+**The road picture is also a new, independent check.** If two cars' places disagreed, their lines would not coincide:
+
+| 16 laps of 11 to 12 cars each | sideways, one lap against the middle of all (per 20 m) | 95 % |
+|---|---|---|
+| Monaco | **0.011 m** (median) | 0.07 m |
+| Austria | 0.046 m | 0.21 m |
+
+No car has a bias of its own (largest 3 mm in Monaco, HAM 0 mm). Limits of this check: it uses only well recognised pictures, averages about 20 m, and cannot see an error that all cars share.
+
+**An error that all cars share, found with it: Austria.** The merge carries the map's places into the paint method's frame with one correction for every 5 m of the lap. At 3,560 to 3,600 m and 2,080 to
+2,120 m that correction had been learned from 1 to 150 shared moments instead of about 1,500, most of them wrong readings. **Every car swung 2 to 5 m sideways and back there, on every lap.** The judge compares cars with
+each other, so it could not see it. Now such places are carried over from the good ones on either side (held-out error 0.06 m median, 0.25 m at 90 %). Sideways jumps of more than 0.2 m between samples: @JUMP@.
+The map itself is bent at 2,075-2,125 m and 2,260-2,350 m (few features); places there are weaker, and `sigma_m` says so (+0.5 m).
+The white lines the tables imply lie on the painted lines of the road picture to 0.04 m (left) and -0.17 m (right) in the median, two thirds within 0.4 m.
+
+**A wrong sentence in the Austria tables, corrected:** `lateral_offset_m` was described as "left of the middle between the white lines". It is left of the feed's own line of the lap, which is up to 6 m from the middle.
+For the place between the lines use `to_left_line_m` and `to_right_line_m`; these were right.
+
+**Cars without a camera of their own, seen by the car behind** (`f1ghost/street_seen.py`, basis `inferred`, camera `other_car`). In Monaco's lap 1 ANT has only a rear-facing camera, but HAM has ANT in view. Tested on cars whose
+place is known, each taken away in turn (938 s): **0.17 m sideways (median), 89 % within 0.5 m, never more than 3 m; along the road 0.8 m (95 %: 3.6 m)**. These places never count in the judge's accuracy, only in the share placed.
+@SEEN@
+
+| | J | placed | within 0.5 m | in each other |
+|---|---|---|---|---|
+| Monaco before this pass | 0.6781 | 0.859 | 0.789 | 28.3 s |
+| Monaco now | @MJ@ | @MP@ | @MW@ | @MO@ |
+| Austria before this pass | 0.669 | 0.940 | 0.711 | 48.6 s |
+| Austria now | @AJ@ | @AP@ | @AW@ | @AO@ |
+
+The steadier path along the road costs Monaco 0.004 of J and halves the time cars spend in each other. I kept it: the judge hardly notices errors along the road, and solid cars are a fact.
 
 ## Which camera views the method has been checked against
 

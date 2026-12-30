@@ -13,7 +13,8 @@ Other cars' videos and public track data were tested as extra sources: [LATERAL_
 The tables are in [dataset/austria_2026_race](dataset/austria_2026_race) (`xz -d NOR.csv.xz`; 10 samples a second, every sample marked
 measured, inferred or gap).
 
-**Any circuit** (so far Monaco and Austria): cars are located in a 3-D picture map of walls, signs, houses and paint. Tables: [dataset/monaco_2026_street](dataset/monaco_2026_street).
+**Any circuit** (so far Monaco and Austria): cars are located in a 3-D picture map of walls, signs, houses and paint. Tables: [dataset/monaco_2026_street](dataset/monaco_2026_street),
+[dataset/austria_2026_street](dataset/austria_2026_street) (better than `austria_2026_race`: map and paint merged). `start.csv.xz` holds the seconds before t = 0, `score.json` the checks.
 Everything that belongs to one race is in `sessions/<name>.json`. A new race:
 
 ```sh
@@ -21,8 +22,10 @@ python3 scripts/session.py new <name> <session key> <folder with <CAR>.mp4>   # 
 python3 scripts/session.py lights <name>                                      # when the start lights go out in every video
 python3 scripts/session.py laps <name>                                        # looks at the laps chosen for the map: all from the same camera?
 python3 scripts/session.py check <name>                                       # what is missing, and the command that makes it
-python3 scripts/street.py map|track|watch <name>                              # needs a graphics card and venv_gpu; hours
+python3 scripts/street.py map|track|grid|watch <name>                         # needs a graphics card and venv_gpu; hours
 python3 scripts/street_bank.py <name>                                         # tables, checks, score
+python3 scripts/street.py seen <name> --dataset dataset/<name>_2026_street    # graphics card: cars without a place, looked for in the pictures of the car behind; then street_bank.py again
+python3 scripts/surface.py <name>                                             # the road from above, 5 cm cells: lines and kerbs as an independent check, and for the film
 ```
 
 A 3-D film of lap 1: `scripts/scene.py`, then `web/film.mjs`. Method, checks and what is not solved: [RACE_POSITIONS.md](RACE_POSITIONS.md).
