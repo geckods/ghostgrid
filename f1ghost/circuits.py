@@ -34,7 +34,8 @@ class Circuit:
         self.main, self.laps = f["map"]["main"], tuple(f["map"]["laps"])
         self.top = f.get("lenses", {})                   # car -> number of its lens in street.LENSES when it is not the usual one
         self.spans = tuple(tuple(x) for x in f["spans_s"])      # when cars are driving
-        self.net = data(f["sightings"]) if f.get("sightings") else self.work.parent / "net"
+        self.net = self.work.parent / "net"              # where ``street.py watch`` puts what the cars see
+        self.seen = [self.net] + [p for p in map(data, [f["sightings"]] if isinstance(f.get("sightings"), str) else f.get("sightings", [])) if p != self.net]
         self._feed = {}
 
     @property
@@ -70,6 +71,15 @@ class Circuit:
         """{car: s to add to its video's time}. The videos start up to 0.1 s apart; cars seeing cars tell how much (``street_check.clocks``)."""
         p = self.work / "clock.json"
         return json.loads(p.read_text())["clock_s"] if p.exists() else {}
+
+    def late(self, code, t):
+        """s to add to the times ``t`` of a car's video: the constant, and the slow part where it was learned (``street_clock``)."""
+        p, t = self.work / "clock.json", np.asarray(t, float)
+        if not p.exists():
+            return np.zeros(t.shape)
+        k = json.loads(p.read_text())
+        q = k.get("slow_s", {}).get(code)
+        return k["clock_s"].get(code, 0.0) + (np.interp(t, np.arange(len(q)) * k["knot_s"], q) if q else np.zeros(t.shape))
 
     def _place(self, code):
         if code not in self._feed:

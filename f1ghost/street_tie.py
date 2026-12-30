@@ -3,6 +3,7 @@ same moments; their usual difference at each place is where the map's reference 
 two methods that share only the video: one reads paint, the other recognises everything else."""
 import csv
 import lzma
+from functools import partial
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, median_filter
@@ -12,42 +13,44 @@ from . import street_check
 STEP = 5.0
 
 
-def paint(path, clock=0.0):
-    """Time, lap distance, sideways place, basis of the paint method's table. ``clock``: s to add to its times (whole samples of 0.1 s stay)."""
+def paint(path, late=None):
+    """Time, lap distance, sideways place, basis of the paint method's table. ``late``: function of the times, s to add to them (the samples stay)."""
     out = {k: [] for k in ("t_s", "s_m", "lateral_offset_m", "lateral_basis")}
     with (lzma.open(path, "rt") if str(path).endswith("xz") else open(path)) as f:
         for r in csv.DictReader(f):
             for k in out:
                 out[k].append(r[k])
     out["basis"] = out.pop("lateral_basis")
-    if clock:
-        return later({k: np.array(v) if k == "basis" else np.array([float(x or "nan") for x in v]) for k, v in out.items()}, clock)
-    return {k: np.array(v) if k == "basis" else np.array([float(x or "nan") for x in v]) for k, v in out.items()}
+    out = {k: np.array(v) if k == "basis" else np.array([float(x or "nan") for x in v]) for k, v in out.items()}
+    return later(out, late(out["t_s"])) if late else out
 
 
 def later(q, clock, wrap=("s_m",)):
-    """Columns on the same times after the car's clock was corrected by ``clock`` s (under one sample): straight lines between neighbours that
-    are both there; a sample with a gap beside it on that side becomes a gap."""
-    u = -clock * 10
-    j = np.clip(np.arange(len(q["t_s"])) + int(np.sign(u)), 0, len(q["t_s"]) - 1)
-    out, u = dict(q), abs(u)
+    """Columns on the same times after the car's clock was corrected by ``clock`` s (a number or one per sample): straight lines between neighbours
+    that are both there; a sample with a gap beside it on that side becomes a gap."""
+    n = len(q["t_s"])
+    x = np.arange(n) - np.round(np.asarray(clock, float) * np.ones(n) * 10, 6)
+    i = np.floor(x).astype(int)
+    u, i = x - i, np.clip(i, 0, n - 1)
+    j = np.where(u > 0, np.clip(i + 1, 0, n - 1), i)
+    out = dict(q)
     for k, v in q.items():
         if k not in ("t_s", "basis") and v.dtype.kind == "f":
-            step = v[j] - v
-            out[k] = v + u * np.where(np.abs(step) > 1000, 0, step) if k in wrap else v + u * step
+            step = v[j] - v[i]
+            out[k] = v[i] + u * np.where(np.abs(step) > 1000, 0, step) if k in wrap else v[i] + u * step
     b = q["basis"]
-    out["basis"] = np.where((b == "gap") | (b[j] == "gap"), "gap", np.where((b == "measured") & (b[j] == "measured"), "measured", "inferred"))
+    out["basis"] = np.where((b[i] == "gap") | (b[j] == "gap"), "gap", np.where((b[i] == "measured") & (b[j] == "measured"), "measured", "inferred"))
     return out
 
 
-def pairs(folder, old, clock=None):
+def pairs(folder, old, late=None):
     """Rows: car number, t, place (map), sideways (map), place (feed), sideways (paint); only moments measured by both."""
     rows = []
     for i, p in enumerate(sorted(folder.glob("???.csv"))):
         q = next(iter(old.glob(f"{p.stem}.csv*")), None)
         if q is None:
             continue
-        a, b = street_check.read(p), paint(q, (clock or {}).get(p.stem, 0.0))
+        a, b = street_check.read(p), paint(q, partial(late, p.stem) if late else None)
         n = min(len(a["t_s"]), len(b["t_s"]))
         k = np.flatnonzero((a["basis"][:n] == "measured") & (b["basis"][:n] == "measured") & (np.abs(a["t_s"][:n] - b["t_s"][:n]) < .01))
         rows.append(np.column_stack([np.full(len(k), i), a["t_s"][k], a["dist_m"][k], a["lateral_offset_m"][k], b["s_m"][k], b["lateral_offset_m"][k]]))

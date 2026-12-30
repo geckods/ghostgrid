@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tables of a session from its picture map, checked and packed into dataset/<name>_2026_street/ (no graphics card).
-Same steps for every session: tables, clocks of the videos from cars seeing cars, tables again, checks, situations, score. Where the session file
+Same steps for every session: tables, clocks of the videos (constant from cars seeing cars, then their slow wander from all witnesses), tables again, checks, situations, score. Where the session file
 names tables of the paint method (``paint_tables``; only circuits whose white lines are visible all round), they are tied in and merged first."""
 import argparse
 import csv
@@ -8,6 +8,8 @@ import io
 import json
 import lzma
 import sys
+from functools import partial
+from multiprocessing import Pool
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,30 +17,32 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
 
-from f1ghost import circuits, street_check, street_export, street_map, street_merge, street_regimes, street_tie  # noqa: E402
+from f1ghost import circuits, overlap, street_check, street_clock, street_export, street_map, street_merge, street_regimes, street_tie  # noqa: E402
 
+WORKERS = 8
 BASES = ("measured", "inferred", "gap")
 
 
-def packed(path, out, situation):
-    """The table with its last column (situation)."""
+def packed(path, out, situation, conflict):
+    """The table with its last columns: situation, and the car whose body the table puts into this one's (one of the two places is wrong)."""
     with open(path) as f:
         rows = list(csv.DictReader(f))
     text = io.StringIO()
-    w = csv.DictWriter(text, list(rows[0]) + ["situation"], lineterminator="\n")
+    w = csv.DictWriter(text, list(rows[0]) + ["situation", "conflict"], lineterminator="\n")
     w.writeheader()
     for i, r in enumerate(rows):
-        w.writerow({**r, "situation": situation[i]})
+        w.writerow({**r, "situation": situation[i], "conflict": conflict[i]})
     out.write_bytes(lzma.compress(text.getvalue().encode(), preset=6))
 
 
 def judge(c, folder, inside, skip=None):
-    """One folder of tables against the detector: (numbers, {car: situation of every sample}). J = share of car-time placed x share of checks
-    within half a metre; a stopped race is left out, and so is ``skip`` {car: samples that belong to another route}."""
-    e, names = street_check.checks(c, folder, c.net)
+    """One folder of tables against the detector: (numbers, {car: situation of every sample}, {car: whom it is in}). J = share of car-time placed x share of checks
+    within half a metre; a stopped race is left out, and so is ``skip`` {car: samples that belong to another route}. ``overlap``: two cars in one place."""
+    e, names = street_check.checks(c, folder, c.seen)
     e = e[inside(e[:, 0])]
     tabs = {p.stem: street_check.read(p) for p in sorted(folder.glob("???.csv"))}
-    said = street_regimes.label(tabs, street_map.Road.load(c.work / "road.npz").length, street_regimes.pits(c.key), street_regimes.events(c))
+    length = street_map.Road.load(c.work / "road.npz").length
+    said = street_regimes.label(tabs, length, street_regimes.pits(c.key), street_regimes.events(c))
     placed = total = 0
     for k, v in tabs.items():
         w = inside(v["t_s"]) & (said[k] != street_regimes.STOPPED_RACE)
@@ -46,17 +50,19 @@ def judge(c, folder, inside, skip=None):
         placed, total = placed + int(np.sum((v["basis"] != "gap") & w)), total + int(w.sum())
     share, every = placed / total, street_check.summary(e)
     out = dict(J=round(share * every.get("within_half_m", 0), 4), placed=round(share, 4), all=every, straight_ahead_6_to_22_m=street_check.summary(e[street_check.straight(e)]))
+    off = {k: ~inside(v["t_s"]) | np.isin(said[k], (street_regimes.STOPPED_RACE, "pit_lane")) | (skip[k][:len(said[k])] if skip else False) for k, v in tabs.items()}
+    out["overlap"], clash = overlap.report(tabs, length, off), overlap.marks(tabs, length, off)
     out["stretches"] = {k: street_check.summary(e[w]) for k, w in street_check.stretches(c, e).items()}
     out["by_100_s"] = {int(w) * 100: street_check.summary(e[e[:, 0] // 100 == w]) for w in np.unique(e[:, 0] // 100)}
     cut = {k: {q: x[inside(v["t_s"])] if q != "t_s" else x[inside(x)] for q, x in v.items()} for k, v in tabs.items()}
     out["situations"] = street_regimes.report(cut, {k: said[k][inside(tabs[k]["t_s"])] for k in tabs}, e, names, said)
-    return out, said
+    return out, said, clash
 
 
 def merged(c, home, inside):
     """Map and paint as one: writes each alone and the merge as tables in the map's frame. {car: what the final table needs}, their agreement."""
-    old, late = circuits.data(c.facts["paint_tables"]), c.clock
-    R = street_tie.pairs(home / "street", old, late)
+    old = circuits.data(c.facts["paint_tables"])
+    R = street_tie.pairs(home / "street", old, c.late)
     tie = street_tie.fit(R, street_map.Road.load(c.work / "road.npz").length, c.length)
     np.savez(home / "street" / "tie.npz", **tie)
     rest = np.abs(R[:, 5] - street_tie.apply(tie, R[:, 2], R[:, 3])[1])
@@ -67,8 +73,8 @@ def merged(c, home, inside):
         a = street_merge.rows(p) if p.exists() else []
         if not a:
             continue
-        m, own = street_merge.merge(a, b, tie, late.get(k, 0.0))
-        _, q = street_merge.merge([dict(r, basis="gap") for r in a], b, tie, late.get(k, 0.0))             # the paint method alone, in the map's frame
+        m, own = street_merge.merge(a, b, tie, partial(c.late, k))
+        _, q = street_merge.merge([dict(r, basis="gap") for r in a], b, tie, partial(c.late, k))             # the paint method alone, in the map's frame
         n, col = len(m["t"]), street_merge.column
         for name, v, z in (("merged", own, m["basis"]), ("paint", q, np.array([r["lateral_basis"] if r["route"] != "pit" else "gap" for r in b[:n]])),
                            ("map", dict(dist=col(a[:n], "dist_m"), d=col(a[:n], "lateral_offset_m"), h=col(a[:n], "heading_rad")), np.array([r["basis"] for r in a[:n]]))):
@@ -96,31 +102,35 @@ def main():
     street_export.write(c, home / "pose", home / "street")
     if not (c.work / "clock.json").exists() or not a.windows:
         for _ in range(2):
-            street_check.clocks(c, home / "street", c.net)
+            street_check.clocks(c, home / "street", c.seen)
             street_export.write(c, home / "pose", home / "street")
+        street_clock.learn(c, home / "street", c.seen)
+        street_export.write(c, home / "pose", home / "street")
     manifest = json.loads((home / "street" / "manifest.json").read_text())
     if c.facts.get("paint_tables"):
         both, edge, agree = merged(c, home, inside)
         pit, score = {k: m["pit"] for k, m in both.items()}, {}
         for name in ("map", "paint", "merged"):
-            score[name], said = judge(c, home / name, inside, pit)
+            score[name], said, clash = judge(c, home / name, inside, pit)
         score["map_against_paint"] = agree
+        with Pool(WORKERS) as pool:
+            pool.starmap(street_merge.write, [(out / f"{k}.csv.xz", m, edge, said[k], clash[k]) for k, m in both.items()])
         for k, m in both.items():
-            street_merge.write(out / f"{k}.csv.xz", m, edge, said[k])
             w = inside(m["t"])
             manifest["cars"][k] = dict(samples=int(w.sum()), **{x: round(float(np.mean(m["basis"][w] == x)), 4) for x in BASES}, source={str(x): round(float(np.mean(m["source"][w] == x)), 4) for x in np.unique(m["source"][w]) if x})
         manifest.update(lap_m=c.length, reference="lateral_offset_m is left of the middle between the white lines; on route pit, of the track's middle as in the paint method's tables",
                         source=dict(both="mean of picture map and paint method, which agree within 0.6 m", map="picture map alone", map_not_paint="the methods disagree by difference_m; the map's value", paint="paint method alone"))
         shown = score["merged"]
     else:
-        score, said = judge(c, home / "street", inside)
-        for k in said:
-            packed(home / "street" / f"{k}.csv", out / f"{k}.csv.xz", said[k])
+        score, said, clash = judge(c, home / "street", inside)
+        with Pool(WORKERS) as pool:
+            pool.starmap(packed, [(home / "street" / f"{k}.csv", out / f"{k}.csv.xz", said[k], clash[k]) for k in said])
         shown = score
+    manifest["conflict"] = f"the other car's code where two bodies of {overlap.LONG} x {overlap.WIDE} m would be more than {overlap.DEEP} m in each other: one of the two places is wrong, the table does not know which"
     manifest["clocks"] = json.loads((c.work / "clock.json").read_text())
     (out / "score.json").write_text(json.dumps(score, indent=1))
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    print(json.dumps({k: shown[k] for k in ("J", "placed", "all", "straight_ahead_6_to_22_m")}), flush=True)
+    print(json.dumps({k: shown[k] if k != "overlap" else {q: x for q, x in shown[k].items() if q != "longest"} for k in ("J", "placed", "all", "straight_ahead_6_to_22_m", "overlap")}), flush=True)
 
 
 if __name__ == "__main__":

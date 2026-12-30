@@ -40,7 +40,7 @@ def checks(circuit, folder, net, basis=("measured",)):
         from .street_patch import Piece
         piece = Piece(circuit.work / "tunnel" / "road.npz")
     T, names = {p.stem: read(p) for p in sorted(Path(folder).glob("???.csv"))}, []
-    names, L, out, late = list(T), road.length, [], circuit.clock
+    names, L, out = list(T), road.length, []
 
     def world(r, m):
         """Middle of the car on the road plane and its heading, all samples at once."""
@@ -57,9 +57,13 @@ def checks(circuit, folder, net, basis=("measured",)):
             if m is not None:
                 X[b, a, :len(good)][good] = world(T[c], m)[good]
         D[a, :len(good)] = T[c]["dist_m"]
-    for p in sorted(Path(net).glob("???_?????.npz")) if Path(net).is_dir() else [Path(net)]:
-        for me, t, far, left in sighted(p, names):
-            t += late.get(names[me], 0.0)
+    files = [f for p in map(Path, net if isinstance(net, (list, tuple)) else [net]) if p.exists() for f in (sorted(p.glob("???_?????.npz")) if p.is_dir() else [p])]
+    for p in files:
+        S = np.array(list(sighted(p, names))).reshape(-1, 4)
+        for i in np.unique(S[:, 0]).astype(int):
+            S[S[:, 0] == i, 1] += circuit.late(names[i], S[S[:, 0] == i, 1])
+        for me, t, far, left in S:
+            me = int(me)
             i, u = int(np.floor(t * 10)), t * 10 % 1
             if i + 1 >= n:
                 continue
@@ -83,7 +87,8 @@ def checks(circuit, folder, net, basis=("measured",)):
 
 
 def clocks(circuit, folder, net, log=print):
-    """How far the clocks of the videos are apart: a car seen ahead or behind its own place, in proportion to its speed. Adds to ``clock.json``.
+    """How far the clocks of the videos are apart: a car seen ahead or behind its own place, in proportion to its speed. Adds to the constants in ``clock.json``;
+    the slow part is thrown away (``street_clock.learn`` finds it again).
     Learned from all sightings; also from each half (alternating 5 s) and tried on the other half."""
     e, names = checks(circuit, folder, net)
     T = [read(Path(folder) / f"{k}.csv")["dist_m"] for k in names]

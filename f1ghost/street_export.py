@@ -2,6 +2,7 @@
 within 0.13 s), inferred (between two recognised pictures at most 1 s apart) or gap with its reason. Nothing is made up."""
 import csv
 import json
+from functools import partial
 from pathlib import Path
 from multiprocessing import Pool
 
@@ -11,13 +12,13 @@ from scipy.ndimage import median_filter
 from . import street_map
 from .onboard_merge import CAMERA_LEFT
 
-RATE, NEAR, BRIDGE = 10, .13, 1.0
+RATE, NEAR, BRIDGE = 10, .13, 1.01   # pictures are 0.2 s apart and clocks move by a few ms: a gap of one second stays one second
 LEAST = 25                         # recognised points a picture needs
-HEIGHT = .20                       # m: a camera that seems this much higher or lower over the road than the car's median is wrong
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason", "camera")
 SHARED = Path(__file__).resolve().parents[1] / "data" / "cameras.json"
 CAMERAS = ("top", "side", "visor", "rear")
-TALL = (.20, .25, .30, .20)         # m: how far the height of each camera may be from its own median
+TALL = (.20, .25, .30, .20)         # m: how far the height of each camera may be from its own median ...
+FLAT, OFF = 4.0, .08                # ... and per metre further than FLAT from the line: the road's surface is only known on the road, not on the run-off beside it
 
 
 def walls(road, cloud, step=2.0, reach=5.0, length=None):
@@ -54,13 +55,13 @@ def sigma(points):
     return np.hypot(.11, 6.5 / np.maximum(points, 1))
 
 
-def load(folder, code, clock=0.0):
+def load(folder, code, late=np.zeros_like):
     parts = [np.load(p)["rows"] for p in sorted(folder.glob(f"{code}_?????.npz"))]
     parts = [p if p.shape[1] > 18 else np.column_stack([p, np.where(p[:, 14] > 0, 0, -1)]) for p in parts if len(p)]
     if not parts:
         return None
     r = np.vstack(parts)
-    r[:, 0] += clock
+    r[:, 0] += late(r[:, 0])
     r[r[:, 18] >= 5, 18] = 0                            # a car's own lens above the driver is still the top camera
     return r[np.unique(np.round(r[:, 0], 3), return_index=True)[1]]
 
@@ -86,7 +87,7 @@ def place(r, road, length, ground=None):
     for k in range(len(CAMERAS)):
         w = cam == k
         if w.any():
-            ok[w] &= np.abs(h[w] - np.median(h[w])) < TALL[k]
+            ok[w] &= np.abs(h[w] - np.median(h[w])) < TALL[k] + OFF * np.maximum(0, np.abs(d[w]) - FLAT)
     s = s + np.round((q[:, 16] - s) / length) * length   # the rough place says which lap; it is good to a few tens of metres
     return np.column_stack([q[:, 0], s, d, yaw, q[:, 14], h, cam])[ok]
 
@@ -132,23 +133,29 @@ def offsets(circuit, code):
 
 
 def clean(A):
-    """Drops pictures out of line with their neighbours."""
+    """Drops pictures out of line with their neighbours: up to four on each side, within 0.9 s, a curve through at least five, a line through four."""
     if len(A) < 8:
         return A
     keep = np.ones(len(A), bool)
+    around = np.array([-4, -3, -2, -1, 1, 2, 3, 4])
     for _ in range(3):
         B = A[keep]
-        bad = np.zeros(len(B), bool)
-        for i in range(len(B)):
-            a, b = max(0, i - 4), min(len(B), i + 5)
-            j = np.array([x for x in range(a, b) if x != i and abs(B[x, 0] - B[i, 0]) < .9])
-            if len(j) < 4:
-                continue
-            x = B[j, 0] - B[i, 0]
-            for c, tol in ((1, 1.5), (2, .35)):
-                p = np.polyfit(x, B[j, c], 2 if len(j) >= 5 else 1)
-                e = np.median(np.abs(np.polyval(p, x) - B[j, c]))
-                bad[i] |= abs(p[-1] - B[i, c]) > max(tol, 5 * e)
+        j = np.arange(len(B))[:, None] + around
+        there = (j >= 0) & (j < len(B))
+        j = np.clip(j, 0, len(B) - 1)
+        x = B[j, 0] - B[:, :1]
+        there &= np.abs(x) < .9
+        n, bad = there.sum(1), np.zeros(len(B), bool)
+        P = np.stack([np.ones_like(x), x, np.where(n[:, None] >= 5, x * x, 0)], 2) * there[:, :, None]
+        M = P.transpose(0, 2, 1) @ P
+        M[n < 5, 2, 2] = 1                              # no curve
+        M[n < 4] = np.eye(3)
+        for c, tol in ((1, 1.5), (2, .35)):
+            y = B[j, c] - B[:, c:c + 1]
+            p = np.linalg.solve(M, (P * y[:, :, None]).sum(1)[:, :, None])[:, :, 0]
+            e = np.where(there, np.abs((P * p[:, None]).sum(2) - y), np.nan)
+            e[n < 4] = 0
+            bad |= (n >= 4) & (np.abs(p[:, 0]) > np.maximum(tol, 5 * np.nanmedian(e, 1)))
         if not bad.any():
             break
         keep[np.flatnonzero(keep)[bad]] = False
@@ -159,7 +166,7 @@ def table(args):
     """One car as columns."""
     circuit, code, folder, stop = args
     road = street_map.Road.load(circuit.work / "road.npz")
-    late = circuit.clock.get(code, 0.0)
+    late = partial(circuit.late, code)
     r = load(folder, code, late)
     if r is None:
         return code, None

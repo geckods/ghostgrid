@@ -1,0 +1,96 @@
+"""Clocks of the videos, and two cars in one place."""
+import unittest
+
+import numpy as np
+
+
+class Clock(unittest.TestCase):
+    def test_slow_clock_from_sightings_and_feed(self):
+        from f1ghost import street_clock as K
+        rng, names = np.random.default_rng(2), ["AAA", "BBB", "CCC"]
+        true = lambda i, t: np.array([0, .06, 0])[i] * np.sin(2 * np.pi * t / 1500)  # noqa: E731    s to add to the car's times
+        t = np.sort(rng.uniform(0, 1500, 900))
+        me, seen, v = rng.integers(0, 3, 900), rng.integers(1, 3, 900), rng.uniform(20, 70, 900)
+        seen = (me + seen) % 3
+        along = -v * (true(seen, t) - true(me, t)) + rng.normal(0, .8, 900)
+        far = rng.uniform(6, 30, 900)
+        e = np.column_stack([t, 0 * t, along, 0 * t, far, 0 * t, me, seen])
+        q = np.arange(10, 1490, 2.5)
+        feed = {c: np.column_stack([q, .1 * i + true(i, q) + rng.normal(0, .04, len(q))]) for i, c in enumerate(names)}      # any constant of its own
+        W = dict(names=names, seen=e, v=v, speed=feed, position={}, laps={})
+        d = K.solve(W)
+        at = np.arange(d.shape[1]) * K.KNOT
+        b = d[1] - (d[0] + d[2]) / 2
+        self.assertLess(np.std((b - true(1, at))[2:-3]), .015)
+        self.assertLess(K.mad(K.moved(W, d)), .6 * K.mad(along))
+
+    def test_solid_cars_push_the_clocks_apart(self):
+        """BBB follows AAA at 50 m/s, truly 7 m behind, but its video's clock is 0.1 s early: the tables put them into each other."""
+        from f1ghost import street_clock as K
+        t = np.arange(6000) / 10
+        one = lambda s: dict(t_s=t, dist_m=s, lateral_offset_m=0 * t, heading_rad=0 * t, basis=np.full(len(t), "measured"))  # noqa: E731
+        apart = np.where((t > 200) & (t < 220), 20, 7)   # clearly apart for a moment: who is ahead is known
+        C = K.contacts(dict(AAA=one(1000 + 50 * t), BBB=one(1000 + 50 * t - apart + 4)), 5000.0)
+        self.assertTrue(len(C) and np.all(C[:, 4] == -1))
+        W = dict(names=["AAA", "BBB"], seen=np.zeros((0, 8)), v=np.zeros(0), speed={}, position={}, laps={}, contacts=C)
+        self.assertLess(np.median(C[:, 3]), 4)
+        self.assertGreater(np.median(K.room(C, K.solve(W))), 5)
+
+    def test_tables_on_a_corrected_clock(self):
+        from f1ghost import street_tie
+        n = 40
+        t = np.arange(n) / 10
+        q = dict(t_s=t, x=50 * t, basis=np.array(["measured"] * 20 + ["gap"] + ["measured"] * 19))
+        late = np.linspace(-.15, .15, n)
+        r = street_tie.later(q, late, ())
+        np.testing.assert_allclose(r["x"][3:-3], (50 * (t - late))[3:-3], atol=1e-3)
+        self.assertIn("gap", r["basis"][19:22])
+        self.assertTrue(np.all(street_tie.later(q, 0.0, ())["basis"] == q["basis"]))
+
+
+class Overlap(unittest.TestCase):
+    def tabs(self, along, side):
+        n = 50
+        one = lambda s, d: dict(t_s=np.arange(n) / 10, dist_m=s + 5.0 * np.arange(n), lateral_offset_m=np.full(n, d), heading_rad=np.zeros(n), basis=np.full(n, "measured"))  # noqa: E731
+        return dict(AAA=one(980.0, 0.0), BBB=one(980.0 + along, side))
+
+    def test_two_cars_in_one_place(self):
+        from f1ghost import overlap
+        r = overlap.report(self.tabs(3.0, 1.0), 1000.0)
+        self.assertEqual((r["overlapping_s"], r["side_by_side_s"], r["cases"]), (5.0, 5.0, 1))
+        self.assertAlmostEqual(r["longest"][0][4], .9)
+        self.assertEqual(set(overlap.marks(self.tabs(3.0, 1.0), 1000.0)["AAA"]), {"BBB"})
+        self.assertEqual(overlap.report(self.tabs(3.0, 2.0), 1000.0)["overlapping_s"], 0)      # beside each other
+        self.assertEqual(overlap.report(self.tabs(6.0, 0.0), 1000.0)["side_by_side_s"], 0)     # behind each other
+        self.assertEqual(overlap.report(self.tabs(3.0, 1.0), 1000.0, dict(AAA=np.ones(50, bool), BBB=np.zeros(50, bool)))["overlapping_s"], 0)
+
+    def test_turned_car_needs_more_room(self):
+        from f1ghost import overlap
+        self.assertLess(overlap.depth(0.0, 2.2, 0.0, 0.0), 0)
+        self.assertGreater(overlap.depth(0.0, 2.2, 0.0, .3), 0)
+
+
+class OffTheRoad(unittest.TestCase):
+    def test_run_off_is_not_thrown_away(self):
+        """The road's surface is only known on the road: a car ten metres beside it may seem half a metre too high, one on the road may not."""
+        from f1ghost import street_export
+
+        class Road:
+            def project(self, p):
+                return p[:, 0], p[:, 1], p[:, 2]
+
+            def heading(self, s):
+                return 0 * s
+        n = 60
+        r = np.zeros((n, 19))
+        r[:, 0], r[:, 2], r[:, 4], r[:, 14], r[:, 16] = np.arange(n) / 5, 10 * np.arange(n), 1.03, 100, 10 * np.arange(n)
+        r[:, 5:14] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]], float).ravel()
+        r[30:36, 3], r[30:36, 4] = 10, 1.5              # on the run-off
+        r[45, 4] = 1.5                                  # on the road: a false place
+        A = street_export.place(r, Road(), 1e6)
+        self.assertEqual(len(A), n - 1)
+        self.assertNotIn(45, np.round(A[:, 0] * 5))
+
+
+if __name__ == "__main__":
+    unittest.main()

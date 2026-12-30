@@ -77,10 +77,10 @@ class Street(unittest.TestCase):
         A = [a("measured", "1.0"), a("measured", "1.0"), a("gap", ""), a("inferred", "1.0"), a("gap", ""), a("measured", "1.0")]
         B = [b("measured", "1.7"), b("measured", "3.5"), b("measured", "2.0"), b("measured", "2.0"), b("gap", ""), b("measured", "-20", "pit")]
         m, own = street_merge.merge(A, B, tie)
-        self.assertEqual(list(m["source"]), ["both", "map_not_paint", "paint", "paint", "", "paint"])
-        self.assertEqual(list(m["basis"]), ["measured"] * 4 + ["gap", "measured"])
-        np.testing.assert_allclose(m["d"], [1.6, 1.5, 2.0, 2.0, np.nan, -20])
-        np.testing.assert_allclose(own["d"], [1.1, 1.0, 1.5, 1.5, np.nan, -20.5])
+        self.assertEqual(list(m["source"]), ["both", "map_not_paint", "", "paint", "", "paint"])       # third: paint alone beside a moment where the map contradicts it
+        self.assertEqual(list(m["basis"]), ["measured", "measured", "gap", "measured", "gap", "measured"])
+        np.testing.assert_allclose(m["d"], [1.6, 1.5, np.nan, 2.0, np.nan, -20])
+        np.testing.assert_allclose(own["d"], [1.1, 1.0, np.nan, 1.5, np.nan, -20.5])
         self.assertAlmostEqual(m["sig"][1], 1.0)            # half the difference
 
     def test_tie_finds_the_line(self):
