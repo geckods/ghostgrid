@@ -71,7 +71,7 @@ def limits(own, tables, codes, walls, step=2.0):
             v = q[o[np.minimum(first, len(o) - 1)], 1]
             better[ok] = np.maximum(better[ok], v[ok]) if k == 1 else np.minimum(better[ok], v[ok])
     s = (np.arange(n) + .5) * step
-    out, seen = [], []
+    out, seen, tight = [], [], []
     for v, used, k in ((walls["left"], hi, 1), (walls["right"], lo, -1)):
         g = np.isfinite(v)
         w = np.interp(s, walls["s"][g], v[g], period=L) * k
@@ -81,7 +81,33 @@ def limits(own, tables, codes, walls, step=2.0):
         w = np.where(near, w, gaussian_filter1d(w, 5, mode="wrap"))
         out.append(gaussian_filter1d(np.maximum(w, need), 1.5, mode="wrap") * k)
         seen.append(near)
-    return (s, *out, *seen)
+        tight.append(need)
+    return (s, *share(own, s, out, tight), *seen)
+
+
+def share(own, s, walls, need, gap=.5):
+    """Where the lap comes back along the same street there is one barrier between the two lanes: their walls may not take more room than there is between the lines.
+    ``need``: what the cars used on each side; that is kept."""
+    n, L = len(s), own.road.length
+    P, step = own.flat(s, 0 * s), L / n
+    side = own._at(s, own.left)
+    tree, w = cKDTree(P), [np.abs(v).copy() for v in walls]
+    for k, sign in ((0, 1), (1, -1)):
+        for i, near in enumerate(tree.query_ball_point(P, 32.0)):
+            j = np.array(near)
+            j = j[np.abs((j - i + n / 2) % n - n / 2) * step > 80]
+            v = P[j] - P[i]
+            j, v = j[(v @ side[i]) * sign > 2], v[(v @ side[i]) * sign > 2]
+            if not len(j):
+                continue
+            m = np.hypot(*v.T).argmin()
+            j, far = j[m], np.hypot(*v[m])
+            back = 0 if (P[i] - P[j]) @ side[j] > 0 else 1                 # which wall of the other lane it is
+            mine, its = abs(walls[k][i]), abs(walls[back][j])
+            if mine + its > far - gap:
+                a, b = need[k][i], need[back][j]
+                w[k][i] = a + max(far - gap - a - b, 0) * (mine - a) / max(mine - a + its - b, .1) if a + b < far - gap else (far - gap) * a / (a + b)
+    return [gaussian_filter1d(v, 1.5, mode="wrap") * sign for v, sign in zip(w, (1, -1))]
 
 
 def ears(p):

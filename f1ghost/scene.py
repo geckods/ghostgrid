@@ -286,7 +286,7 @@ def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, log=
         bridge = ~ok & ~held & ~lone & (far > 3) if len(k) else np.zeros(len(t), bool)
         goal = np.where(lone, usual(np.nan_to_num(s)), np.where(bridge, np.interp(n, k, d[k]) if len(k) else 0, d))
         w = np.where(ok, 1 / np.maximum(np.where(np.isfinite(sig), sig, 1), .08) ** 2, np.where(lone | bridge, .5, 0))
-        x = smooth(np.where(np.isfinite(s), s, 0), np.where(ok, 1.0, np.where(np.isfinite(s) & ~held, .01, 0)), .03)
+        x = smooth(np.where(np.isfinite(s), s, 0), np.where(ok, 1.0, np.where(np.isfinite(s) & ~held, .25, 0)), .03)
         y = smooth(np.nan_to_num(goal), w, .006, scale=.3)
         if over:                                           # from the last known place on: exactly the way carried on
             x[held], y[held] = x[last] + (s - s[last])[held], y[last] + (goal - d[last])[held]

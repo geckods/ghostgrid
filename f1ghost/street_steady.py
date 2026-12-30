@@ -176,18 +176,21 @@ def _first(a):
 
 
 def _second(a):
-    t, A, feed, late, line, length, error, anchors, lights, s = a
+    t, A, feed, late, line, length, error, anchors, lights, s, slot = a
     if len(A) < 50 or len(feed[0]) < 100:
         return None
     m = A[:, 0] < lights + .1                           # standing on the grid, where that was measured: the start goes from there
     B = np.vstack([A[m]] * 20 + [A[~m]]) if m.sum() >= 5 else A
-    out = np.isfinite(s) & ((t > A[-1, 0] + .05) | ((t < A[0, 0] - .05) & (t > lights + 1)))        # its places there are the feed's, corrected (street_export.carried)
+    out = np.isfinite(s) & ((t > A[-1, 0] + .05) | ((t < A[0, 0] - .05) & (t > lights + (1 if slot is None else 60))))        # its places there are the feed's, corrected (street_export.carried)
     tails = np.column_stack([t[out], s[out]])[::3]
+    if slot is not None and A[0, 0] > lights:           # not seen on the grid: it stood in its slot
+        w = np.arange(min(t[0], lights - 5), lights + .2, .1)
+        tails = np.vstack([np.column_stack([w, np.full(len(w), slot)])] * 5 + [tails])
     q, x = path(B, feed, late, line, length, lambda m: np.interp(m, t, s), error=error, anchors=anchors, tails=tails)
     return np.where((t >= q[0]) & (t <= q[-1]), np.interp(t, q, x), np.nan)
 
 
-def steady(circuit, tabs, length, pool):
+def steady(circuit, tabs, length, pool, slots=None):
     """Moves the places of all cars' tables (columns t, s, d, yaw, basis) onto such paths, sideways along the car's own heading; in gaps the path is only the
     speed channel between the pictures around, and the sample stays a gap. Returns what was done, for the manifest."""
     number = {d["name_acronym"]: d["driver_number"] for d in Session(circuit.key).drivers}
@@ -200,7 +203,7 @@ def steady(circuit, tabs, length, pool):
     line = scale(np.vstack([g[3] for g in G]), length)
     held = places(circuit, tabs, number, length, {c: g[1] for c, g in zip(names, G)}) if ANCHOR < 100 else {}
     for _ in range(2):                                  # the second time with what the first says about the pictures at every place
-        X = pool.map(_second, [(tabs[c]["t"], g[0], g[1], q, line, length, error, held.get(c), circuit.lights_t, tabs[c]["s"]) for c, g, q in zip(names, G, late)])
+        X = pool.map(_second, [(tabs[c]["t"], g[0], g[1], q, line, length, error, held.get(c), circuit.lights_t, tabs[c]["s"], (slots or {}).get(c)) for c, g, q in zip(names, G, late)])
         rows = [np.column_stack([v["s"] % length, v["s"] - x])[(v["basis"] == "measured") & np.isfinite(x)] for v, x in zip(tabs.values(), X) if x is not None]
         error = errors(np.vstack(rows), length)
     move = []

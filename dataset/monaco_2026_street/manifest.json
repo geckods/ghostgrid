@@ -29,8 +29,8 @@
    "BOT": 0.16
   },
   "moved_median_m": 0.08,
-  "moved_95_m": 1.64,
-  "places_of_the_feed": 30823,
+  "moved_95_m": 1.63,
+  "places_of_the_feed": 30799,
   "picture_error_m": [
    0.15,
    0.16,
@@ -38,27 +38,27 @@
   ]
  },
  "distances_between_cars": {
-  "distances": 17639,
+  "distances": 22712,
   "scatter_m": 1.006,
-  "scatter_held_out_m": 0.874,
+  "scatter_held_out_m": 0.821,
   "moved_m": [
-   0.35,
-   1.54
+   0.36,
+   1.61
   ]
  },
  "seen_by_other_cars_s": {
   "NOR": 9.1,
-  "HAD": 44.7,
-  "ANT": 90.3,
-  "GAS": 731.4,
+  "HAD": 74.6,
+  "ANT": 105.7,
+  "GAS": 659.2,
   "LEC": 1.3,
   "HAM": 15.8,
-  "HUL": 3.6,
-  "COL": 20.2,
+  "HUL": 4.5,
+  "COL": 23.1,
   "OCO": 2.0,
-  "ALB": 126.3,
-  "SAI": 347.4,
-  "BOT": 18.6
+  "ALB": 128.0,
+  "SAI": 360.3,
+  "BOT": 20.0
  },
  "reference": "lateral_offset_m is left of the path of the map's main car",
  "cars": {
@@ -104,28 +104,28 @@
    "samples": 87699,
    "camera_height_m": 1.033,
    "measured": 0.4659,
-   "inferred": 0.0318,
-   "gap": 0.5023,
+   "inferred": 0.0352,
+   "gap": 0.4989,
    "gap_reasons": {
     "no_picture_processed": 0.2679,
     "not_consistent": 0.0171,
     "not_recognised": 0.006,
-    "other_picture": 0.1645,
-    "rear_camera": 0.0466
+    "other_picture": 0.1623,
+    "rear_camera": 0.0455
    }
   },
   "ANT": {
    "samples": 87923,
    "camera_height_m": 1.034,
    "measured": 0.4884,
-   "inferred": 0.0375,
-   "gap": 0.4741,
+   "inferred": 0.0392,
+   "gap": 0.4724,
    "gap_reasons": {
     "no_picture_processed": 0.2673,
     "not_consistent": 0.0163,
     "not_recognised": 0.0072,
-    "other_picture": 0.1565,
-    "rear_camera": 0.0268
+    "other_picture": 0.155,
+    "rear_camera": 0.0265
    }
   },
   "BOR": {
@@ -145,14 +145,14 @@
    "samples": 87524,
    "camera_height_m": 1.037,
    "measured": 0.2928,
-   "inferred": 0.1082,
-   "gap": 0.599,
+   "inferred": 0.0999,
+   "gap": 0.6073,
    "gap_reasons": {
     "no_picture_processed": 0.2685,
     "not_consistent": 0.0132,
     "not_recognised": 0.0042,
-    "other_picture": 0.3089,
-    "rear_camera": 0.0043
+    "other_picture": 0.3169,
+    "rear_camera": 0.0045
    }
   },
   "LEC": {
@@ -224,13 +224,13 @@
    "samples": 87814,
    "camera_height_m": 1.038,
    "measured": 0.6411,
-   "inferred": 0.0492,
-   "gap": 0.3097,
+   "inferred": 0.0493,
+   "gap": 0.3096,
    "gap_reasons": {
     "no_picture_processed": 0.2607,
-    "not_consistent": 0.0217,
+    "not_consistent": 0.0216,
     "not_recognised": 0.0042,
-    "other_picture": 0.0231
+    "other_picture": 0.023
    }
   },
   "BEA": {
@@ -249,13 +249,13 @@
    "samples": 87776,
    "camera_height_m": 1.035,
    "measured": 0.587,
-   "inferred": 0.0369,
-   "gap": 0.3761,
+   "inferred": 0.0372,
+   "gap": 0.3758,
    "gap_reasons": {
     "no_picture_processed": 0.2608,
-    "not_consistent": 0.0179,
+    "not_consistent": 0.0178,
     "not_recognised": 0.0113,
-    "other_picture": 0.0843,
+    "other_picture": 0.0841,
     "rear_camera": 0.0017
    }
   },
@@ -277,15 +277,15 @@
    "samples": 87603,
    "camera_height_m": 1.05,
    "measured": 0.5972,
-   "inferred": 0.0563,
-   "gap": 0.3465,
+   "inferred": 0.0565,
+   "gap": 0.3463,
    "gap_reasons": {
     "helmet_camera": 0.0001,
     "no_picture_processed": 0.2613,
     "not_consistent": 0.0225,
     "not_recognised": 0.0074,
-    "other_picture": 0.0473,
-    "rear_camera": 0.0078
+    "other_picture": 0.0472,
+    "rear_camera": 0.0077
    }
   },
   "ALO": {
@@ -317,14 +317,14 @@
    "samples": 80729,
    "camera_height_m": 1.05,
    "measured": 0.4341,
-   "inferred": 0.0692,
-   "gap": 0.4967,
+   "inferred": 0.0708,
+   "gap": 0.4951,
    "gap_reasons": {
     "no_picture_processed": 0.2836,
     "not_consistent": 0.0155,
     "not_recognised": 0.0075,
-    "other_picture": 0.154,
-    "rear_camera": 0.0362
+    "other_picture": 0.1527,
+    "rear_camera": 0.0358
    }
   },
   "PER": {
@@ -344,13 +344,13 @@
    "samples": 13564,
    "camera_height_m": 1.039,
    "measured": 0.8059,
-   "inferred": 0.0612,
-   "gap": 0.1329,
+   "inferred": 0.0622,
+   "gap": 0.1319,
    "gap_reasons": {
-    "not_consistent": 0.0292,
+    "not_consistent": 0.029,
     "not_recognised": 0.0167,
-    "other_picture": 0.0641,
-    "rear_camera": 0.023
+    "other_picture": 0.0633,
+    "rear_camera": 0.0229
    }
   }
  },

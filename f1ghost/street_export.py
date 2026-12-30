@@ -173,17 +173,25 @@ def clean(A):
     return A[keep]
 
 
-def lap_shape(s, e, length, cells=120, rounds=4):
-    """What the feed's place is off by, ``e`` at places ``s`` (unwrapped), is mostly the same on every lap, as its line of the lap is not the map's. That part, as a
-    function of the place: the median over the car's laps, each with its own level."""
+def lap_shape(s, e, v, length, cells=120, rounds=6):
+    """What the feed's place is off by, ``e`` at places ``s`` (unwrapped) and speeds ``v``, is mostly the same on every lap, as its line of the lap is not the map's. That part
+    as a function of place and speed: the median over the car's laps, each with its own level, and the feed's delay times how much slower than usual the car is there."""
     lap, k = np.unique(np.floor(s / length).astype(int), return_inverse=True)[1], (s % length / length * cells).astype(int) % cells
-    p = np.zeros(cells)
+
+    def middle(x):
+        m = np.array([np.median(x[k == i]) if (k == i).any() else np.nan for i in range(cells)])
+        return np.interp(np.arange(cells), np.flatnonzero(np.isfinite(m)), m[np.isfinite(m)], period=cells)
+    p, late, usual = np.zeros(cells), 0.0, middle(v)
+    dv = v - usual[k]
+    odd = np.abs(dv) > 5
     for _ in range(rounds):
-        level = np.array([np.median((e - p[k])[lap == i]) for i in range(lap.max() + 1)])
-        m = np.array([np.median((e - level[lap])[k == i]) if (k == i).any() else np.nan for i in range(cells)])
-        p = np.interp(np.arange(cells), np.flatnonzero(np.isfinite(m)), m[np.isfinite(m)], period=cells)
-        p = gaussian_filter1d(p, 1.0, mode="wrap")
-    return lambda x: np.interp(x % length / length * cells - .5, np.arange(cells), p, period=cells)
+        r = e - p[k] - late * dv
+        level = np.array([np.median(r[lap == i]) for i in range(lap.max() + 1)])
+        p = gaussian_filter1d(middle(e - late * dv - level[lap]), 1.0, mode="wrap")
+        if odd.sum() > 200:
+            late = float(np.clip(np.median(((e - p[k] - level[lap]) / np.where(odd, dv, 1))[odd]), -1, 1))
+    at = lambda x, y: np.interp(x % length / length * cells - .5, np.arange(cells), y, period=cells)  # noqa: E731
+    return lambda x, w: at(x, p) + late * (w - at(x, usual))
 
 
 def carried(t, rough, A, at_pictures, length, near=100):
@@ -195,14 +203,46 @@ def carried(t, rough, A, at_pictures, length, near=100):
     if ok.sum() < 500 or np.ptp(A[ok, 1]) < 3 * length:                  # too few laps to tell the two parts apart
         return rough + np.interp(t, A[ok, 0], e[ok])
     T, e, s = A[ok, 0], e[ok], A[ok, 1]
-    f = lap_shape(s, e, length)
-    rest = e - f(s)
+    q = np.isfinite(rough)
+    v = np.interp(t, t[q], gaussian_filter1d(np.gradient(rough[q], t[q]), 3)) if q.sum() > 9 else np.zeros(len(t))
+    w = np.interp(T, t, v)
+    f = lap_shape(s, e, w, length)
+    rest = e - f(s, w)
     level = np.interp(t, T, rest)
     level = np.where(t > T[-1], np.median(rest[-near:]), np.where(t < T[0], np.median(rest[:near]), level))
     x = rough + level
     for _ in range(5):                                                   # the shape is by the true place
-        x = rough + level + f(np.where(np.isfinite(x), x, 0))
+        x = rough + level + f(np.where(np.isfinite(x), x, 0), v)
     return x
+
+
+def slots(circuit, tabs, step=8.0):
+    """{car: place on the grid} for cars no picture shows there. Known: the order on the grid (the feed's), and that slots are ``step`` m apart (the rules; the measured ones are).
+    The ladder is laid through the cars that are seen. A car that started from the pit lane or late has no such place."""
+    from . import fetch
+    from .session import Session, epoch
+    see, number = Session(circuit.key), {d["name_acronym"]: d["driver_number"] for d in Session(circuit.key).drivers}
+    first = {}
+    for r in sorted(fetch.get(f"position?session_key={circuit.key}"), key=lambda r: r["date"]):
+        if epoch(r["date"]) - see.t0 < circuit.lights_t:
+            first[r["driver_number"]] = r["position"]
+    known, lost = [], []
+    for c, r in tabs.items():
+        w = (r["t"] < circuit.lights_t) & (r["basis"] == "measured")
+        p = first.get(number[c])
+        if p is None:
+            continue
+        if w.sum() >= 10:
+            known.append((p, float(np.median(r["s"][w]))))
+        elif not w.any():
+            lost.append((c, p))
+    if len(known) < 6 or not lost:
+        return {}
+    p, s = np.array(known, float).T
+    a = float(np.median(s + step * p))
+    if np.median(np.abs(s + step * p - a)) > step / 2:
+        return {}
+    return {c: a - step * q for c, q in lost if circuit.place(c, circuit.lights_t + 3) > -300}
 
 
 def standing(A, lights):
@@ -357,7 +397,10 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
     with Pool(workers) as pool:
         tabs = {c: v for c, v in pool.imap(table, [(circuit, c, folder, BEFORE if grid else 0, stop) for c in circuit.codes]) if v is not None}
         road = street_map.Road.load(circuit.work / "road.npz")
-        done = street_steady.steady(circuit, tabs, road.length, pool) if steady else None
+        at = slots(circuit, tabs) if steady and grid else {}
+        if at:
+            log("on the grid by their starting position, m:", {c: round(x, 1) for c, x in at.items()}, flush=True)
+        done = street_steady.steady(circuit, tabs, road.length, pool, at) if steady else None
     other, spaced = {}, None
     if steady:                                          # distances between cars, then cars without a place, both from the pictures of the car behind
         from . import street_pairs, street_seen
@@ -367,12 +410,7 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
             weak = Piece(circuit.work / "tunnel" / "road.npz").weak
         folders = [circuit.net] + [circuit.work.parent / k for k in ("seen", "pairs", "moments")]
         spaced = street_pairs.settle(circuit, tabs, road, folders, weak)
-        other = {}
-        for _ in range(3):                              # once a car is seen its place is better before and after, too, and more sightings are near enough to be it
-            more = street_seen.fill(circuit, tabs, road, folders, weak)
-            other = {c: round(other.get(c, 0) + more.get(c, 0), 1) for c in {**other, **more}}
-            if sum(more.values()) < 1:
-                break
+        other = street_seen.fill(circuit, tabs, road, folders, weak)       # once only: repeated, cars without a place creep onto others, up to 90 m
         log("distances seen by the car behind:", spaced, flush=True)
         log("seen by the car behind, s:", other, flush=True)
     if grid:
