@@ -32,6 +32,8 @@ class Laps:
         work.mkdir(parents=True, exist_ok=True)
         self.L = circuit.length
         self.offset, self.anchor, self.camera = {}, {}, (F0, 640.5, 359.7, 0.)
+        self.trust = (5., 3., 1., 6.)                   # how well the road's line is believed: along, sideways, up (m), direction (degrees)
+        self.lens, self.thin = {}, False                # own lens of a lap's camera; leave out points seen in two pictures only
         self.back, self.horizon, self.pitch = False, HORIZON, PITCH             # looking back?
 
     def rough(self):
@@ -194,19 +196,25 @@ def solve(q, log=print):
         i, j, v = relative(q)
     i, j = np.array([ix[k] for k in i]), np.array([ix[k] for k in j])
     Rij, t, R = v[:, :9].reshape(-1, 3, 3), v[:, 9:12], R0.copy()
-    for it in range(40):
-        e = Ro.from_matrix(np.einsum("nba,nbc,ncd->nad", R[j], Rij, R[i])).as_rotvec()
-        a = np.linalg.norm(e, axis=1)
-        w = np.minimum(v[:, 12], 150) / 50 / (1 + (a / np.radians(8 if it < 8 else 2 if it < 16 else .5)) ** 2) ** 2
-        pr, lam = Ro.from_matrix(np.einsum("nba,nbc->nac", R, R0)).as_rotvec(), np.where(held, 100., (np.radians(.3) / np.radians(2 if held.any() else 6)) ** 2 / 10)
-        A = coo_matrix((np.r_[w, w, -w, -w, lam], (np.r_[i, j, i, j, np.arange(n)], np.r_[i, j, j, i, np.arange(n)])), shape=(n, n)).tocsc()
-        b = lam[:, None] * pr
-        np.add.at(b, j, w[:, None] * e)
-        np.add.at(b, i, -w[:, None] * e)
-        x = splu(A).solve(b)
-        R = np.einsum("nab,nbc->nac", R, np.transpose(Ro.from_rotvec(x).as_matrix(), (0, 2, 1)).transpose(0, 2, 1))
-        if np.abs(x).max() < 1e-5:
-            break
+    for again in range(3 if q.trust[3] < 6 else 1):
+        if again:                                       # how the camera is mounted: its usual turn against the road, lap by lap, goes into the prior
+            for x in set(lap):
+                k = lap == x
+                turn = np.median(Ro.from_matrix(np.einsum("nab,nbc->nac", R0[k], np.transpose(R[k], (0, 2, 1)))).as_rotvec(), 0)
+                R0[k] = np.einsum("ab,nbc->nac", Ro.from_rotvec(-turn).as_matrix(), R0[k])
+        for it in range(40):
+            e = Ro.from_matrix(np.einsum("nba,nbc,ncd->nad", R[j], Rij, R[i])).as_rotvec()
+            a = np.linalg.norm(e, axis=1)
+            w = np.minimum(v[:, 12], 150) / 50 / (1 + (a / np.radians(8 if it < 8 else 2 if it < 16 else .5)) ** 2) ** 2
+            pr, lam = Ro.from_matrix(np.einsum("nba,nbc->nac", R, R0)).as_rotvec(), np.where(held, 100., (np.radians(.3) / np.radians(2 if held.any() else q.trust[3])) ** 2 / 10)
+            A = coo_matrix((np.r_[w, w, -w, -w, lam], (np.r_[i, j, i, j, np.arange(n)], np.r_[i, j, j, i, np.arange(n)])), shape=(n, n)).tocsc()
+            b = lam[:, None] * pr
+            np.add.at(b, j, w[:, None] * e)
+            np.add.at(b, i, -w[:, None] * e)
+            x = splu(A).solve(b)
+            R = np.einsum("nab,nbc->nac", R, np.transpose(Ro.from_rotvec(x).as_matrix(), (0, 2, 1)).transpose(0, 2, 1))
+            if np.abs(x).max() < 1e-5:
+                break
     same, good = lap[i] == lap[j], a < np.radians(1.2)
     c = -np.einsum("nba,nb->na", Rij, t)
     d = unit(np.einsum("nba,nb->na", R[i], c))
@@ -235,7 +243,7 @@ def solve(q, log=print):
             val += [along[:, k] / sd, -along[:, k] / sd]
         y.append(b_[e_] / sd)
         m += len(e_)
-        for ax, z in ((f, 5.), (l_, 3.), (u, 1.)):
+        for ax, z in zip((f, l_, u), q.trust):
             z = np.where(held, .04, z * (3 if held.any() else 1))
             for k in range(3):
                 r.append(m + np.arange(n))
@@ -274,14 +282,15 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
         fr.rig_from_world = pycolmap.Rigid3d(pycolmap.Rotation3d(R), -R @ C)
         r.register_frame(fr.frame_id)
     m.end_reconstruction(False)
-    for c in r.cameras.values():
-        c.params = list(q.camera)
+    lap_of = {im.camera_id: im.name.split("/")[0] for im in r.images.values()}
+    for i, c in r.cameras.items():
+        c.params = list(q.lens.get(lap_of.get(i), q.camera))
     held = z["held"] if "held" in z else np.zeros(len(C0), bool)
     for err, ang, sd, loss, free in rounds:
         for p in list(r.points3D):
             r.delete_point3D(p)
         p = pycolmap.IncrementalPipelineOptions()
-        p.triangulation.min_angle, p.triangulation.ignore_two_view_tracks = 1.0, False
+        p.triangulation.min_angle, p.triangulation.ignore_two_view_tracks = 1.0, q.thin
         p.triangulation.create_max_angle_error = p.triangulation.continue_max_angle_error = ang
         p.triangulation.merge_max_reproj_error = p.triangulation.complete_max_reproj_error = p.mapper.filter_max_reproj_error = err
         p.mapper.filter_min_tri_angle = .8
@@ -293,7 +302,8 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
         m.filter_points(p.mapper)
         m.end_reconstruction(False)
         b = pycolmap.BundleAdjustmentOptions()
-        b.refine_focal_length = b.refine_extra_params = free and not held.any()
+        b.refine_focal_length = free is True and not held.any()
+        b.refine_extra_params = bool(free) and not held.any()     # free = "k": the distortion only
         b.refine_principal_point = False
         b.ceres.loss_function_type, b.ceres.loss_function_scale = pycolmap.LossFunctionType.CAUCHY, loss
         b.ceres.solver_options.max_num_iterations, b.ceres.solver_options.num_threads = 12 if not free or sd < 2 else 18, threads

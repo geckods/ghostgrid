@@ -54,7 +54,7 @@ CAMERA = [718.0, 640.5, 359.7, -.005]          # px at 1280 x 720, solved with t
 # the forward view above the driver; the camera on the side pod; the camera in the visor. The map gives the place of the camera itself,
 # so a camera that turns with the head is no problem
 LENSES = [CAMERA, [520.0, 640.5, 359.7, 0.0], [850.0, 640.5, 359.7, -.15],
-          [724.0, 640.5, 359.7, 0.0], [870.0, 640.5, 359.7, -.15]]                 # looking back: Alpine; the others
+          [724.0, 640.5, 359.7, -.157], [870.0, 640.5, 359.7, -.095]]                 # looking back: Alpine; the others
 FRONT, BACK = (0, 1, 2), (3, 4)
 
 

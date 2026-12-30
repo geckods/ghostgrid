@@ -61,8 +61,9 @@ def load(folder, code):
     return r[np.unique(np.round(r[:, 0], 3), return_index=True)[1]]
 
 
-def place(r, road, length):
-    """Recognised pictures that are also possible (height, heading). Columns t, s (unwrapped), d, heading against the line, points, height, camera."""
+def place(r, road, length, ground=None):
+    """Recognised pictures that are also possible (height, heading). Columns t, s (unwrapped), d, heading against the line, points, height, camera.
+    ``ground``: another road surface for the height, when the car is not on ``road`` (pit lane)."""
     q = r[r[:, 14] >= LEAST]
     if len(q) < 8:
         return np.zeros((0, 7))
@@ -72,6 +73,8 @@ def place(r, road, length):
     n = np.array([np.r_[0, np.cumsum(cam == k)] for k in range(len(CAMERAS))])
     share = (n[cam, e[1]] - n[cam, e[0]]) / np.maximum(e[1] - e[0], 1)
     s, d, h = road.project(q[:, 2:5])
+    if ground is not None:
+        h = ground.project(q[:, 2:5])[2]
     f = q[:, 5:14].reshape(-1, 3, 3)[:, 2] * np.where(cam == 3, -1, 1)[:, None]
     yaw = np.arctan2(f[:, 1], f[:, 0]) - road.heading(s)
     yaw = (yaw + np.pi) % (2 * np.pi) - np.pi
@@ -182,6 +185,20 @@ def table(args):
         weak = piece.weak
     else:
         weak = (0, 0)
+    lane = circuit.work / "pit" / "road.npz"
+    r2 = load(folder.parent / (folder.name + "_pit"), code) if lane.exists() else None
+    if r2 is not None and len(r2):
+        from .street_patch import Piece
+        from .street_regimes import pits
+        ground = Piece(lane)
+        B = place(r2, road, road.length, ground)
+        for a, b in pits().get(code, []):
+            w = (B[:, 0] > a - 1) & (B[:, 0] < b + 2)
+            A = np.vstack([A[(A[:, 0] < a - 1) | (A[:, 0] > b + 2)], B[w]])
+        A = A[np.argsort(A[:, 0], kind="stable")]
+        r = np.vstack([r, r2[r2[:, 14] > 0]])
+        r = r[np.lexsort((-r[:, 14], np.round(r[:, 0], 2)))]
+        r = r[np.unique(np.round(r[:, 0], 2), return_index=True)[1]]
     own = offsets(circuit, code)
     A = clean(middle(A, own))
     A = A[np.isfinite(A[:, 2])]                         # a camera whose distance from the middle is not known gives no sideways place

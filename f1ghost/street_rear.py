@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import street_map, street_sfm, visual
+from . import street_map, street_patch, street_sfm, visual
 
 LAPS = ("GAS12", "SAI36", "HAD20", "COL28", "GAS30", "ANT3")
 
@@ -15,7 +15,8 @@ class Rear(street_sfm.Laps):
         super().__init__(circuit, laps, work)
         self.circuit, self.road = circuit, street_map.Road.load(circuit.work / "road.npz")
         self.L, self.back, self.horizon, self.pitch = self.road.length, True, 373.0, -.01
-        self.c = SimpleNamespace(line=self.road.line)
+        self.c, self.thin, self.trust = SimpleNamespace(line=self.road.line), True, (4., 1.2, .3, 1.2)
+        self.lens = {n: (724.0, 640.5, 359.7, -.157) if n[:3] in ("GAS", "COL") else (870.0, 640.5, 359.7, -.095) for n in self.names}
         if drift is not None:
             self.offset = {n: drift for n in self.names}
 
@@ -120,8 +121,12 @@ def build(q, log=print):
 
 def run(q, log=print):
     extract(q, log)
-    for step in (street_sfm.match, street_sfm.solve, street_sfm.adjust):
-        step(q, log=log)
+    street_sfm.match(q, log)
+    street_patch.guide(q, log, off=8.0)
+    street_sfm.solve(q, log)
+    # a longer lens in a narrower street gives the same pictures when the camera looks along its own path, so the focal length stays fixed here
+    # and is corrected afterwards by the distance between the walls, which the first map knows
+    street_sfm.adjust(q, log, threads=9, rounds=((12, 4, 1.0, 3., False), (6, 3, 1.0, 1.5, "k"), (3, 2, 1.0, 1., "k")))
 
 
 __all__ = ["Rear", "LAPS", "run", "shift", "build"]

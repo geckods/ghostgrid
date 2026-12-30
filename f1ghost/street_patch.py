@@ -28,13 +28,14 @@ def even(grey, k=65, eps=1.0):
 
 
 class Patch(street_sfm.Laps):
-    def __init__(self, circuit, laps, work, span, weak):
-        """``span`` = (from, to) m of the map lap covered; ``weak`` = the part inside it where the first map is not trusted."""
+    def __init__(self, circuit, laps, work, span, weak, times=None):
+        """``span`` = (from, to) m of the map lap covered; ``weak`` = the part inside it where the first map is not trusted.
+        ``times`` = {lap: (from, to)} s when the stretch is not simply part of the lap (pit lane)."""
         super().__init__(circuit, laps, work)
         self.circuit, self.span, self.weak, self.first = circuit, span, weak, circuit.work
         self.road = street_map.Road.load(self.first / "road.npz")
         self.L, self.camera = self.road.length, tuple(street.CAMERA)
-        self.c = SimpleNamespace(line=self.road.line)
+        self.c, self.times = SimpleNamespace(line=self.road.line), times or {}
 
 
 def extract(q, log=print):
@@ -44,7 +45,7 @@ def extract(q, log=print):
         if net is None:
             net, near, match, pm = visual.Points(POINTS), visual.Points(street.N), visual.Matcher(), street.PictureMap(q.first / "points.npz")
         c, k = n[:3], int(n[3:])
-        a, b = q.circuit.lap(c, k)
+        a, b = q.times.get(n) or q.circuit.lap(c, k)
         t = np.arange(a, b, .02)
         s = q.circuit.place(c, t) * q.L / q.circuit.length
         u = s - (k - 1) * q.L
@@ -62,13 +63,14 @@ def extract(q, log=print):
         kp, de, sc = (np.concatenate([x[j].cpu().numpy() for x in o]) for j in range(3))
         # pictures outside the weak part: placed in the first map
         v, names, Rs, Cs = s[keep] - (k - 1) * q.L, [], [], []
-        got, shift = {}, 0.0
+        got, shift, last_hit = {}, 0.0, -99
         for i in np.flatnonzero((v < q.weak[0]) | (v > q.weak[1])):
             x, d, m_ = near(g[i:i + 1])
-            r = pm.near(v[i] + shift + np.array([-4., 0., 4.]))
-            m = match(*(z.expand(3, *z.shape[1:]) for z in (x, d, m_)), pm.kp[r], pm.de[r], pm.sc[r])[0].cpu().numpy()
+            wide = i - last_hit > 12                    # nothing found lately: look further along the road
+            r = pm.near(v[i] + (shift if not wide else 0) + np.array([-36., -24., -12., 0., 12., 24., 36.] if wide else [-4., 0., 4.]))
+            m = match(*(z.expand(len(r), *z.shape[1:]) for z in (x, d, m_)), pm.kp[r], pm.de[r], pm.sc[r])[0].cpu().numpy()
             xy, P, Q = x.cpu().numpy()[0], [], []
-            for e in range(3):
+            for e in range(len(r)):
                 h = np.flatnonzero(m[e] >= 0)
                 X = pm.xyz[r[e]][m[e][h]]
                 good = np.isfinite(X[:, 0])
@@ -76,7 +78,7 @@ def extract(q, log=print):
                 Q.append(X[good])
             z = street.solve(np.vstack(P), np.vstack(Q))
             if z is not None and z[2].sum() >= 60:
-                got[i] = z
+                got[i], last_hit = z, i
                 shift = float((pm.s[np.argmin(np.sum((pm.centre - z[1]) ** 2, 1))] - v[i] + q.L / 2) % q.L - q.L / 2)
         for i, z in got.items():
             names.append(i)
@@ -84,7 +86,8 @@ def extract(q, log=print):
             Cs.append(z[1])
         # the rough place is corrected by what the ends say
         sm = q.road.project(np.array(Cs))[0] if got else np.zeros(0)
-        x, y = v[names] if got else v[:0], sm
+        x = v[names] if got else v[:0]
+        y = sm + np.round((x - sm) / q.L) * q.L
         fr = first + keep
         np.savez(q.work / f"{n}.npz", kp=kp.astype(np.float32), de=de, sc=sc, s=s[keep], frame=fr)
         np.save(q.work / f"{n}.s.npy", s[keep])
@@ -112,11 +115,11 @@ def extract(q, log=print):
 def _refine(a):
     """Turning and direction of travel of one pair, started from what the road says; free search falls for the long parallel lines."""
     import poselib
-    i, j, x, y, R, t, m = a
-    cam = {"model": "SIMPLE_RADIAL", "width": visual.W, "height": visual.H, "params": list(street.CAMERA)}
-    f, cx, cy, _ = street.CAMERA
-    h = lambda p: np.column_stack([(p[:, 0] - cx) / f, (p[:, 1] - cy) / f, np.ones(len(p))])  # noqa: E731
-    X, Y, z = h(x), h(y), poselib.CameraPose()
+    i, j, x, y, R, t, m, fa, fb = a                     # points without lens distortion, focal lengths
+    f, cx, cy = (fa + fb) / 2, visual.W / 2, visual.H / 2
+    ca, cb = ({"model": "SIMPLE_PINHOLE", "width": visual.W, "height": visual.H, "params": [v, cx, cy]} for v in (fa, fb))
+    h = lambda p, v: np.column_stack([(p[:, 0] - cx) / v, (p[:, 1] - cy) / v, np.ones(len(p))])  # noqa: E731
+    X, Y, z = h(x, fa), h(y, fb), poselib.CameraPose()
     z.R, z.t = R, t
     keep = np.ones(len(x), bool)
 
@@ -129,21 +132,32 @@ def _refine(a):
         keep = error(z) < limit
         if keep.sum() < 15:
             return i, j, None, None
-        z, _ = poselib.refine_relative_pose(x[keep], y[keep], z, cam, cam, {"loss_type": "CAUCHY", "loss_scale": scale, "max_iterations": 40})
+        z, _ = poselib.refine_relative_pose(x[keep], y[keep], z, ca, cb, {"loss_type": "CAUCHY", "loss_scale": scale, "max_iterations": 40})
     keep = error(z) < 2.0
     off = np.degrees(np.arccos(np.clip((np.trace(z.R @ R.T) - 1) / 2, -1, 1)))
     way = np.degrees(np.arccos(np.clip(z.t @ t / np.linalg.norm(z.t) / np.linalg.norm(t), -1, 1)))
     return i, j, np.r_[z.R.ravel(), z.t / np.linalg.norm(z.t), keep.sum(), off, way], m[keep]
 
 
-def guide(q, log=print, workers=9):
+def straight(x, lens):
+    """Pixels with the lens distortion taken out, about the middle of the picture."""
+    f, cx, cy, k = lens
+    d = (np.asarray(x, float) - [cx, cy]) / f
+    u = d.copy()
+    for _ in range(12):
+        u = d / (1 + k * np.sum(u * u, 1))[:, None]
+    return u * f + [visual.W / 2, visual.H / 2]
+
+
+def guide(q, log=print, workers=9, off=4.0):
     """All pairs refined from the road's direction; the pairs' confirmed matches in ``clean.db`` are replaced by those that agree."""
     if (q.work / "guide.npz").exists():
         return
     c = sqlite3.connect(q.work / "clean.db")
     names, S, road = dict(c.execute("select image_id,name from images")), q.rough(), q.road
-    K = {i: np.frombuffer(b, np.float32).reshape(-1, 2).astype(float) for i, b in c.execute("select image_id,data from keypoints")}
-    P = lambda v: np.array([np.interp(v, road.arc, road.line[:, k]) for k in range(3)])  # noqa: E731
+    lens = {i: tuple(q.lens.get(n.split("/")[0], q.camera)) for i, n in names.items()}
+    K = {i: straight(np.frombuffer(b, np.float32).reshape(-1, 2), lens[i]) for i, b in c.execute("select image_id,data from keypoints")}
+    P = lambda v: np.array([np.interp(v % road.length, road.arc, road.line[:, k], period=road.length) for k in range(3)])  # noqa: E731
 
     def pose(n):
         if n in q.anchor:
@@ -151,19 +165,19 @@ def guide(q, log=print, workers=9):
         f = P(S[n] + 4) - P(S[n] - 4)
         f /= np.linalg.norm(f)
         lf = np.array([-f[1], f[0], 0]) / np.hypot(f[0], f[1])
-        u, a = np.cross(f, lf), street_sfm.PITCH
-        return np.stack([-lf, -(np.sin(a) * f + np.cos(a) * u), np.cos(a) * f - np.sin(a) * u]), P(S[n]) + [0, 0, street_sfm.HEIGHT]
+        u, a, e, g = np.cross(f, lf), q.pitch, lf if q.back else -lf, -f if q.back else f
+        return np.stack([e, -(np.sin(a) * g + np.cos(a) * u), np.cos(a) * g - np.sin(a) * u]), P(S[n]) + [0, 0, street_sfm.HEIGHT]
     at, J = {k: pose(n) for k, n in names.items()}, []
     for p, b in c.execute("select pair_id,data from matches where rows>=15"):
         j = p % street_sfm.MAX_ID
         i, m = (p - j) // street_sfm.MAX_ID, np.frombuffer(b, np.uint32).reshape(-1, 2)
         (Ra, Ca), (Rb, Cb) = at[i], at[j]
         t = -Rb @ (Cb - Ca)
-        J.append((i, j, K[i][m[:, 0]], K[j][m[:, 1]], Rb @ Ra.T, t / np.linalg.norm(t), m))
+        J.append((i, j, K[i][m[:, 0]], K[j][m[:, 1]], Rb @ Ra.T, t / np.linalg.norm(t), m, lens[i][0], lens[j][0]))
     with Pool(workers) as pool:
         r = pool.map(_refine, J, chunksize=32)
     apart = {(a[0], a[1]): abs(S[names[a[0]]] - S[names[a[1]]]) for a in J}
-    ok = [x for x in r if x[2] is not None and x[2][12] >= 20 and x[2][13] < 4 and (apart[x[0], x[1]] < 7 or x[2][14] < 25)]
+    ok = [x for x in r if x[2] is not None and x[2][12] >= 20 and x[2][13] < off and (apart[x[0], x[1]] < 7 or x[2][14] < 25)]
     c.execute("delete from two_view_geometries")
     cols = [x[1] for x in c.execute("pragma table_info(two_view_geometries)")]
     for i, j, _, m in ok:
@@ -244,6 +258,19 @@ class Piece(street_map.Road):
         return np.interp(s, self.axis, self.h)
 
 
+PIT = ("PER4", "BOT1", "BOR1", "BEA1", "ALO3", "STR4", "PER9", "OCO9", "HUL12")
+
+
+def pit(circuit, visits):
+    """The pit lane's own map from nine stops (the lap is the one the car came in on), entry and exit placed in the first map."""
+    L, times = street_map.Road.load(circuit.work / "road.npz").length, {}
+    for n in PIT:
+        c, k = n[:3], int(n[3:])
+        near = min(visits[c], key=lambda v: abs(circuit.place(c, v[0]) / circuit.length - k + .1))
+        times[n] = (near[0] - 8, near[1] + 6)
+    return Patch(circuit, PIT, circuit.work / "pit", (2870., L + 90.), (2950., L + 25.), times)
+
+
 def run(q, log=print):
     extract(q, log)
     street_sfm.match(q, log)
@@ -253,8 +280,9 @@ def run(q, log=print):
     build(q, log)
 
 
-def track(circuit, patch, folder, windows, codes=None, step=10, log=print):
-    """Like ``street.run``, only for the pictures inside the patch, with evened-out contrast. Rows as there."""
+def track(circuit, patch, folder, windows, codes=None, step=10, log=print, visits=None):
+    """Like ``street.run``, only for the pictures inside the patch, with evened-out contrast. Rows as there.
+    ``visits`` = {car: [(from, to)]}: these times instead of a stretch of the lap."""
     import torch
     from . import view
     kinds, road = view.default(), Piece(patch / "road.npz")
@@ -272,6 +300,10 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print):
         s = circuit.place(c, t) * road.total / circuit.length
         u, out = s % road.total, []
         k = (u > road.weak[0] - 60) & (u < road.weak[1] + 60)
+        if visits is not None:
+            k = np.zeros(len(t), bool)
+            for x, y in visits.get(c, []):
+                k |= (t > x - 6) & (t < y + 6)
         edge = np.flatnonzero(np.diff(np.r_[0, k.astype(int), 0]))
         for x, y in zip(edge[::2], edge[1::2]):
             y = min(y, x + 3000)                        # a car standing in the tunnel: one minute is enough
@@ -295,7 +327,7 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print):
                     e = min(len(g), q + 12)
                     x, d, v = net(even(g[q:e]))
                     found = [None] * (e - q)
-                    for add in ((shift, shift - 9, shift + 9) if shift is not None else (0., 12., -12., 24., -24., 36.)):
+                    for add in ((shift, shift - 9, shift + 9) if shift is not None else (0., 12., -12., 24., -24., 36., -36., -46.)):
                         miss = [i for i in range(e - q) if found[i] is None]
                         if not miss:
                             break
@@ -335,4 +367,4 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print):
     (folder / "DONE").write_text(str(len(jobs)))
 
 
-__all__ = ["Patch", "track", "Piece", "run", "even"]
+__all__ = ["Patch", "track", "pit", "Piece", "run", "even"]
