@@ -6,18 +6,18 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 22:05 local.
+Written Dec 29, 22:32 local.
 
-- **To look at now:** `/home/hermes/tmp/f1-lapview/lap1_austria.mp4`; `side_by_side_austria_NOR.mp4`, `lap1_monaco.mp4`, `side_by_side_monaco_HAM.mp4` follow (log `/tmp/films.log`, ends with
-  `FILMS2DONE`). See "See it: lap 1 as a film".
+- **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `lap1_austria.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`; `side_by_side_monaco_HAM.mp4` is being made (log
+  `/tmp/films.log`, ends with `FILMS2DONE`). See "See it: lap 1 as a film".
 - **Banked:** `dataset/monaco_2026_street/` (whole race, 22 cars), `dataset/austria_2026_race/` (paint method, `r1`).
 - **Running (detached; each can be started again with `setsid nohup`, finished stretches are skipped):**
   1. `work/night2.sh`: Austria, all pictures (`/tmp/pose_austria.log`, at t 1,300 of 5,300 at 21:58, about 3 min for 100 s of race). Marker `multi/austria/pose/DONE`.
   2. `work/last.sh` (`/tmp/last.log`): then `scripts/street_bank.py austria` and a commit (`multi/austria/BANKED`); then, only before 04:15, five Monaco cars again with their own lens,
      tables, commit (`BANKED2`). Marker `multi/LAST_DONE`.
-  3. `work/az.sh` (`/tmp/az.log`, map in `/tmp/az_map.log`): **Azerbaijan**, a circuit the code has never seen, from `sessions/azerbaijan.json` alone: map, three trial stretches with a score
-     (`multi/azerbaijan/trial/score.json`, marker `TRIAL`), and after 2, if that is before 02:45, the whole race (stops by 06:00). `touch multi/azerbaijan/HOLD` prevents the whole race.
-     The map job runs from the worktree `/tmp/mc/gen`: do not remove that before `MAPEND` is in its log.
+  3. `work/az.sh` (`/tmp/az.log`): **Azerbaijan**, a circuit the code has never seen, from `sessions/azerbaijan.json` alone. Waits for the second map (`/tmp/mc/known.py`, log `/tmp/az_known.log`,
+     ends with `KNOWNEND`), then three trial stretches with a score (`multi/azerbaijan/trial/score.json`, marker `TRIAL`). The whole race follows only if J is 0.5 or more, after 2 is done
+     and before 02:45; it stops by 05:40. `touch multi/azerbaijan/HOLD` prevents it.
 - **Next:** Austria's whole-race numbers from its `score.json` into "Pass 10"; read Azerbaijan's trial and decide on `HOLD`; stopping decision.
 - **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below).
 
@@ -66,6 +66,12 @@ What belongs to one race is now in `sessions/<name>.json`; the code of the pictu
   (cars, spans, safety cars, five steady laps for the map). `session.py lights <name>` finds the start lights.
 - **Limits:** the lights finder is a help, not a certainty. In Monaco it was sure of 10 of 22 cars and right to one picture on those. In Austria it said that it does not know. A race that starts
   behind the safety car, and any qualifying, has no start lights: the clock then has to be set by hand.
+
+**First use on a new circuit: Azerbaijan.** Set up with the three `session.py` commands. From the feed came cars, spans, both safety cars and five laps for the map. By hand: looking once at when the lights go
+out (538 s into the videos, 39 s later than in the other two races) and the four cars known to have the longer lens. Then one real fault showed: **the first map was not good enough.** Its lap was 6,135 m (official:
+6,003 m), and SAI's lap in it had drifted (camera height spread 1.8 m). The solver had been free to choose the lens and chose 690 to 705 px, though Monaco and Austria both gave 718 px for the same cameras. A
+2 km straight does not show the difference between a wider lens and a longer road. A new session therefore takes the lenses as **known** (`"lens": "known"`); the two old maps were solved freely, came out right,
+and stay as they are.
 
 **The numbers before and after** (same input files, old code against new code):
 
