@@ -28,7 +28,7 @@ def patch(c, name, new, folder, windows, cars, **kw):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("map", "track", "grid", "tunnel", "pit", "watch", "rear", "table"))
+    p.add_argument("stage", choices=("map", "track", "grid", "tunnel", "pit", "watch", "seen", "rear", "table"))
     p.add_argument("session", choices=circuits.names())
     p.add_argument("--out", default="pose", help="folder name of the poses")
     p.add_argument("--windows", type=json.loads, help="[[from, to], ...] s; default: all of the session file's spans in stretches of 100 s")
@@ -51,6 +51,12 @@ if __name__ == "__main__":
         from f1ghost import netcars
         spread = [(t, t + 40) for b, e in c.spans for t in range(int(b) + 200, int(e) - 40, 500)]
         netcars.run(c.video, c._lights, c.lights_t, a.windows or [(c.spans[0][0], c.spans[0][0] + 60), *spread], c.net, a.cars or c.codes)
+    elif a.stage == "seen":                                 # cars without a place that are in the picture of the car behind, from the finished tables
+        from f1ghost import netcars, street_seen
+        from f1ghost.street_map import Road
+        todo = street_seen.jobs(a.dataset, Road.load(c.work / "road.npz").length if not c.facts.get("paint_tables") else c.length)
+        print(len(todo), "stretches,", sum(y - x for x, y, _ in todo), "s", flush=True)
+        netcars.run(c.video, c._lights, c.lights_t, None, home / "seen", jobs=todo)
     elif a.stage == "rear":                                 # pictures of the camera that looks back, where the others found nothing
         front = home / a.out
         street.run(c, front.parent / (front.name + "_rear"), None, readers=a.readers, map_path=c.work / "rear" / "points.npz", back=True, jobs=street.empty(front))

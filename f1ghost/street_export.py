@@ -17,7 +17,7 @@ BEFORE = -5                        # s: tables begin here where the grid was loo
 LEAST = 25                         # recognised points a picture needs
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason", "camera")
 SHARED = Path(__file__).resolve().parents[1] / "data" / "cameras.json"
-CAMERAS = ("top", "side", "visor", "rear")
+CAMERAS = ("top", "side", "visor", "rear", "other_car")      # other_car: not its own camera, see street_seen
 TALL = (.20, .25, .30, .20)         # m: how far the height of each camera may be from its own median ...
 FLAT, OFF = 4.0, .08                # ... and per metre further than FLAT from the line: the road's surface is only known on the road, not on the run-off beside it
 
