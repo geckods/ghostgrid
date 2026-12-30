@@ -12,7 +12,6 @@ import numpy as np
 from . import visual
 
 VIEWS = ("front", "rear", "helmet", "unknown")
-SIGMA = .05                       # m: sideways, one picture with 60 points; set from repeated measurements
 STEP = 10                         # frames between pictures: 5 a second
 N = 1024                          # points per picture
 BATCH = 16

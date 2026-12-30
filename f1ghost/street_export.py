@@ -7,7 +7,7 @@ from multiprocessing import Pool
 import numpy as np
 from scipy.ndimage import median_filter
 
-from . import street, street_map
+from . import street_map
 from .onboard_merge import CAMERA_LEFT
 
 RATE, NEAR, BRIDGE = 10, .13, 1.0
@@ -44,6 +44,12 @@ def walls(road, cloud, step=2.0, reach=5.0, length=None):
         m[~good | (np.abs(w - m) > .6)] = np.nan
         out.append(sign * m)
     return grid, out[0], out[1]
+
+
+def sigma(points):
+    """Sideways, m. From cars seen 6 to 22 m ahead, two thirds of the differences, split evenly between the two cars. The detector's own
+    error is still in it, so this is an upper limit."""
+    return np.hypot(.11, 6.5 / np.maximum(points, 1))
 
 
 def load(folder, code):
@@ -200,7 +206,7 @@ def table(args):
     s = np.where(none, rough, val[:, 0])
     v = np.gradient(s, t) if n > 2 else np.zeros(n)
     v[none | np.roll(none, 1) | np.roll(none, -1)] = np.nan
-    sig = np.where(none, np.nan, np.hypot(street.SIGMA * np.sqrt(np.clip(60 / np.maximum(val[:, 3], 1), .5, 3)) * np.where((s % road.length > weak[0]) & (s % road.length < weak[1]), 2.5, 1), spread))
+    sig = np.where(none, np.nan, np.hypot(sigma(val[:, 3]) * np.where((s % road.length > weak[0]) & (s % road.length < weak[1]), 2, 1), spread))
     return code, dict(t=t, s=s, d=val[:, 1], cam=cam, yaw=val[:, 2], points=val[:, 3], basis=basis, reason=reason, sigma=sig, v=v, height=high,
                       pictures=len(r), used=len(A))
 
