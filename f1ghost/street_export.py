@@ -7,7 +7,7 @@ from pathlib import Path
 from multiprocessing import Pool
 
 import numpy as np
-from scipy.ndimage import median_filter
+from scipy.ndimage import gaussian_filter1d, median_filter
 
 from . import street_map, street_steady, street_unfold
 from .onboard_merge import CAMERA_LEFT
@@ -182,6 +182,7 @@ def lap_shape(s, e, length, cells=120, rounds=4):
         level = np.array([np.median((e - p[k])[lap == i]) for i in range(lap.max() + 1)])
         m = np.array([np.median((e - level[lap])[k == i]) if (k == i).any() else np.nan for i in range(cells)])
         p = np.interp(np.arange(cells), np.flatnonzero(np.isfinite(m)), m[np.isfinite(m)], period=cells)
+        p = gaussian_filter1d(p, 1.0, mode="wrap")
     return lambda x: np.interp(x % length / length * cells - .5, np.arange(cells), p, period=cells)
 
 

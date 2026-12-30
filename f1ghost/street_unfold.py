@@ -83,16 +83,21 @@ def unfold(road, feed):
     one = np.roll(side, -1) - side
     y = _solve(n, [((0, 1), (-1, 1)), ((0, 1, 2), (1, -2, 1)), ((0,), (1,))], [one, 0 * side, 0 * side],
                [good / SLIDE ** 2, np.where(good > 0, .02, 1) / LEAN ** 2, np.full(n, 1 / FAR ** 2 / 10)])
-    # along: a metre is a metre inside a piece
+    # along: a metre of the map is a metre of the path inside a piece (on the feed's line that is more or less, by how far inside the bend the path is); a joint takes what is left
+    bend, lean = gaussian_filter1d(bend_f, 3, mode="wrap"), (np.roll(y, -1) - np.roll(y, 1)) / 2
+    unit = road.length / n * s
+    for _ in range(3):
+        k = np.round(at).astype(int) % N
+        step = unit * np.cos(np.arctan(np.clip(lean, -1, 1))) / np.clip(1 - bend[k] * y, .5, 1.6)
+        ramp = at[0] + N * np.arange(n) / n                 # what goes round the ring is the difference to an even run
+        fit = _solve(n, [((0, 1), (-1, 1)), ((0,), (1,)), ((0, 1, 2), (1, -2, 1))], [step - N / n, np.interp(np.arange(n), np.flatnonzero(~joint), (at - ramp)[~joint]), 0 * at],
+                     [good / STEP ** 2, np.where(joint, 0, 1 / ALONG ** 2 / 30), np.where(good > 0, 0, 1 / STEP ** 2)])
+        on_line = ramp + fit
+    at = np.maximum.accumulate(on_line)
     path = lambda u, d: np.column_stack([np.interp(u % N, np.arange(N + 1), np.append(v, v[0])) for v in (feed[:, 0], feed[:, 1])]) + d[:, None] * nrm[np.round(u).astype(int) % N]  # noqa: E731
     C = gaussian_filter1d(path(at, y), 1.5, axis=0, mode="wrap")
     ds = np.hypot(*(np.roll(C, -1, 0) - C).T) / s
-    ds[-1] = min(ds[-1], 2.0)
-    a = np.r_[0, np.cumsum(ds)[:-1]]
-    total, unit = float(ds.sum()), road.length / n
-    off = _solve(n, [((0, 1), (-1, 1)), ((0,), (1,))], [np.where(good > 0, unit, 0) - ds, 0 * a], [good / STEP ** 2 + 1e-3, np.full(n, 1 / ALONG ** 2 / 30)])
-    new = np.maximum.accumulate(a + off)
-    new = new - new[0]
+    new, total = np.r_[0, np.cumsum(ds)[:-1]], float(ds.sum())
     # the new line at even steps, back in the map's own metres and height
     m = int(round(total))
     g = np.arange(m) * total / m

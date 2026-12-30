@@ -72,13 +72,15 @@ def scale(rows, length):
     return g, gaussian_filter1d(np.clip(m, .8, 1.25), 1.0, mode="wrap")
 
 
-def path(A, feed, late, line, length, rough, rounds=6, error=None, anchors=None):
+def path(A, feed, late, line, length, rough, rounds=6, error=None, anchors=None, tails=None):
     """(t, place) ten times a second from the first to the last picture. ``rough``: function of t, only used to look up the scale of the line.
-    ``anchors``: places of the feed, rows like A."""
+    ``anchors``: places of the feed, rows like A. ``tails``: rough places before the first and after the last picture, so that the path goes on there."""
     size = np.full(len(A), PICTURE) if error is None else np.interp(A[:, 1] % length, *error, period=length)
     if anchors is not None and len(anchors):
         k = (anchors[:, 0] > A[:, 0].min()) & (anchors[:, 0] < A[:, 0].max())
         A, size = np.vstack([A[:, :2], anchors[k]]), np.r_[size, np.full(k.sum(), ANCHOR)]
+    if tails is not None and len(tails):
+        A, size = np.vstack([A[:, :2], tails]), np.r_[size, np.full(len(tails), ANCHOR)]
     t0, t1 = np.floor(A[:, 0].min() * RATE) / RATE, np.ceil(A[:, 0].max() * RATE) / RATE
     t = np.arange(round(t0 * RATE), round(t1 * RATE) + 1) / RATE
     n, m = len(t), (t[1:] + t[:-1]) / 2
@@ -174,12 +176,14 @@ def _first(a):
 
 
 def _second(a):
-    t, A, feed, late, line, length, error, anchors, lights = a
+    t, A, feed, late, line, length, error, anchors, lights, s = a
     if len(A) < 50 or len(feed[0]) < 100:
         return None
     m = A[:, 0] < lights + .1                           # standing on the grid, where that was measured: the start goes from there
     B = np.vstack([A[m]] * 20 + [A[~m]]) if m.sum() >= 5 else A
-    q, x = path(B, feed, late, line, length, lambda m: np.interp(m, A[:, 0], A[:, 1]), error=error, anchors=anchors)
+    out = np.isfinite(s) & ((t > A[-1, 0] + .05) | ((t < A[0, 0] - .05) & (t > lights + 1)))        # its places there are the feed's, corrected (street_export.carried)
+    tails = np.column_stack([t[out], s[out]])[::3]
+    q, x = path(B, feed, late, line, length, lambda m: np.interp(m, t, s), error=error, anchors=anchors, tails=tails)
     return np.where((t >= q[0]) & (t <= q[-1]), np.interp(t, q, x), np.nan)
 
 
@@ -196,7 +200,7 @@ def steady(circuit, tabs, length, pool):
     line = scale(np.vstack([g[3] for g in G]), length)
     held = places(circuit, tabs, number, length, {c: g[1] for c, g in zip(names, G)}) if ANCHOR < 100 else {}
     for _ in range(2):                                  # the second time with what the first says about the pictures at every place
-        X = pool.map(_second, [(tabs[c]["t"], g[0], g[1], q, line, length, error, held.get(c), circuit.lights_t) for c, g, q in zip(names, G, late)])
+        X = pool.map(_second, [(tabs[c]["t"], g[0], g[1], q, line, length, error, held.get(c), circuit.lights_t, tabs[c]["s"]) for c, g, q in zip(names, G, late)])
         rows = [np.column_stack([v["s"] % length, v["s"] - x])[(v["basis"] == "measured") & np.isfinite(x)] for v, x in zip(tabs.values(), X) if x is not None]
         error = errors(np.vstack(rows), length)
     move = []
