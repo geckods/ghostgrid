@@ -8,12 +8,11 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 Written Dec 30, 02:50 local (eighth pass). **Monaco and Austria are finished: see "Stopping decision". Only Azerbaijan is still running.**
 
-- **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`. The versions first watched are kept as `*_before.mp4`.
+- **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`. All four are finished, drawn from the committed tables and looked at. The versions first watched are kept as `*_before.mp4`.
 - **Banked and committed:** `dataset/monaco_2026_street/` (J 0.6870), `dataset/austria_2026_street/` (J 0.6908), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **Running (detached; each can be started again with `setsid nohup`, finished stretches are skipped):**
-  1. `work/films_mo.sh` (`/tmp/films_mo.log`): Monaco's films from the final tables; ends with `MOFILMED`. Austria's are finished.
-  2. `scripts/street.py track azerbaijan` (`/tmp/az2.log`): Azerbaijan's pictures, about 5 min for 100 s of race, at t 3,100 of 5,990 at 02:44; stops at 05:15.
-  3. `work/az3.sh` (`/tmp/az3.log`): Azerbaijan's detector, second look (until 05:05), tables and commit (`AZBANKED`), then what the cars behind see, tables and commit again (`AZ3DONE`, about 06:00).
+  1. `scripts/street.py track azerbaijan` (`/tmp/az2.log`): Azerbaijan's pictures, about 5 min for 100 s of race, at t 3,100 of 5,990 at 02:44; stops at 05:15.
+  2. `work/az3.sh` (`/tmp/az3.log`): Azerbaijan's detector, second look (until 05:05), tables and commit (`AZBANKED`), then what the cars behind see, tables and commit again (`AZ3DONE`, about 06:00).
 - **Next:** put Azerbaijan's whole-race numbers (`dataset/azerbaijan_2026_street/score.json`) into its section and the hill-climb log.
 - **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below); denser map points from the solved cameras (their distances were 25 % off).
 
