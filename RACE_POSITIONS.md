@@ -298,6 +298,60 @@ shared (`data/cameras.json`). 3.6 % more of the race is placed at the same accur
 
 The two circuits' J cannot be compared: other cars, other stretches, other checks.
 
+### Pass 11: "They go through each other"
+
+> "in austria T1 lap 1, antonelli's car goes ghost and collides with another car. They go through each other. That definitely couldn't happen in real life, so we can use that as a signal"
+
+**The report was right, and the idea found three faults that no other check had shown.** Every place in the film comes from the tables; nothing was moved by hand or read off a picture. So the fault was in the data.
+
+**What happened at Turn 1.** ANT ran wide, up to 12.3 m left of the middle of the road, on the paved run-off. The videos show it and all pictures from 6 to 13 s were recognised (47 to 142 points).
+Then a check threw them away: "the camera must be 1.03 m above the road, give or take 0.20 m". Our road surface is only known on the road. Beside it the check used the same slope carried on, and the run-off is not
+there: the camera seemed 0.2 to 0.5 m too high. That left a gap of 1.6 s, which the film bridged in a line straight through HAM. After it the paint method alone had locked on a wrong line (4 m instead of 10 m)
+and was believed. **So every excursion off the road was being deleted, in every race.**
+
+**Fixes, all in the pipeline:**
+
+| fault | fix | effect |
+|---|---|---|
+| height check on the run-off | more tolerance the further a car is from the line (+0.08 m per metre beyond 4 m) | ANT measured all through Turn 1, 8.0 to 11.3 s; one single false picture still rejected |
+| the paint method believed where nothing confirmed it | alone, it must fit the map's path before and after; where both agree the map counts three times | Austria J 0.631 -> 0.653 on the same checks |
+| **the videos' clocks wander** | a slowly changing correction for each car, see below | far fewer cars in each other |
+
+**Two cars in one place, counted.** Bodies are 5.3 x 1.9 m; more than 0.3 m into each other counts. It needs no camera and works at every moment (`f1ghost/overlap.py`, in every `score.json`).
+
+| | in each other before | after | longest case |
+|---|---|---|---|
+| Monaco, whole race | 87.5 s (17.2 % of the time side by side), 89 cases | **26.7 s (6.3 %)**, 58 cases | 10.8 s -> 1.3 s |
+| Austria, whole race | paint method 151.5 s (20.6 %), 214 cases | **48.6 s (6.8 %)**, 94 cases | 5 s -> 3.4 s |
+
+What is left is marked: column `conflict` names the other car. One of the two places is wrong there and the table does not know which.
+
+**Why cars were in each other: the clocks.** Most overlaps were cars in line, not side by side, and the gap shrank with speed: 8 m at 28 m/s, 0.5 m at 54 m/s. That is a time error. All files have the same number of
+pictures at an even rate (read from their index), so the files are fine; the delay between car and file changes during the race. It wanders by 0.03 to 0.04 s (typical), up to 0.2 s, i.e. 2 to 10 m at speed.
+Until now each car had one constant. `f1ghost/street_clock.py` now lets it move slowly and weighs five witnesses: cars seeing cars, the feed's speed channel, the feed's positions, official lap times, and the user's
+idea itself: **cars in line cannot be nearer than a car's length.**
+
+| scatter along the road, on sightings the fit had not seen | constant clock | wandering clock |
+|---|---|---|
+| Monaco (10,964 sightings) | 1.60 m | **1.23 m** |
+| Austria (5,839) | 2.34 m | **2.00 m** |
+
+The two feeds are independent and tell the same story (correlation 0.5 over a minute), so the wander is real. The overlap numbers fell from 17.3 % to 6.4 % in Monaco **before** the solid-car rule was used in the fit,
+so that drop is an independent confirmation. The rule itself adds little on top (held-out scatter with 200 s left out: 1.59 -> 1.56 m). Other settings (ten tried) change the result by less than 0.05 m: this is as far as it goes with these witnesses.
+
+**A ruler for the places along the road: the starting grid.** Slots are 8 m apart by the rules. The cars standing there, measured by the map alone:
+
+| | cars | spacing found | scatter | median |
+|---|---|---|---|---|
+| Monaco | 19 | 7.96 m | 0.50 m | 0.29 m |
+| Austria | 17 | 8.01 m | 1.51 m | 0.68 m |
+
+This is the first absolute check along the road. For it the seconds before t = 0 were processed (`street.py grid`, file `start.csv.xz`). It also showed that **Austria's lights went out 2.3 s before t = 0**, so its table and
+its film had been missing the first 30 m of the race.
+
+**What the film does with the tables, in one line:** places are smoothed (median change 0.03 to 0.09 m sideways), gaps are bridged with the speed channel and drawn see-through; nothing else. One exception was found and removed: in
+Monaco a car near a wall of the circuit model was pushed 1 m clear of it. Without it a body touches a wall of the model in 2 % of the moments.
+
 ## Which camera views the method has been checked against
 
 | view | state |
@@ -517,4 +571,7 @@ angle at standstill differs from the one at speed. The width does not have this 
 | film: gaps drawn see-through, not left out | a car that vanishes confuses more than one that is marked |
 | paint method kept as it is, for session 11315 only | it needs a map of white lines that only that circuit has; rewriting it would risk its numbers for nothing |
 | safety car and red flag times of Monaco kept in the session file | read from the videos, better than race control's messages |
+| height check loosened beside the road, not on it | the road's surface is only known on the road |
+| cars in each other are marked, not separated | the table cannot know which of the two is wrong; moving one would be making data up |
+| Azerbaijan run in full although its trial scored 0.41 (my bar was 0.5) | the bar was there to save the graphics card, which would now stand idle. The race is labelled as the weaker one |
 | Azerbaijan processed next | a third circuit is the honest test of "generic"; its videos are complete |
