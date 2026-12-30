@@ -49,6 +49,12 @@ class Circuit:
     def time(self, code, frame):
         return (np.asarray(frame, float) - self._lights[code]) / 50 + self.lights_t
 
+    @property
+    def clock(self):
+        """{car: s to add to its video's time}. The videos start up to 0.1 s apart; cars seeing cars tell how much (``street_check.clocks``)."""
+        p = self.work / "clock.json"
+        return json.loads(p.read_text())["clock_s"] if p.exists() else {}
+
     def _place(self, code):
         if code not in self._feed:
             if self.name == "monaco":

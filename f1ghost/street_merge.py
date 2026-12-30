@@ -1,10 +1,12 @@
 """Austria: the picture map and the paint method as one table. Both measured the same sample and agree: their mean. They disagree: the map
 (it was nearer to what the cars behind saw), with half the difference as its error. Only one of them has it: that one. Every sample says which
-in ``source`` (both / map / map_not_paint / paint). Nothing is filled in. The pit lane stays the paint method's, on its own route."""
+in ``source`` (both / map / map_not_paint / paint). Nothing is filled in. The pit lane stays the paint method's, on its own route.
+The speed comes from the map's places only: the two methods differ by metres along the track, which would show as jumps."""
 import csv
 import lzma
 
 import numpy as np
+from scipy.ndimage import median_filter
 
 from . import street_tie
 
@@ -22,7 +24,7 @@ def rows(path):
         return list(csv.DictReader(f))
 
 
-def merge(map_rows, paint_rows, tie):
+def merge(map_rows, paint_rows, tie, clock=0.0):
     """(columns of the merged table on the feed's lap, the same places in the map's own frame for the checks)."""
     n = min(len(map_rows), len(paint_rows))
     A, B, L, F = map_rows[:n], paint_rows[:n], float(tie["length"]), float(tie["feed"])
@@ -32,8 +34,13 @@ def merge(map_rows, paint_rows, tie):
     turn = np.interp(dist % L, tie["grid"], slope, period=L)
     a.update(h=column(A, "heading_rad") + turn, sig=column(A, "sigma_m"))
     b = dict(s=column(B, "dist_m"), d=column(B, "lateral_offset_m"), h=column(B, "heading_rad"), sig=column(B, "sigma_m"))
+    bb = np.array([r["lateral_basis"] for r in B])
+    if clock:
+        b = street_tie.later(dict(b, t_s=column(A, "t_s"), basis=bb), clock, ())
+        bb = b.pop("basis")
+        b.pop("t_s")
     b["s"] = b["s"] + np.round((a["s"] - b["s"]) / F) * F            # the lap number of the map
-    ba, bb = np.array([r["basis"] for r in A]), np.array([r["lateral_basis"] for r in B])
+    ba = np.array([r["basis"] for r in A])
     pit = np.array([r["route"] == "pit" for r in B])
     ba = np.where(pit, "gap", ba)
     ma, mb, ia, ib = ba == "measured", bb == "measured", ba == "inferred", bb == "inferred"
@@ -56,7 +63,7 @@ def merge(map_rows, paint_rows, tie):
     m = np.interp(s - lap * F, far, np.minimum(g, L))
     side = np.interp(m % L, tie["grid"], tie["side"], period=L)
     own = dict(dist=lap * L + m, d=pick["d"] - side, h=pick["h"] - np.interp(m % L, tie["grid"], slope, period=L))
-    return dict(t=column(A, "t_s"), **pick, basis=basis, source=source, diff=diff, pit=pit, a=A, b=B, feed=F), own
+    return dict(t=column(A, "t_s"), **pick, basis=basis, source=source, diff=diff, pit=pit, own=np.where(np.isin(one, [1]) , a["s"], np.nan), a=A, b=B, feed=F), own
 
 
 def lines(paint, step=5.0):
@@ -78,9 +85,11 @@ def write(path, m, edge):
     f = lambda v, p: f"{v:.{p}f}" if np.isfinite(v) else ""  # noqa: E731
     F = m["feed"]
     left, right = (np.interp(m["s"] % F, edge[0], e, period=F) for e in edge[1:])
-    v = np.gradient(m["s"], m["t"])
+    v = np.gradient(m["own"], m["t"])
     none = m["basis"] == "gap"
-    v[none | np.roll(none, 1) | np.roll(none, -1) | (np.abs(np.gradient(v)) > 8)] = np.nan
+    none = none | ~np.isfinite(m["own"])                           # speed only where the map gives the place
+    v = median_filter(v, 5, mode="nearest")
+    v[none | np.roll(none, 1) | np.roll(none, -1)] = np.nan
     with (lzma.open(path, "wt", preset=6) if str(path).endswith("xz") else open(path, "w")) as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(FIELDS)
@@ -88,8 +97,8 @@ def write(path, m, edge):
             a, b, p = m["a"][i], m["b"][i], m["pit"][i]
             w.writerow((f"{m['t'][i]:.1f}", max(1, int(m["s"][i] // F) + 1), f"{m['s'][i] % F:.2f}", f"{m['s'][i]:.2f}", b["route"], f(m["d"][i], 3), m["basis"][i], m["source"][i],
                         f(m["sig"][i], 2), b["to_left_line_m"] if p else f(left[i] - m["d"][i], 2), b["to_right_line_m"] if p else f(m["d"][i] - right[i], 2), f(m["h"][i], 4),
-                        f(v[i], 1) or b["speed_mps"], b["regime"], f(m["diff"][i], 3), a["camera"] if m["source"][i] in ("map", "map_not_paint", "both") else "",
-                        (a["gap_reason"] + "; " + b["gap_reason"]) if none[i] else ""))
+                        f(v[i], 1), b["regime"], f(m["diff"][i], 3), a["camera"] if m["source"][i] in ("map", "map_not_paint", "both") else "",
+                        (a["gap_reason"] + "; " + b["gap_reason"]) if m["basis"][i] == "gap" else ""))
 
 
 __all__ = ["merge", "write", "rows", "lines"]

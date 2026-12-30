@@ -40,7 +40,7 @@ def checks(circuit, folder, net, basis=("measured",)):
         from .street_patch import Piece
         piece = Piece(circuit.work / "tunnel" / "road.npz")
     T, names = {p.stem: read(p) for p in sorted(Path(folder).glob("???.csv"))}, []
-    names, L, out = list(T), road.length, []
+    names, L, out, late = list(T), road.length, [], circuit.clock
 
     def world(r, m):
         """Middle of the car on the road plane and its heading, all samples at once."""
@@ -59,6 +59,7 @@ def checks(circuit, folder, net, basis=("measured",)):
         D[a, :len(good)] = T[c]["dist_m"]
     for p in sorted(Path(net).glob("???_?????.npz")) if Path(net).is_dir() else [Path(net)]:
         for me, t, far, left in sighted(p, names):
+            t += late.get(names[me], 0.0)
             i, u = int(np.floor(t * 10)), t * 10 % 1
             if i + 1 >= n:
                 continue
@@ -81,6 +82,44 @@ def checks(circuit, folder, net, basis=("measured",)):
     return np.array(out).reshape(-1, 8), names
 
 
+def clocks(circuit, folder, net, log=print):
+    """How far the clocks of the videos are apart: a car seen ahead or behind its own place, in proportion to its speed. Adds to ``clock.json``.
+    Learned from all sightings; also from each half (alternating 5 s) and tried on the other half."""
+    e, names = checks(circuit, folder, net)
+    T = [read(Path(folder) / f"{k}.csv")["dist_m"] for k in names]
+    v = np.zeros(len(e))
+    for i, r in enumerate(e):
+        s = T[int(r[7])][max(0, int(r[0] * 10) - 3):int(r[0] * 10) + 5]
+        v[i] = (s[-1] - s[0]) / (len(s) - 1) * 10 if len(s) > 1 else np.nan
+    k = (v > 5) & (v < 100) & (e[:, 4] > 5) & (e[:, 4] < 35)
+    e, v, N = e[k], v[k], len(names)
+    A, i = np.zeros((len(e), N + 2)), np.arange(len(e))
+    np.add.at(A, (i, e[:, 6].astype(int)), v)
+    np.add.at(A, (i, e[:, 7].astype(int)), -v)
+    A[:, N], A[:, N + 1] = 1, e[:, 4] - 15
+
+    def fit(k):
+        w, prior = np.ones(k.sum()), np.diag(np.r_[np.full(N, 300.0), 1, 1])           # a car hardly ever seen stays at 0
+        for _ in range(30):
+            x = np.linalg.solve((A[k] * w[:, None]).T @ A[k] + prior, (A[k] * w[:, None]).T @ e[k, 2])
+            w = 1 / (1 + (e[k, 2] - A[k] @ x) ** 2)
+        return x
+    odd = np.floor(e[:, 0] / 5) % 2 == 1
+    a, b, x = fit(odd), fit(~odd), fit(odd | ~odd)
+    mad = lambda q: float(np.median(np.abs(q - np.median(q))))  # noqa: E731
+    before, after = mad(e[:, 2]), mad(np.r_[(e[:, 2] - A @ a)[~odd], (e[:, 2] - A @ b)[odd]])
+    seen = np.array([((e[:, 6] == j) | (e[:, 7] == j)).sum() for j in range(N)])
+    use = (seen >= 60) & (np.abs((a - np.median(a[:N])) - (b - np.median(b[:N])))[:N] < .05)          # the halves must agree
+    use &= after < before                               # and must help the half they were not learned from
+    add = np.where(use, x[:N] - np.median(x[:N][seen >= 60]), 0)
+    old = circuit.clock
+    new = {c: round(float(old.get(c, 0.0) + d), 4) for c, d in zip(names, add)}
+    note = dict(sightings=len(e), along_mad_m=round(before, 3), along_mad_held_out_m=round(after, 3), halves_differ_s=round(float(np.median(np.abs((a - b)[:N][use]))), 4) if use.any() else None,
+                not_known=[c for c, u in zip(names, use) if not u])
+    (circuit.work / "clock.json").write_text(json.dumps(dict(clock_s=new, **note), indent=1))
+    log("clocks", json.dumps(dict(clock_s=new, **note)), flush=True)
+
+
 def summary(e):
     a = np.abs(e[:, 3])
     return dict(checks=len(e), median_m=round(float(np.median(a)), 3), within_half_m=round(float(np.mean(a < .5)), 3), over_1_m=round(float(np.mean(a > 1)), 3),
@@ -99,4 +138,4 @@ def report(circuit, folder, net, log=print):
     return e
 
 
-__all__ = ["checks", "summary", "report"]
+__all__ = ["checks", "clocks", "summary", "report"]

@@ -33,7 +33,8 @@ def austria(c, home, out, windows=None):
     """Both methods as one table, checked by the same detector: each alone, and merged."""
     old = ROOT / "dataset" / "austria_2026_race"
     L = street_map.Road.load(c.work / "road.npz").length
-    R = street_tie.pairs(home / "street", old)
+    late = c.clock
+    R = street_tie.pairs(home / "street", old, late)
     tie = street_tie.fit(R, L, c.length)
     np.savez(home / "street" / "tie.npz", **tie)
     rest = R[:, 5] - street_tie.apply(tie, R[:, 2], R[:, 3])[1]
@@ -47,9 +48,9 @@ def austria(c, home, out, windows=None):
         a = street_merge.rows(home / "street" / f"{k}.csv") if (home / "street" / f"{k}.csv").exists() else []
         if not a:
             continue
-        m, own = street_merge.merge(a, b, tie)
+        m, own = street_merge.merge(a, b, tie, late.get(k, 0.0))
         no = [dict(r, basis="gap") for r in a]
-        _, q = street_merge.merge(no, b, tie)                       # the paint method alone, in the map's frame
+        _, q = street_merge.merge(no, b, tie, late.get(k, 0.0))                       # the paint method alone, in the map's frame
         w = inside(m["t"])
         n = len(w)
         sets = dict(merged=(own, m["basis"]), paint=(q, np.array([r["lateral_basis"] if r["route"] != "pit" else "gap" for r in b[:n]])),
@@ -77,7 +78,7 @@ def austria(c, home, out, windows=None):
     cars = {k: dict(samples=len(v), **{x: round(float(np.mean(basis[k] == x)), 4) for x in ("measured", "inferred", "gap")}, source={str(x): round(float(np.mean(v == x)), 4) for x in np.unique(v) if x}) for k, v in source.items()}
     (out / "score.json").write_text(json.dumps(score, indent=1))
     (out / "manifest.json").write_text(json.dumps(dict(session=c.key, circuit=c.name, rate_hz=10, lap_m=c.length, reference="lateral_offset_m is left of the middle between the white lines; on route pit, of the track's middle as in austria_2026_race",
-                                                       source=dict(both="mean of picture map and paint method, which agree within 0.6 m", map="picture map alone", map_not_paint="the methods disagree by difference_m; the map's value", paint="paint method alone"), cars=cars), indent=1))
+                                                       clocks=json.loads((c.work / "clock.json").read_text()), source=dict(both="mean of picture map and paint method, which agree within 0.6 m", map="picture map alone", map_not_paint="the methods disagree by difference_m; the map's value", paint="paint method alone"), cars=cars), indent=1))
 
 
 if __name__ == "__main__":
@@ -86,6 +87,10 @@ if __name__ == "__main__":
     out = Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / "dataset" / f"{c.name}_2026_street"
     out.mkdir(parents=True, exist_ok=True)
     street_export.write(c, home / "pose", home / "street")
+    if not (c.work / "clock.json").exists() or len(sys.argv) < 3:          # the videos' clocks, then the tables with them
+        for _ in range(2):
+            street_check.clocks(c, home / "street", home / "net" if monaco else sightings.FOLDER / "sightings_net.json")
+            street_export.write(c, home / "pose", home / "street")
     if not monaco:
         austria(c, home, out, json.loads(sys.argv[2]) if len(sys.argv) > 2 else None)
         sys.exit()
@@ -106,6 +111,7 @@ if __name__ == "__main__":
     placed = float(np.mean(basis != "gap"))
     score["J"] = dict(J=round(placed * score["all"]["within_half_m"], 4), placed=round(placed, 4), within_half_m=score["all"]["within_half_m"], note="placed: share of car-time, red flag left out")
     (out / "score.json").write_text(json.dumps(score, indent=1))
+    manifest["clocks"] = json.loads((c.work / "clock.json").read_text())
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
     for k in tabs:
         packed(home / "street" / f"{k}.csv", out / f"{k}.csv.xz", regimes[k])

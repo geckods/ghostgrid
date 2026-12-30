@@ -52,12 +52,13 @@ def sigma(points):
     return np.hypot(.11, 6.5 / np.maximum(points, 1))
 
 
-def load(folder, code):
+def load(folder, code, clock=0.0):
     parts = [np.load(p)["rows"] for p in sorted(folder.glob(f"{code}_?????.npz"))]
     parts = [p if p.shape[1] > 18 else np.column_stack([p, np.where(p[:, 14] > 0, 0, -1)]) for p in parts if len(p)]
     if not parts:
         return None
     r = np.vstack(parts)
+    r[:, 0] += clock
     r[r[:, 18] >= 5, 18] = 0                            # a car's own lens above the driver is still the top camera
     return r[np.unique(np.round(r[:, 0], 3), return_index=True)[1]]
 
@@ -155,11 +156,12 @@ def table(args):
     """One car as columns."""
     circuit, code, folder, stop = args
     road = street_map.Road.load(circuit.work / "road.npz")
-    r = load(folder, code)
+    late = circuit.clock.get(code, 0.0)
+    r = load(folder, code, late)
     if r is None:
         return code, None
     A = place(r, road, road.length)
-    r3 = load(folder.parent / (folder.name + "_rear"), code)
+    r3 = load(folder.parent / (folder.name + "_rear"), code, late)
     if r3 is not None and len(r3):                      # pictures of the camera that looks back
         r3 = r3.copy()
         r3[r3[:, 18] >= 3, 18] = 3
@@ -175,7 +177,7 @@ def table(args):
     high = float(np.median(A[A[:, 6] == 0, 5])) if (A[:, 6] == 0).any() else np.nan
     if tunnel.exists():                                 # the weak stretch comes from its own map, where that has been run
         from .street_patch import Piece
-        piece, r2 = Piece(tunnel), load(folder.parent / (folder.name + "_tunnel"), code)
+        piece, r2 = Piece(tunnel), load(folder.parent / (folder.name + "_tunnel"), code, late)
         if r2 is not None and len(r2):
             B = place(r2, piece, road.length)
             inside = lambda s: (s % road.length > piece.weak[0] + 20) & (s % road.length < piece.weak[1] - 20)  # noqa: E731
@@ -191,7 +193,7 @@ def table(args):
     else:
         weak = (0, 0)
     lane = circuit.work / "pit" / "road.npz"
-    r2 = load(folder.parent / (folder.name + "_pit"), code) if lane.exists() else None
+    r2 = load(folder.parent / (folder.name + "_pit"), code, late) if lane.exists() else None
     if r2 is not None and len(r2):
         from .street_patch import Piece
         from .street_regimes import pits
