@@ -160,10 +160,13 @@ def table(args):
     r = load(folder, code, late)
     if r is None:
         return code, None
+    rough_at = lambda q: circuit.place(code, q[:, 0]) * road.length / circuit.length  # noqa: E731    today's lap count, not the one stored with the picture
+    r[:, 16] = rough_at(r)
     A = place(r, road, road.length)
     r3 = load(folder.parent / (folder.name + "_rear"), code, late)
     if r3 is not None and len(r3):                      # pictures of the camera that looks back
         r3 = r3.copy()
+        r3[:, 16] = rough_at(r3)
         r3[r3[:, 18] >= 3, 18] = 3
         B = place(r3, road, road.length)
         i = np.clip(np.searchsorted(A[:, 0], B[:, 0]), 1, max(len(A) - 1, 1))
@@ -179,6 +182,7 @@ def table(args):
         from .street_patch import Piece
         piece, r2 = Piece(tunnel), load(folder.parent / (folder.name + "_tunnel"), code, late)
         if r2 is not None and len(r2):
+            r2[:, 16] = rough_at(r2)
             B = place(r2, piece, road.length)
             inside = lambda s: (s % road.length > piece.weak[0] + 20) & (s % road.length < piece.weak[1] - 20)  # noqa: E731
             at = np.searchsorted(r2[:, 0], A[:, 0])
@@ -198,6 +202,7 @@ def table(args):
         from .street_patch import Piece
         from .street_regimes import pits
         ground = Piece(lane)
+        r2[:, 16] = rough_at(r2)
         B = place(r2, road, road.length, ground)
         for a, b in pits().get(code, []):
             w = (B[:, 0] > a - 1) & (B[:, 0] < b + 2)

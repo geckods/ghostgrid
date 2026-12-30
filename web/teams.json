@@ -1,0 +1,156 @@
+{
+"NOR": {
+"team": "McLaren",
+"tag": "#F47600",
+"body": "#f06a00",
+"trim": "#15171a",
+"number": 1
+},
+"VER": {
+"team": "Red Bull Racing",
+"tag": "#4781D7",
+"body": "#16264f",
+"trim": "#d8b400",
+"number": 3
+},
+"BOR": {
+"team": "Audi",
+"tag": "#F50537",
+"body": "#b9bec2",
+"trim": "#e00428",
+"number": 5
+},
+"HAD": {
+"team": "Red Bull Racing",
+"tag": "#4781D7",
+"body": "#16264f",
+"trim": "#d8b400",
+"number": 6
+},
+"GAS": {
+"team": "Alpine",
+"tag": "#00A1E8",
+"body": "#0a4fb0",
+"trim": "#f084b8",
+"number": 10
+},
+"PER": {
+"team": "Cadillac",
+"tag": "#909090",
+"body": "#e9e9ea",
+"trim": "#111214",
+"number": 11
+},
+"ANT": {
+"team": "Mercedes",
+"tag": "#00D7B6",
+"body": "#a9b1b6",
+"trim": "#00b49a",
+"number": 12
+},
+"ALO": {
+"team": "Aston Martin",
+"tag": "#229971",
+"body": "#00594c",
+"trim": "#b6dc1a",
+"number": 14
+},
+"LEC": {
+"team": "Ferrari",
+"tag": "#ED1131",
+"body": "#c40d1f",
+"trim": "#f4f4f4",
+"number": 16
+},
+"STR": {
+"team": "Aston Martin",
+"tag": "#229971",
+"body": "#00594c",
+"trim": "#b6dc1a",
+"number": 18
+},
+"ALB": {
+"team": "Williams",
+"tag": "#1868DB",
+"body": "#0c2f9e",
+"trim": "#4db7ff",
+"number": 23
+},
+"HUL": {
+"team": "Audi",
+"tag": "#F50537",
+"body": "#b9bec2",
+"trim": "#e00428",
+"number": 27
+},
+"LAW": {
+"team": "Racing Bulls",
+"tag": "#6C98FF",
+"body": "#eef0f6",
+"trim": "#2447c8",
+"number": 30
+},
+"OCO": {
+"team": "Haas F1 Team",
+"tag": "#9C9FA2",
+"body": "#dfe1e3",
+"trim": "#d4001a",
+"number": 31
+},
+"LIN": {
+"team": "Racing Bulls",
+"tag": "#6C98FF",
+"body": "#eef0f6",
+"trim": "#2447c8",
+"number": 41
+},
+"COL": {
+"team": "Alpine",
+"tag": "#00A1E8",
+"body": "#0a4fb0",
+"trim": "#f084b8",
+"number": 43
+},
+"HAM": {
+"team": "Ferrari",
+"tag": "#ED1131",
+"body": "#c40d1f",
+"trim": "#f4f4f4",
+"number": 44
+},
+"SAI": {
+"team": "Williams",
+"tag": "#1868DB",
+"body": "#0c2f9e",
+"trim": "#4db7ff",
+"number": 55
+},
+"RUS": {
+"team": "Mercedes",
+"tag": "#00D7B6",
+"body": "#a9b1b6",
+"trim": "#00b49a",
+"number": 63
+},
+"BOT": {
+"team": "Cadillac",
+"tag": "#909090",
+"body": "#e9e9ea",
+"trim": "#111214",
+"number": 77
+},
+"PIA": {
+"team": "McLaren",
+"tag": "#F47600",
+"body": "#f06a00",
+"trim": "#15171a",
+"number": 81
+},
+"BEA": {
+"team": "Haas F1 Team",
+"tag": "#9C9FA2",
+"body": "#dfe1e3",
+"trim": "#d4001a",
+"number": 87
+}
+}

@@ -1,0 +1,1 @@
+[[-9, "heli", 10, {"back": -40, "side": 4, "up": 17, "ahead": 40, "fov": 46}], [4, "chase", 12, {}], [11, "tv", 4], [17, "onboard", "LEC"], [25, "tv", 4], [32, "chase", 6, {}], [39, "tv", 2], [45, "onboard", "HAD"], [53, "front", "HAM", {"side": 1}], [58, "tv", 5], [65, "chase", "PIA", {}], [72, "tv", 9], [79, "onboard", "RUS"], [86, "tv", 10], [92, "chase", "COL", {}]]

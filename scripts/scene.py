@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Files for the 3-D page of lap 1: scene.py <austria|monaco> <tables> <out>. Then: web/film.mjs, or open web/index.html through a small web server."""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from f1ghost import ac_files, kn5, scene  # noqa: E402
+from f1ghost.circuits import Circuit  # noqa: E402
+
+name, tables, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+only = sys.argv[4:]                                       # track, car, cars: only these parts
+out.mkdir(parents=True, exist_ok=True)
+c = Circuit(name)
+SF = scene.AC / "cars" / "ks_ferrari_sf15t"
+WHEELS = ("LF", "RF", "LR", "RR")
+
+
+def car_key(m, mat):
+    """Which moving part a mesh belongs to."""
+    n = m["name"]
+    if not m["render"] or n.startswith("CINTURE_OFF") or mat["name"] in ("EXT_SponsorHD", "Brake_Disk_Glow") or "DAMAGE" in n.upper():
+        return None
+    for w in WHEELS:
+        if f"_{w}" in n and any(k in n for k in ("Tyre", "Rim", "Disc", "Disk", "Hub")):
+            if "Hub" in n:
+                return "body"
+            return f"{'blur' if 'Blurred' in n else 'rim' if 'Rim' in n else 'tyre'}_{w}"
+    return "body"
+
+
+if name == "austria":
+    from f1ghost import line_map
+    from f1ghost.session import output_dir
+    T = scene.AC / "tracks" / "ks_red_bull_ring"
+    files = ["ks_red_bull_ring.kn5"] + [f"{i}.kn5" for i in (1, 2, 3, 4, 6, 7, 8, 9, 100)]
+    lm = line_map.load(c.key)
+    q = json.loads((output_dir(c.key) / "ac_transform.json").read_text())
+    k, R, off = q["scale"], np.array(q["rotation"]), np.array(q["translation"])
+    place = lambda s, d: k * lm.track.point_at(np.asarray(s) % lm.track.length, d) @ R.T + off  # noqa: E731
+    spline, cams, lap = T / "layout_gp" / "ai" / "fast_lane.ai", T / "layout_gp" / "data" / "cameras.ini", lm.track.length
+else:
+    T = scene.AC / "tracks" / "monaco_2020"
+    files = ["monaco_2020.kn5", "monacostartobjects.kn5", "monacophysics.kn5", "marshall.kn5"]
+    spline, cams = T / "ai" / "fast_lane.ai", T / "data" / "cameras.ini"
+models = [kn5.load(T / f) for f in files] if not only or {"track", "cars"} & set(only) else []
+if not only or "track" in only:
+    scene.pack(models, out, "track", lambda m, mat: "t" if m["render"] and mat["name"].upper() != "PHYSICS" and not m["name"].startswith("AC_") or "POBJECT" in m["name"] else None, cell=150.0)
+if not only or "car" in only:
+    scene.pack([kn5.load(SF / "Ferrari_SF15T.kn5")], out, "car", car_key)
+    scene.pack([kn5.load(SF / "Ferrari_SF15T_LOD_B.kn5")], out, "car_far", car_key)
+if not only or "cars" in only:
+    line = ac_files.read_spline(spline)[1]
+    if name == "monaco":
+        from f1ghost.street_map import Road
+        road, w = Road.load(c.work / "road.npz"), np.load(tables / "walls.npz")
+        lap = road.length
+        place, _ = scene.onto(road, (w["s"], w["left"], w["right"]), line, models)
+    at = place(np.arange(0, lap, 2.0), 0 * np.arange(0, lap, 2.0))
+    near = scene.cKDTree(line[:, [0, 2]]).query(at)[1]
+    height = lambda s: np.interp(np.asarray(s) % lap, np.arange(0, lap, 2.0), line[near, 1], period=lap)  # noqa: E731
+    C = scene.cars(tables, c.codes, place, scene.Ground(models, at), lap=lap, height=height)
+    teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())
+    # the game counts a camera's stretch from its own start of the lap
+    first = float(np.argmin(np.hypot(*(line[:, [0, 2]] - at[0]).T))) / len(line)
+    scene.save_cars(out / "cars", C, -4.0, teams, name=name, lap=lap, tv=scene.tv(cams), first=first,
+                    line=np.round(np.column_stack([at[:, 0], height(np.arange(0, lap, 2.0)), at[:, 1]]), 2).tolist())

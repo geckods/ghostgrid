@@ -54,6 +54,8 @@ class Place:
             self.x[inside] = np.interp(x[inside], r1, y)
             self.x[x < r1[0]] = y[0] - (r1[0] - x[x < r1[0]])
             self.x[x > r1[-1]] = y[-1] + (x[x > r1[-1]] - r1[-1])
+        # every car stands just before the line when the race starts, whatever lap number its first timed crossing got
+        self.x -= np.round(np.interp(LIGHTS_T, self.t, self.x) / length) * length
         self.end = float(self.t[self.v > 8][-1]) if (self.v > 8).any() else 0.0
 
     def at(self, t):

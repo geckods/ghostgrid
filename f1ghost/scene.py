@@ -1,0 +1,312 @@
+"""The reconstruction as something to look at: the circuit's and a car's own models from the installed Assetto Corsa (read only), the cars from our
+tables, written as plain files for the three.js page in ``web/``. For the picture only, places are smoothed (``smooth``) and gaps are bridged and marked
+as such; the tables are not touched. The models belong to their makers and are not kept in this repository."""
+import csv
+import io
+import json
+import lzma
+import re
+import struct
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy.linalg import solveh_banded
+from scipy.ndimage import gaussian_filter1d, median_filter
+from scipy.spatial import cKDTree
+
+from . import kn5
+
+AC = Path("/mnt/data/SteamLibrary/steamapps/common/assettocorsa/content")
+RATE = 25                                                 # samples a second of the cars in the scene
+CAMERA = -.15                                             # m: where our camera sits in the car model, forward of its origin
+TEXTURES = ("txDiffuse", "txNormal", "txMask", "txDetailR", "txDetailG", "txDetailB", "txDetailA", "txDetail", "txMaps")
+
+
+def image(raw):
+    """A dds, png or jpg texture as a picture."""
+    if raw[:4] == b"DDS ":
+        h, w = struct.unpack("<2I", raw[12:20])
+        flags, four, bits, *mask = struct.unpack("<I4s5I", raw[80:108])
+        if not flags & 4:                                 # plain pixels
+            n = bits // 8
+            a = np.frombuffer(raw, np.uint8, w * h * n, 128).reshape(h, w, n).astype(np.uint32)
+            v = sum(a[:, :, i] << (8 * i) for i in range(n))
+            out = [((v & m) >> (m & -m).bit_length() - 1) * 255 // (m >> (m & -m).bit_length() - 1) if m else None for m in mask]
+            ch = [np.zeros((h, w)) if c is None else c for c in out[:3]] + ([out[3]] if out[3] is not None and flags & 1 else [])
+            if out[1] is None and out[2] is None:
+                ch[1] = ch[2] = ch[0]
+            return Image.fromarray(np.dstack(ch).astype(np.uint8))
+    im = Image.open(io.BytesIO(raw))
+    im.load()
+    return im if im.mode in ("RGB", "RGBA") else im.convert("RGBA")
+
+
+def _texture(args):
+    raw, path, most = args
+    try:
+        im = image(raw)
+    except Exception as e:                                # noqa: BLE001 a texture we cannot read is only a plain surface
+        return path.name, f"unreadable: {e}"
+    if max(im.size) > most:
+        im = im.resize([max(1, round(v * most / max(im.size))) for v in im.size], Image.LANCZOS)
+    alpha = im.mode == "RGBA" and np.asarray(im)[:, :, 3].min() < 250
+    (im if alpha else im.convert("RGB")).save(path, "WEBP", quality=90, method=2)
+    return path.name, alpha
+
+
+def pack(models, out, name, key, most=2048, cell=0.0, log=print):
+    """Writes ``name.bin`` and ``name.json``: one part per material, ``key(mesh)`` and square of ``cell`` m. ``key`` returns None to drop a mesh."""
+    from multiprocessing import Pool
+    folder = out / f"tex_{name}"
+    folder.mkdir(parents=True, exist_ok=True)
+    groups, mats, jobs, used = {}, [], {}, {}
+    for f, model in enumerate(models):
+        for m in model["mesh"]:
+            k = key(m, model["mat"][m["mat"]])
+            if k is None or not len(m["idx"]):
+                continue
+            M = model["mat"][m["mat"]]
+            if (f, m["mat"]) not in used:
+                tex = {}
+                for a in TEXTURES:
+                    t = M["tex"].get(a)
+                    if t in model["tex"]:
+                        tex[a] = f"{f}_{re.sub('[^A-Za-z0-9_.-]', '_', t)}.webp"
+                        jobs[tex[a]] = (model["tex"][t], folder / tex[a], most)
+                used[f, m["mat"]] = len(mats)
+                mats.append(dict(name=M["name"], shader=M["shader"], blend=M["blend"], atest=M["atest"], tex=tex, prop={a: round(float(b), 4) for a, b in M["prop"].items()}))
+            c = m["pos"][m["idx"][:3]].mean(0) if cell else np.zeros(3)
+            tri = m["idx"].reshape(-1, 3).astype(np.int64)
+            sq = np.floor(m["pos"][tri[:, 0]][:, [0, 2]] / cell).astype(int) if cell else np.zeros((len(tri), 2), int)
+            del c
+            for q in np.unique(sq, axis=0):
+                t = tri[(sq == q).all(1)]
+                u, i = np.unique(t, return_inverse=True)
+                groups.setdefault((used[f, m["mat"]], str(k), *map(int, q)), []).append((m["pos"][u], m["nor"][u], m["uv"][u], i.reshape(-1)))
+    parts, at = [], 0
+    with open(out / f"{name}.bin", "wb") as fh:
+        for (mat, k, *_), g in sorted(groups.items()):
+            n = np.cumsum([0] + [len(x[0]) for x in g])
+            P, N, U = (np.vstack([x[i] for x in g]) for i in range(3))
+            idx = np.concatenate([x[3] + a for x, a in zip(g, n)]).astype("<u4")
+            N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+            for v in (P.astype("<f4"), N.astype("<f4"), U.astype("<f4"), idx):
+                fh.write(v.tobytes())
+            parts.append(dict(mat=mat, key=k, at=at, nv=len(P), ni=len(idx)))
+            at += len(P) * 32 + len(idx) * 4
+    with Pool(6) as pool:
+        got = dict(pool.map(_texture, jobs.values(), chunksize=4))
+    bad = {k: v for k, v in got.items() if isinstance(v, str)}
+    for m in mats:
+        m["tex"] = {a: t for a, t in m["tex"].items() if t not in bad}
+        m["alpha"] = bool(got.get(m["tex"].get("txDiffuse"), False) is True)
+    (out / f"{name}.json").write_text(json.dumps(dict(mats=mats, parts=parts)))
+    log(f"{name}: {len(parts)} parts, {sum(p['ni'] for p in parts) // 3} triangles, {len(mats)} materials, {len(jobs)} textures, unreadable {bad}", flush=True)
+
+
+class Ground:
+    """Height of the driving surface at a place: the highest near-level triangle there that is not far above the height expected for the road
+    (there are bridges, a tunnel, and terrain below the asphalt). ``line``: the lap in x, z; only what is within 45 m of it is kept."""
+
+    def __init__(self, models, line):
+        near, parts = cKDTree(line), []
+        for k in models:
+            for m in k["mesh"]:
+                if re.search("Grass|Tree|Flag|AT$|Alpha", k["mat"][m["mat"]]["shader"]):
+                    continue
+                t = m["pos"][m["idx"].reshape(-1, 3)]
+                n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                t = t[np.abs(n[:, 1]) > .8 * np.linalg.norm(n, axis=1) + 1e-12]
+                if len(t):
+                    size = np.ptp(t[:, :, [0, 2]], 1).max(1)
+                    t = t[near.query(t.mean(1)[:, [0, 2]])[0] < 45 + size]
+                    parts.append(t)
+        t = np.vstack(parts)
+        size = np.ptp(t[:, :, [0, 2]], 1).max(1)
+        self.sets = [(q, cKDTree(q.mean(1)[:, [0, 2]])) for q in (t[size < 2.5], t[(size >= 2.5) & (size < 12)], t[size >= 12]) if len(q)]
+
+    def at(self, xz, hint, over=.7, under=2.5, k=48):
+        best = np.full(len(xz), -1e9)
+        for t, tree in self.sets:
+            _, i = tree.query(xz, k=min(k, len(t)))
+            a, b, c = (t[i][:, :, j] for j in range(3))
+            v0, v1, v2 = b[..., [0, 2]] - a[..., [0, 2]], c[..., [0, 2]] - a[..., [0, 2]], xz[:, None] - a[..., [0, 2]]
+            den = v0[..., 0] * v1[..., 1] - v1[..., 0] * v0[..., 1]
+            den = np.where(np.abs(den) < 1e-9, np.nan, den)
+            u, w = (v2[..., 0] * v1[..., 1] - v1[..., 0] * v2[..., 1]) / den, (v0[..., 0] * v2[..., 1] - v2[..., 0] * v0[..., 1]) / den
+            y = a[..., 1] + u * (b[..., 1] - a[..., 1]) + w * (c[..., 1] - a[..., 1])
+            y = np.where((u > -.01) & (w > -.01) & (u + w < 1.01) & (y < hint[:, None] + over) & (y > hint[:, None] - under), y, -1e9)
+            best = np.maximum(best, y.max(1))
+        return np.where(best > -1e8, best, np.nan)
+
+
+def smooth(v, w, step, rounds=4, scale=1.0):
+    """Smooth curve through samples with weights (0: none); ``step`` is the usual third difference between samples, m. Robust to outliers."""
+    n, w0 = len(v), w.copy()
+    D = np.zeros((n - 3, 4)) + np.array([-1, 3, -3, 1.0])
+    band = np.zeros((4, n))
+    for i in range(4):
+        for j in range(i, 4):
+            band[3 - (j - i), j:n - 3 + j] += D[:, i] * D[:, j] / step ** 2
+    v = np.where(w > 0, v, 0)
+    for _ in range(rounds):
+        B = band.copy()
+        B[3] += w + 1e-9
+        x = solveh_banded(B, w * v)
+        w = w0 / (1 + (np.where(w0 > 0, v - x, 0) / scale) ** 2)
+    return x
+
+
+def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="basis", tail=4.0, height=None, log=print):
+    """{car: arrays at RATE}: x, y, z, yaw, pitch, roll, speed, place along, basis (1 measured, 2 inferred, 0 gap, drawn as a ghost).
+    ``place(s, d)`` gives x, z in the model's world; ``height(s)`` a first guess of the road's height."""
+    out = {}
+    for code in codes:
+        p = next(iter(Path(folder).glob(f"{code}.csv*")), None)
+        if p is None:
+            continue
+        with (lzma.open(p, "rt") if p.suffix == ".xz" else open(p)) as f:
+            rows = []
+            for r in csv.DictReader(f):
+                if float(r["t_s"]) > 240:
+                    break
+                rows.append(r)
+        t = np.array([float(r["t_s"]) for r in rows])
+        s, d = (np.array([float(r[k] or "nan") for r in rows]) for k in ("dist_m", "lateral_offset_m"))
+        b = np.array([dict(measured=1, inferred=2).get(r[basis], 0) for r in rows])
+        sig = np.array([float(r["sigma_m"] or "nan") for r in rows])
+        ok = (b > 0) & np.isfinite(d) & np.isfinite(s)
+        if (ok & (t < 80)).sum() < 100:                                # a ghost in the middle of the road all the way, where the speed channel has it
+            log(code, "place not known in the first lap: only a ghost", flush=True)
+            b, ok = 0 * b, ok & False
+        end = t[np.argmax(s > laps * lap)] if (s > laps * lap).any() else t[-1]
+        keep = t <= end + tail
+        t, s, d, b, sig, ok = (v[keep] for v in (t, s, d, b, sig, ok))
+        w = np.where(ok, 1.0, 0)
+        # along: about 1 m of noise against a jerk of 30 m/s3; the rough place of a gap counts a little, so that the car does not drift off
+        x = smooth(np.where(np.isfinite(s), s, 0), np.where(ok, 1.0, np.where(np.isfinite(s), .01, 0)), .03)
+        y = smooth(d, w / np.maximum(np.where(np.isfinite(sig), sig, 1), .08) ** 2, .006, scale=.3)
+        first = np.flatnonzero(ok)[0] if ok.any() else 0
+        T = np.arange(round((t[-1] - start) * RATE)) / RATE + start
+        box = np.median(s[(t < .3) & np.isfinite(s)]) if ((t < .3) & np.isfinite(s)).any() else x[0]
+        x = np.where(t < .25, box, np.maximum(x, box))                # standing in the box until the lights go out
+        S = np.interp(T, t, np.maximum.accumulate(x))
+        Y = np.interp(T, t, np.where(np.arange(len(y)) < first, y[first], y))
+        near = np.clip(np.round((T - t[0]) * 10).astype(int), 0, len(t) - 1)
+        P = place(S + CAMERA * -1, Y)
+        v = np.gradient(S, T)
+        a, c = place(S - 1.5, np.interp(T - 1.5 / np.maximum(v, 4), T, Y)), place(S + 1.5, np.interp(T + 1.5 / np.maximum(v, 4), T, Y))
+        yaw = np.unwrap(np.arctan2(c[:, 0] - a[:, 0], c[:, 1] - a[:, 1]))
+        h = np.full(len(T), np.nan)
+        F, R = np.column_stack([np.sin(yaw), np.cos(yaw)]), np.column_stack([np.cos(yaw), -np.sin(yaw)])
+        hint = height(S)
+        wheel = np.array([ground.at(P + f * F + g * R, hint) for f, g in ((1.45, .7), (1.45, -.7), (-2.05, .7), (-2.05, -.7))])
+        for i in range(4):
+            q = np.isfinite(wheel[i])
+            wheel[i] = np.interp(T, T[q], wheel[i][q]) if q.any() else hint
+        k = np.ones(5) / 5
+        wheel = np.array([np.convolve(np.pad(u, 2, mode="edge"), k, "valid") for u in wheel])
+        front, back = wheel[:2].mean(0), wheel[2:].mean(0)
+        h = back + (front - back) * 2.05 / 3.5
+        out[code] = dict(x=P[:, 0], y=h, z=P[:, 1], yaw=yaw, pitch=np.arctan2(front - back, 3.5), roll=np.arctan2(wheel[[0, 2]].mean(0) - wheel[[1, 3]].mean(0), 1.4), v=v, s=S, d=Y,
+                         basis=np.where(T < t[0], 1 if b[:20].any() else 0, b[near]), end=float(end))
+        r = (d - y)[ok] if ok.any() else np.zeros(1)
+        log(f"{code}: lap ends {end:.1f} s, drawn against measured sideways: median {np.median(np.abs(r)):.3f} m, 95 % {np.percentile(np.abs(r), 95):.2f} m; gaps {np.mean(b == 0):.0%}", flush=True)
+    return out
+
+
+def onto(road, walls_of, line, models, log=print):
+    """For a circuit model that is not exact: where a place of our map lies in it. Along the lap the two are matched by position and direction, sideways the
+    middle between the walls is put on the middle between the walls. Distances between cars stay true; the walls of the model may be some metres off.
+    ``walls_of`` = (places, left, right) of our map; ``line`` = the model's lap in x, y, z. Returns place(s, d), height(s)."""
+    from . import street_export, street_map
+    from .transform import fit_loops
+    flat = np.column_stack([line[:, 0], -line[:, 2], line[:, 1]])                # z up, not mirrored
+    tf, _, _ = fit_loops(road.line[:, :2], flat[:, :2], n=2000)
+    step = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([flat, flat[:1]])[:, :2], axis=0).T))]
+    length = step[-1]
+    grid = np.arange(0, length, 1.0)
+    q = np.column_stack([np.interp(grid, step, np.r_[flat[:, k], flat[0, k]]) for k in range(3)])
+    soft = np.column_stack([gaussian_filter1d(q[:, k], 3, mode="wrap") for k in range(3)])
+    th = np.arctan2(*(np.roll(soft, -1, 0) - np.roll(soft, 1, 0))[:, [1, 0]].T)
+    s = np.arange(0, road.length, 5.0)
+    p = tf.apply(np.column_stack([np.interp(s, road.arc, road.line[:len(road.arc), k]) for k in range(2)]))
+    hp = np.arctan2(*(np.roll(p, -1, 0) - np.roll(p, 1, 0))[:, [1, 0]].T)
+    guess = s * length / road.length 
+    near = cKDTree(soft[:, :2])
+    u = np.zeros(len(s))
+    for i in range(len(s)):
+        k = np.array(near.query_ball_point(p[i], 45))
+        turn = (th[k] - hp[i] + np.pi) % (2 * np.pi) - np.pi
+        k, turn = k[np.abs(turn) < 2], turn[np.abs(turn) < 2]
+        cost = np.sum((soft[k, :2] - p[i]) ** 2, 1) / 6 ** 2 + (turn / .12) ** 2
+        u[i] = grid[k[np.argmin(cost)]]
+    off = (u - guess + length / 2) % length - length / 2
+    off = gaussian_filter1d(median_filter(off, 9, mode="wrap"), 4, mode="wrap")
+    u = guess + off
+    model = street_map.Road(soft, length, np.zeros(len(soft)), np.full(len(soft), 9.0), np.full(len(soft), 9.0))
+    rng, tree, pts = np.random.default_rng(0), cKDTree(soft[:, :2]), []
+    for k in models:                                                            # points on everything upright near the road
+        for m in k["mesh"]:
+            if not m["render"] or re.search("Tree|Grass|Flag", k["mat"][m["mat"]]["shader"]):
+                continue
+            t = m["pos"][m["idx"].reshape(-1, 3)]
+            n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+            area = np.linalg.norm(n, axis=1) / 2
+            t, area = t[(np.abs(n[:, 1]) < .5 * area * 2)], area[(np.abs(n[:, 1]) < .5 * area * 2)]
+            c = t.mean(1)
+            w = tree.query(np.column_stack([c[:, 0], -c[:, 2]]))[0] < 25
+            t, area = t[w], area[w]
+            many = np.minimum(np.ceil(area * 4), 400).astype(int)
+            t = np.repeat(t, many, axis=0)
+            if len(t):
+                a, b = np.sqrt(rng.random(len(t)))[:, None], rng.random(len(t))[:, None]
+                x = (1 - a) * t[:, 0] + a * (1 - b) * t[:, 1] + a * b * t[:, 2]
+                pts.append(np.column_stack([x[:, 0], -x[:, 2], x[:, 1]]))
+    g, left, right = street_export.walls(model, np.vstack(pts))
+    G, L0, R0 = walls_of
+    at = lambda v, x, per: np.interp(x % per, np.arange(len(v)) * per / len(v), v, period=per)  # noqa: E731
+    a, b = (at(v, s, road.length) for v in (L0, R0))
+    c, d = (at(v, u, length) for v in (left, right))
+    sides = np.column_stack([c - a, d - b])
+    shift = np.where(np.isfinite(sides).all(1), sides.mean(1), np.where(np.isfinite(sides[:, 0]), sides[:, 0], sides[:, 1]))
+    log("walls known in both on both sides at %.0f %% of the lap; road there wider in the model by %.2f m (median), 10 %% to 90 %%: %s; shift %s" % (
+        100 * np.isfinite(sides).all(1).mean(), np.nanmedian(c - d - a + b), np.round(np.nanpercentile(c - d - a + b, [10, 90]), 2), np.round(np.nanpercentile(shift, [1, 50, 99]), 1)), flush=True)
+    good = np.isfinite(shift) & (np.abs(shift) < 7)
+    shift = gaussian_filter1d(median_filter(np.interp(s, s[good], shift[good], period=road.length), 7, mode="wrap"), 2.5, mode="wrap")
+    lo, hi = (np.where(np.isfinite(v), v, w) for v, w in ((d, -99), (c, 99)))
+
+    def place(S, D):
+        S = np.asarray(S, float) % road.length
+        x = guess_at(S) + np.interp(S, s, off, period=road.length)
+        D = np.clip(D + np.interp(S, s, shift, period=road.length), np.interp(S, s, lo, period=road.length) + 1.0, np.interp(S, s, hi, period=road.length) - 1.0)
+        i = x % length
+        e = np.column_stack([np.interp(i, grid, soft[:, k], period=length) for k in range(2)])
+        h = np.interp(i, grid, np.unwrap(th))
+        out = e + D[:, None] * np.column_stack([-np.sin(h), np.cos(h)])
+        return np.column_stack([out[:, 0], -out[:, 1]])
+
+    def guess_at(S):
+        return S * length / road.length
+    return place, lambda S: np.interp((guess_at(np.asarray(S) % road.length) + np.interp(np.asarray(S) % road.length, s, off, period=road.length)) % length, grid, q[:, 2], period=length)
+
+
+def save_cars(path, C, start, teams, **more):
+    n = max(len(c["x"]) for c in C.values())
+    A = np.zeros((len(C), n, 10), "<f4")
+    for i, c in enumerate(C.values()):
+        q = np.column_stack([c[k] for k in ("x", "y", "z", "yaw", "pitch", "roll", "v", "s", "d", "basis")])
+        A[i, :len(q)] = q
+        A[i, len(q):] = q[-1]
+    Path(path).with_suffix(".bin").write_bytes(A.tobytes())
+    Path(path).with_suffix(".json").write_text(json.dumps(dict(codes=list(C), frames=n, rate=RATE, start=start, end=[c["end"] for c in C.values()], teams=teams, **more)))
+
+
+def tv(path):
+    """The game's own trackside cameras: place, first and last point of the lap they show, widest and narrowest view."""
+    import configparser
+    q = configparser.ConfigParser(strict=False)
+    q.read_string(Path(path).read_text(errors="replace"))
+    f = lambda s, k, d=0: float(q[s].get(k, d))  # noqa: E731
+    return [dict(at=[float(v) for v in q[s]["POSITION"].split(",")], a=f(s, "IN_POINT"), b=f(s, "OUT_POINT"), wide=f(s, "MAX_FOV", 30), narrow=f(s, "MIN_FOV", 5)) for s in q.sections() if s.startswith("CAMERA_")]
