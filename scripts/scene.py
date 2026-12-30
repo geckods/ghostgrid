@@ -78,7 +78,12 @@ if not only or {"cars", "track"} & set(only):
             on = lambda s, d: place(*street_tie.apply(tie, np.minimum(s, road.length - 1e-6), np.asarray(d, float)))  # noqa: E731
             high = lambda s: height(street_tie.apply(tie, np.minimum(s, road.length - 1e-6), 0 * np.asarray(s, float))[0])  # noqa: E731
             walls = (w["s"], np.where(np.isfinite(w["left"]), w["left"], float(z["half"])), np.where(np.isfinite(w["right"]), w["right"], -float(z["half"])))
-        level = scene.surface(z["image"], float(z["cell"]), float(z["half"]), road, walls, on, high, ground, out)
+        image = z["image"]
+        if f["placed_by"] == "transform":                  # where the map is bent the road picture is bent, too: the model's own road stays there
+            r = np.abs(np.gradient(tie["along"], tie["grid"])) + np.abs(np.gradient(tie["side"], tie["grid"]))
+            bad = scene.maximum_filter1d((~tie["used"] & (r > .2)).astype(float), 7, mode="wrap")
+            image[np.interp(np.arange(len(image)) * float(z["cell"]), tie["grid"], bad) > .5] = 0
+        level = scene.surface(image, float(z["cell"]), float(z["half"]), road, walls, on, high, ground, out)
         ground = scene.Laid(level, ground)
         scene.under(models, level)
     if getattr(place, "beyond", None):
