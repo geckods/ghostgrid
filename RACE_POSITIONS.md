@@ -6,15 +6,14 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 30, 02:50 local (eighth pass). **Monaco and Austria are finished: see "Stopping decision". Only Azerbaijan is still running.**
+Written Dec 30, 05:50 local, end of the eighth pass. **Nothing is running. Three whole races are banked and committed; `NIGHT_STOP` says DONE (reason: "Stopping decision").**
 
-- **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`. All four are finished, drawn from the committed tables and looked at. The versions first watched are kept as `*_before.mp4`.
-- **Banked and committed:** `dataset/monaco_2026_street/` (J 0.6870), `dataset/austria_2026_street/` (J 0.6908), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
-- **Running (detached; each can be started again with `setsid nohup`, finished stretches are skipped):**
-  1. `scripts/street.py track azerbaijan` (`/tmp/az2.log`): Azerbaijan's pictures, about 5 min for 100 s of race, at t 3,100 of 5,990 at 02:44; stops at 05:15.
-  2. `work/az4.sh` (`/tmp/az4.log`): waits for 1, then second look (until 05:20), tables and commit (`AZBANKED`), what the cars behind see, tables and commit again (`AZ4DONE`, about 06:00).
-- **Next:** put Azerbaijan's whole-race numbers (`dataset/azerbaijan_2026_street/score.json`) into its section and the hill-climb log.
-- **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below); denser map points from the solved cameras (their distances were 25 % off).
+- **To look at:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`. All four are drawn from the tables and looked at. The versions first watched are kept as `*_before.mp4`.
+- **Banked:** `dataset/monaco_2026_street/` (J 0.6870), `dataset/austria_2026_street/` (J 0.6908), `dataset/azerbaijan_2026_street/` (J 0.5186), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
+- **What "placed" contains (counted in the final tables):** J counts measured and inferred places alike. Monaco without the red flag: 80.7 % measured, 6.7 % inferred, 12.6 % gap. Austria: 89.8 / 4.2 / 6.0 %. **Azerbaijan: 48.6 / 26.6 / 24.8 %**, so a third of its places are bridges between measured pictures (0.5 s long in the median, 12.2 s at most) or cars seen by another car. Every row says which in `basis`; use `basis = measured` where that matters.
+- **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
+- **If work goes on, in this order:** (1) Azerbaijan's three fast stretches with a denser map from ten laps; (2) a map for the camera that looks back (some 6,900 s of car-time in Azerbaijan alone); (3) Sao Paulo.
+- **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); Assetto Corsa itself (blocked, see below); denser map points from the solved cameras (their distances were 25 % off).
 
 ## See it: lap 1 as a film
 
@@ -213,6 +212,16 @@ Second look finished (1,014 of 1,014 stretches, 0 failed). Same pictures, same j
 |---|---|---|---|
 | 7 | first look `m1` | J 0.587 = 0.819 x 0.717 (2,724 checks) | J 0.571 = 0.819 x 0.697 (5,551) |
 | 8 | second look `r1` | J 0.595 = 0.850 x 0.700 (3,334) | J 0.582 = 0.850 x 0.685 (6,629) |
+
+Picture map, whole races (J by the same definition throughout):
+
+| pass | what changed | Monaco | Austria | Azerbaijan |
+|---|---|---|---|---|
+| 10-11 | clocks, height check beside the road | 0.6781 | 0.669 | 0.411 (trial) |
+| 12 | steady path along the road, tie of the frames, cars seen by the car behind, distances between cars | 0.6856 | 0.6897 | |
+| 13 | clocks from the speed channel first | no change | no change | 0.446 -> 0.514 (t 0-1,500) |
+| 14 | second look | **0.6870** | **0.6908** | 0.537 -> 0.590 (t 0-200); whole race 0.5155 |
+| 14 | cars seen by the car behind, distances, for Azerbaijan too | | | **0.5186** |
 
 **Stopping decision for the paint method: stop.** A complete second look at every picture moved J by +0.007 to +0.011, less than its standard error
 on lap 1 (0.02). It places more pictures, not better ones. The picture map (next section) replaces it as the thing to improve.
@@ -462,7 +471,7 @@ Whole races with it:
 |---|---|---|---|---|---|
 | Monaco | 0.6856 | **0.6870** | 0.874 | 0.786 | 10.1 s |
 | Austria | 0.6897 | **0.6908** | 0.944 | 0.732 | **15.4 s** |
-| Azerbaijan | (trial 0.411) | **0.5155** | 0.747 | 0.690 | 33.1 s |
+| Azerbaijan | (trial 0.411) | **0.5186** | 0.752 | 0.690 | 26.5 s |
 
 **A side effect at the start, found in the film and corrected.** With better pictures from 1.3 s on, a doubtful one at 0.7 s dropped out, and HAM had no place from the lights to 1.2 s: more than the 1 s a table may bridge. The grid place is measured, though,
 and nobody moves in the first 0.25 s after the lights. Tables now use that (`inferred`). 19 of 22 Monaco cars have a place from the lights on, STR from 1.2 s; ANT and BOR show no usable picture there.
@@ -476,11 +485,11 @@ Tried without gain: evening out the contrast before matching; more map points co
 
 | | Azerbaijan | Monaco | Austria |
 |---|---|---|---|
-| J | **0.5155** (trial 0.411) | 0.6870 | 0.6908 |
-| placed | 0.747 | 0.874 | 0.944 |
+| J | **0.5186** (trial 0.411) | 0.6870 | 0.6908 |
+| placed | 0.752 | 0.874 | 0.944 |
 | within 0.5 m (checks) | 0.690 (5,059) | 0.786 (13,100) | 0.732 (22,075) |
 | straight ahead, 6 to 22 m: median, within 0.5 m | 0.20 m, 0.862 | 0.14 m, 0.924 | 0.17 m, 0.867 |
-| cars in each other | 33.1 s (8.8 % of the time side by side) | 10.1 s (2.3 %) | 15.4 s (2.4 %) |
+| cars in each other | 26.5 s (7.4 % of the time side by side) | 10.1 s (2.3 %) | 15.4 s (2.4 %) |
 | starting grid: cars, spacing (rule: 8 m), scatter | 15, 7.95 m, 2.1 m | 19, 7.97 m, 0.5 m | 17, 8.01 m, 1.5 m |
 
 | situation | car-seconds | measured | inferred | gap | checks | median | within 0.5 m |
@@ -489,14 +498,14 @@ Tried without gain: evening out the contrast before matching; more map points co
 | safety car | 20,875 | 52 % | 25 % | 23 % | 202 | 0.44 m | 54 % |
 | pit lane | 684 | 5 % | 5 % | 90 % | 0 |  |  |
 | standing on the track | 10 | 45 % | 16 % | 38 % | 0 |  |  |
-| side by side (under 5.3 m along) | 1,249 | 36 % | 17 % | 47 % | 542 | 0.25 m | 71 % |
-| close behind (under 15 m) | 3,551 | 57 % | 23 % | 20 % | 956 | 0.25 m | 74 % |
-| alone (nobody within 60 m) | 40,262 | 48 % | 29 % | 23 % | 0 |  |  |
-| other traffic | 46,073 | 48 % | 24 % | 27 % | 1,722 | 0.31 m | 66 % |
+| side by side (under 5.3 m along) | 1,192 | 34 % | 18 % | 48 % | 542 | 0.25 m | 71 % |
+| close behind (under 15 m) | 3,650 | 57 % | 23 % | 20 % | 954 | 0.25 m | 74 % |
+| alone (nobody within 60 m) | 40,229 | 48 % | 29 % | 23 % | 0 |  |  |
+| other traffic | 46,063 | 48 % | 26 % | 26 % | 1,724 | 0.31 m | 66 % |
 
-Why samples have no place: another camera (graphics, not recognised as a kind) 36 %, forward picture not recognised 33 %, recognised, but out of line with its neighbours 26 %, camera looking back 5 %. Seen by the car behind: 104 s.
+Why samples have no place: another camera (graphics, not recognised as a kind) 35 %, forward picture not recognised 34 %, recognised, but out of line with its neighbours 26 %, camera looking back 5 %. Seen by the car behind: 622 s.
 Looked at: for long stretches the only picture is from a camera that looks **back** (PIA 500-3,000 s, OCO 4,800-5,989, LAW 650-1,600, LEC 350-1,000, HAD 5,100-5,750, HUL 2,600-3,050, VER 2,900-3,200, ALB 3,050-3,300)
-or from a low camera in the **nose** (SAI 850-1,550). Neither is used: the first gave 1.27 m of error in Monaco, the second has not been tried. That is some 7,400 s of car-time, and the names "not recognised as a kind" and "looking back" above both contain it.
+or from a low camera in the **nose** (SAI 850-1,550). Neither is used: the first gave 1.27 m of error in Monaco, the second has not been tried. That is some 7,600 s of car-time, and the names "not recognised as a kind" and "looking back" above both contain it.
 
 **Not solved here:** the pit lane has no map of its own (Monaco's needed nine stops picked by hand), so stops are gaps. The lap's length is not confirmed against an outside source. Few checks exist under the safety car.
 What would help most: a denser map of the three fast stretches, from ten laps instead of five.
@@ -550,7 +559,11 @@ What is left has reasons this method cannot remove:
 - *Checks beyond 0.5 m* (21 %, 27 %): straight ahead at 6 to 22 m, where the judge itself is good, only 8 % and 13 % are. The rest is cars seen from the side, cut off or far away, where the judge is the weaker of the two.
 - *A lap's own repeatability* sideways is 1 cm (Monaco) and 5 cm (Austria), see Pass 12.
 
-Better would need something new: the original videos at higher quality, or a trained detector of car outlines as the judge.
+**Stop for tonight for Azerbaijan** at 0.5186, for another reason: it would still gain (25 % is not placed), but the next step, a denser map and all fast stretches again, takes hours and does not fit before 06:30.
+
+**`NIGHT_STOP` = DONE**, written Dec 30 before the 06:30 deadline: two races no longer move, and nothing that would move the third fits into the time left. It does not mean that Azerbaijan is as good as it can get.
+
+Better for the first two would need something new: the original videos at higher quality, or a trained detector of car outlines as the judge.
 
 ## Which camera views the method has been checked against
 
@@ -566,6 +579,7 @@ Better would need something new: the original videos at higher quality, or a tra
 The recogniser, tested on cars it had not learned from: forward 308 of 308, rear 144 of 145, helmet 45 of 80 (most of the others were called
 rear before I added a stricter limit; 10 stayed unknown). On 96 random moments of the season compilation, all 59 it called forward were
 forward. It refused 37, about 12 of which were forward views with overlays or smoke: they are lost, not wrong.
+**In Azerbaijan it did worse:** it called 87 % of the pictures looking back "unknown" instead of "rear". No place comes from that, only the reason in the table is less exact.
 
 ## Monaco: walls instead of paint
 
