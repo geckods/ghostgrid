@@ -11,10 +11,11 @@ from . import fetch, monaco, street_map
 class Circuit:
     def __init__(self, name):
         self.name, self.work = name, fetch.DATA_ROOT / "multi" / name / "map3d"
-        self._feed = {}
+        self._feed, self.top = {}, {}                    # top: car -> number of its lens in street.LENSES when it is not the usual one
         if name == "monaco":
             self.key, self.video, self._lights, self.lights_t = monaco.KEY, monaco.VIDEO, monaco.lights(), monaco.LIGHTS_T
             self.codes, self.main, self.laps = monaco.CARS, "HAM31", ("HAM31", "OCO11", "HAD64", "ALO26", "HUL14")
+            self.top = {"GAS": 5}
             self.spans = ((0, 5520), (7870, 8800))      # racing; between them the race was stopped
         elif name == "austria":
             from . import channels, race

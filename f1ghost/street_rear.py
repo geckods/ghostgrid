@@ -16,7 +16,7 @@ class Rear(street_sfm.Laps):
         self.circuit, self.road = circuit, street_map.Road.load(circuit.work / "road.npz")
         self.L, self.back, self.horizon, self.pitch = self.road.length, True, 373.0, -.01
         self.c, self.thin, self.trust = SimpleNamespace(line=self.road.line), True, (4., 1.2, .3, 1.2)
-        self.lens = {n: (724.0, 640.5, 359.7, -.157) if n[:3] in ("GAS", "COL") else (870.0, 640.5, 359.7, -.095) for n in self.names}
+        self.lens = {n: (905.0, 640.5, 359.7, -.25) if n[:3] in ("GAS", "COL") else (1090.0, 640.5, 359.7, -.12) for n in self.names}
         if drift is not None:
             self.offset = {n: drift for n in self.names}
 
@@ -90,12 +90,28 @@ def build(q, log=print):
     log(f"walls clear on both sides at {both.mean():.0%} of the lap; there left and right disagree by {np.median(np.abs(T[both, 1] - T[both, 3])):.2f} m (median)", flush=True)
     v, n = np.sum(w * T[:, [1, 3]], 1), w.sum(1)
     move = gaussian_filter1d(v, 1.5, mode="wrap") / np.maximum(gaussian_filter1d(n, 1.5, mode="wrap"), 1e-6)
-    np.savez(q.work / "shift.npz", raw=T, move=move)
+    # a camera's height over the road is fixed: what all laps show too high or too low at a place is drift of the map
+    C, name = zip(*((-(g := im.cam_from_world()).rotation.matrix().T @ g.translation + org, im.name.split("/")[0]) for im in rec.images.values() if im.has_pose))
+    sc, _, hc = road.project(np.array(C))
+    name = np.array(name)
+    for n in q.names:
+        hc[name == n] -= np.median(hc[name == n])
+    lift, apart = np.zeros(len(T)), np.full(len(T), np.nan)
+    for i, a in enumerate(T[:, 0]):
+        near = np.abs((sc - a + L / 2) % L - L / 2) < 8
+        m = [np.median(hc[near & (name == n)]) for n in q.names if (near & (name == n)).any()]
+        lift[i] = -np.median(m) if m else np.nan
+        apart[i] = np.median(np.abs(np.array(m) + lift[i])) if len(m) > 2 else np.nan
+    good = np.isfinite(lift)
+    lift = gaussian_filter1d(np.interp(T[:, 0], T[good, 0], lift[good], period=L), .7, mode="wrap")
+    log(f"height drift removed: {np.median(np.abs(lift)):.2f} m (median), the laps agree on it to {np.nanmedian(apart):.3f} m", flush=True)
+    np.savez(q.work / "shift.npz", raw=T, move=move, lift=lift)
 
     def moved(X):
         s, d, _ = road.project(X)
         h = road.heading(s)
-        return X + np.interp(s, T[:, 0], move, period=L)[:, None] * np.column_stack([-np.sin(h), np.cos(h), 0 * h])
+        at = lambda v: np.interp(s, T[:, 0], v, period=L)  # noqa: E731
+        return X + np.column_stack([-np.sin(h) * at(move), np.cos(h) * at(move), at(lift)])
     ids = sorted(P3)
     X = dict(zip(ids, moved(np.array([P3[i] for i in ids]))))
     F = {n: dict(np.load(q.work / f"{n}.npz")) for n in q.names}

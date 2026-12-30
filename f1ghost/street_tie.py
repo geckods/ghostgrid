@@ -14,11 +14,12 @@ STEP = 5.0
 
 def paint(path):
     """Time, lap distance, sideways place, basis of the paint method's table."""
-    out = {k: [] for k in ("t_s", "s_m", "lateral_offset_m", "basis")}
+    out = {k: [] for k in ("t_s", "s_m", "lateral_offset_m", "lateral_basis")}
     with (lzma.open(path, "rt") if str(path).endswith("xz") else open(path)) as f:
         for r in csv.DictReader(f):
             for k in out:
                 out[k].append(r[k])
+    out["basis"] = out.pop("lateral_basis")
     return {k: np.array(v) if k == "basis" else np.array([float(x or "nan") for x in v]) for k, v in out.items()}
 
 

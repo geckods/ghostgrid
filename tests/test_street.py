@@ -52,6 +52,22 @@ class Street(unittest.TestCase):
         ok = street_sfm.plausible(y, np.array([400.0, 301.0, 85.0]), 3.0, True)
         self.assertEqual(ok.tolist(), [True, False, True])
 
+    def test_files_are_read_as_they_are_written(self):
+        """The detector's list has the feed's gap between time and distance; the paint tables call the basis lateral_basis."""
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from f1ghost import street_check, street_tie
+        with tempfile.TemporaryDirectory() as d:
+            net, table = Path(d) / "net.json", Path(d) / "ALB.csv"
+            net.write_text(json.dumps([["ALB", "ALO", 1619.0, 29.0, 15.6, -1.5, 50.7, 1472.0, 1603.0, 240.1]]))
+            self.assertEqual(list(street_check.sighted(net, ["ALB", "ALO"])), [(0, 1619.0, 15.6, -1.5)])
+            table.write_text("t_s,lap,s_m,lateral_offset_m,lateral_basis\n0.1,1,4076.5,-5.38,measured\n0.2,1,4077.5,,gap\n")
+            got = street_tie.paint(table)
+            self.assertEqual(list(got["basis"]), ["measured", "gap"])
+            self.assertAlmostEqual(got["lateral_offset_m"][0], -5.38)
+
     def test_tie_finds_the_line(self):
         rng, L, F = np.random.default_rng(1), 1000.0, 990.0
         dist, d = rng.uniform(0, 5000, 20000), rng.normal(0, 1, 20000)

@@ -10,7 +10,7 @@ from . import street_map
 from .onboard_merge import CAMERA_LEFT
 from .sightings import REAR
 
-FAR, LEFT, ALONG = .994, .905, .6          # detector rows to the true focal length and a 1.90 m wide car
+FAR, LEFT, ALONG = .994, .965, .6          # detector rows to the true focal length and a 1.90 m wide car (the same fit in Monaco and Austria)
 
 
 def read(path):
@@ -26,8 +26,8 @@ def sighted(path, names):
     """(watching car, t, metres ahead, metres left) of a file of ``netcars.py``: a stretch of one car, or the list of a whole race."""
     if path.suffix == ".json":
         for r in json.loads(path.read_text()):
-            if r[0] in names:
-                yield names.index(r[0]), *map(float, r[3:6])
+            if r[0] in names:                           # watcher, car ahead by the feed, t, feed gap, metres ahead, metres left, ...
+                yield names.index(r[0]), float(r[2]), float(r[4]), float(r[5])
     elif path.stem[:3] in names:
         for r in np.load(path)["rows"]:
             yield names.index(path.stem[:3]), *map(float, r[1:4])

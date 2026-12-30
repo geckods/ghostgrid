@@ -322,7 +322,7 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print, visit
                 ahead.append(readers.submit(read, jobs[n + 5]))
             rows = []
             for first, g, at, s in passes:
-                shift, lens = None, 0
+                shift, lens = None, circuit.top.get(job[0], 0)
                 for q in range(0, len(g), 12):
                     e = min(len(g), q + 12)
                     x, d, v = net(even(g[q:e]))
@@ -345,7 +345,7 @@ def track(circuit, patch, folder, windows, codes=None, step=10, log=print, visit
                                 A.append(xy[miss[k]][o[good]] + .5)
                                 B.append(X[good])
                             A, B = np.vstack(A), np.vstack(B)
-                            z = street.solve_any(A, B, lens) if len(A) >= 25 else None
+                            z = street.solve_any(A, B, lens, (circuit.top.get(job[0], 0), 1, 2)) if len(A) >= 25 else None
                             return None if z is None else (*z[:2], len(np.unique(A[z[2]], axis=0)), len(A), z[3])
                         for k, z in zip(miss, pool.map(one, range(len(miss)))):
                             if z is not None and z[2] >= 25:

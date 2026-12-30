@@ -58,6 +58,7 @@ def load(folder, code):
     if not parts:
         return None
     r = np.vstack(parts)
+    r[r[:, 18] == 5, 18] = 0                            # a car's own lens above the driver is still the top camera
     return r[np.unique(np.round(r[:, 0], 3), return_index=True)[1]]
 
 
