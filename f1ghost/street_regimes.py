@@ -1,36 +1,71 @@
 """Edge cases of a race on the finished tables of ``street_export.py``: how much is placed, and how well an independent detector agrees."""
-import json
-
 import numpy as np
 
-from . import fetch, monaco, street_check
-from .session import epoch
+from . import fetch, street_check
+from .session import Session, epoch
 
 LONG, WIDE = 5.3, 1.9                       # m, a 2026 car
-ORDER = ("start", "restart", "safety_car", "pit_lane", "stopped", "side_by_side", "close_behind", "lone", "other_traffic")
-ZERO = epoch("2026-06-07T14:20:02+00:00") - 4610.0
+STOPPED_RACE = "stopped_race"
+ORDER = ("start", "restart", "safety_car", "virtual_safety_car", "pit_lane", "stopped", "side_by_side", "close_behind", "lone", "other_traffic")
 
 
-def _feed(name):
-    return json.loads((fetch.DATA_ROOT / "cache" / f"{name}?session_key={monaco.KEY}.json").read_text())
-
-
-def pits():
+def pits(key):
     """{car: [(in, out)]} in seconds. The feed's date is the pit exit."""
-    names = {d["driver_number"]: d["name_acronym"] for d in _feed("drivers")}
-    out = {}
-    for p in _feed("pit"):
+    session, out = Session(key), {}
+    names = {d["driver_number"]: d["name_acronym"] for d in session.drivers}
+    for p in fetch.load(key, "pit"):
         if p.get("lane_duration"):
-            t = epoch(p["date"]) - ZERO
+            t = epoch(p["date"]) - session.t0
             out.setdefault(names[p["driver_number"]], []).append((t - p["lane_duration"], t))
     return out
 
 
-def label(tabs, length, end=5515.0):
-    """{car: regime of every sample}; ``tabs`` = {car: columns of street_check.read}. Red-flag time and time after the flag get "stopped_race"."""
+def from_feed(key):
+    """{event: [[from, to]]} as race control announced it: safety car (until the leader's next lap after "in this lap"), virtual safety car (until
+    15 s after "ending"), race stopped (until the session is started again; the cars then still have a lap behind the safety car to do)."""
+    session, out, open_ = Session(key), dict(safety_car=[], virtual_safety_car=[], stopped_race=[]), {}
+    starts, best = [], 0                                    # moments at which somebody begins a lap no one has begun before
+    for t, k in sorted((session.lap_start(n, k), k) for n in session.laps for k in session.laps[n] if session.lap_start(n, k) is not None):
+        if k > best:
+            starts.append(t)
+            best = k
+    last = max(starts) + 600
+
+    def close(e, t):
+        if e in open_:
+            out[e].append([round(open_.pop(e), 1), round(t, 1)])
+    for m in sorted(fetch.load(key, "race_control"), key=lambda m: m["date"]):
+        t, text = epoch(m["date"]) - session.t0, m["message"].upper()
+        if t <= 0:
+            continue
+        if m["category"] == "SafetyCar":
+            e = "virtual_safety_car" if "VSC" in text or "VIRTUAL" in text else "safety_car"
+            if "DEPLOYED" in text:
+                open_.setdefault(e, t)
+            elif "ENDING" in text:
+                close(e, t + 15)
+            elif "IN THIS LAP" in text:
+                close(e, min([x for x in starts if x > t], default=t))
+        elif "SESSION ABORTED" in text or m.get("flag") == "RED":
+            close("safety_car", t), close("virtual_safety_car", t)
+            open_.setdefault("stopped_race", t)
+        elif "SESSION STARTED" in text or "SESSION RESUMED" in text:
+            close("stopped_race", t)
+    for e in list(open_):
+        close(e, last)
+    return {k: v for k, v in out.items() if v}
+
+
+def events(circuit):
+    """The race's events: from race control, replaced by what the session file gives (times read from the videos are better)."""
+    return dict(start=[[-10, 30]]) | from_feed(circuit.key) | circuit.facts.get("events", {})
+
+
+def label(tabs, length, lane, event):
+    """{car: situation of every sample}; ``tabs`` = {car: columns of street_check.read}, ``lane`` from ``pits``, ``event`` from ``events``."""
     n = max(len(v["t_s"]) for v in tabs.values())
     S = np.array([np.r_[v["dist_m"], np.full(n - len(v["dist_m"]), np.nan)] for v in tabs.values()])
-    lane, out = pits(), {}
+    out = {}
     for i, (c, v) in enumerate(tabs.items()):
         m, t = len(v["t_s"]), v["t_s"]
         gap = (S[:, :m] - S[i, :m] + length / 2) % length - length / 2
@@ -41,22 +76,27 @@ def label(tabs, length, end=5515.0):
         g[ahead < 15] = "close_behind"
         g[near < LONG] = "side_by_side"
         w = np.interp(t, t[5:-5], (v["dist_m"][10:] - v["dist_m"][:-10])) if m > 20 else np.zeros(m)
-        g[(t >= 4610) & (t < 5250) | (t >= 5286) & (t < end)] = "safety_car"
+
+        def during(e):
+            return np.any([(t >= a) & (t < b) for a, b in event.get(e, [])] or [np.zeros(m, bool)], 0)
+        for e in ("virtual_safety_car", "safety_car"):
+            g[during(e)] = e
         g[(np.abs(w) < 1.0) & (t > 5)] = "stopped"
-        g[t < 30] = "start"
-        g[(t > 7870) & (t < 7905)] = "restart"
+        g[during("start")] = "start"
+        g[during("restart")] = "restart"
         for a, b in lane.get(c, []):
             g[(t > a) & (t < b)] = "pit_lane"
-        g[(t >= end) & (t < 7870)] = "stopped_race"
+        g[during(STOPPED_RACE)] = STOPPED_RACE
         out[c] = g
     return out
 
 
-def report(tabs, regimes, e, names):
-    """{regime: numbers}; ``e``, ``names`` from ``street_check.checks``."""
+def report(tabs, regimes, e, names, whole=None):
+    """{situation: numbers}; ``e``, ``names`` from ``street_check.checks``; ``whole``: labels from t = 0 on, where ``tabs`` holds only a part."""
+    whole = whole or regimes
     basis, reg = np.concatenate([v["basis"] for v in tabs.values()]), np.concatenate([regimes[c] for c in tabs])
     k = np.minimum(np.round(e[:, 0] * 10).astype(int), 10 ** 9)
-    at = np.array([regimes[names[int(w)]][min(i, len(regimes[names[int(w)]]) - 1)] for w, i in zip(e[:, 6], k)], object)
+    at = np.array([whole[names[int(w)]][min(i, len(whole[names[int(w)]]) - 1)] for w, i in zip(e[:, 6], k)], object)
     out = {}
     for r in ORDER:
         w = reg == r
@@ -65,4 +105,4 @@ def report(tabs, regimes, e, names):
     return out
 
 
-__all__ = ["pits", "label", "report"]
+__all__ = ["pits", "events", "from_feed", "label", "report"]

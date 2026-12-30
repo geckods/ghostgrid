@@ -1,37 +1,53 @@
-"""What the picture map needs to know of a race: videos, clock, a rough place of every car, the feed's centre line."""
+"""One session as the picture map needs it: videos, clock, a rough place of every car, the feed's centre line. Everything that belongs to one
+circuit or one session is in ``sessions/<name>.json``; the method's own numbers are in the modules that use them."""
 import json
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
-from . import fetch, monaco, street_map
+from . import fetch, rough_place
+
+ROOT = Path(__file__).resolve().parents[1]
+SESSIONS = ROOT / "sessions"
+
+
+def names():
+    return sorted(p.stem for p in SESSIONS.glob("*.json"))
+
+
+def data(path):
+    """A file named in a session file: absolute, in the repository (dataset/...), or in the data folder."""
+    p = Path(path)
+    return p if p.is_absolute() else ROOT / p if p.parts[0] == "dataset" else fetch.DATA_ROOT / p
 
 
 class Circuit:
     def __init__(self, name):
-        self.name, self.work = name, fetch.DATA_ROOT / "multi" / name / "map3d"
-        self._feed, self.top = {}, {}                    # top: car -> number of its lens in street.LENSES when it is not the usual one
-        if name == "monaco":
-            self.key, self.video, self._lights, self.lights_t = monaco.KEY, monaco.VIDEO, monaco.lights(), monaco.LIGHTS_T
-            self.codes, self.main, self.laps = monaco.CARS, "HAM31", ("HAM31", "OCO11", "HAD64", "ALO26", "HUL14")
-            self.top = {"GAS": 5, **dict.fromkeys(("ANT", "BOT", "NOR", "PIA", "RUS"), 7)}
-            self.spans = ((0, 5520), (7870, 8800))      # racing; between them the race was stopped
-        elif name == "austria":
-            from . import channels, race
-            self.key, self.video, self.lights_t = 11315, channels.SOURCE, channels.LIGHTS_T
-            self._lights = json.loads((channels.WORK / "lights.json").read_text())
-            self.codes, self.main, self.laps = race.CARS, "ALO35", ("ALO35", "LAW17", "PIA50", "LEC66", "GAS33")
-            self.top = dict.fromkeys(("ANT", "NOR", "PIA", "RUS", "STR", "VER"), 6)     # 735 to 741 px each, the others 718
-            self.spans = ((0, 5300),)
-        else:
-            raise ValueError(name)
+        p = SESSIONS / f"{name}.json"
+        if not p.exists():
+            raise ValueError(f"no session file {p}; there are: {', '.join(names())}")
+        self.facts = f = json.loads(p.read_text())
+        self.name, self.key, self.work = name, f["session_key"], fetch.DATA_ROOT / "multi" / name / "map3d"
+        self.video, self.codes, self.fps = data(f["video"]), tuple(f["cars"]), f.get("frames_per_s", 50)
+        self.lights_t = f["lights"]["t_s"]
+        self.main, self.laps = f["map"]["main"], tuple(f["map"]["laps"])
+        self.top = f.get("lenses", {})                   # car -> number of its lens in street.LENSES when it is not the usual one
+        self.spans = tuple(tuple(x) for x in f["spans_s"])      # when cars are driving
+        self.net = data(f["sightings"]) if f.get("sightings") else self.work.parent / "net"
+        self._feed = {}
+
+    @property
+    @lru_cache(None)
+    def _lights(self):
+        return json.loads(data(self.facts["lights"]["file"]).read_text())
 
     @property
     @lru_cache(None)
     def line(self):
         p = self.work / "feed_line.npz"
         if not p.exists():
+            from . import street_map
             line, tr = street_map.feed_line(self.key)
             self.work.mkdir(parents=True, exist_ok=True)
             np.savez(p, line=line, length=tr.length)
@@ -44,10 +60,10 @@ class Circuit:
         return float(np.load(self.work / "feed_line.npz")["length"])
 
     def frame(self, code, t):
-        return self._lights[code] + (np.asarray(t, float) - self.lights_t) * 50
+        return self._lights[code] + (np.asarray(t, float) - self.lights_t) * self.fps
 
     def time(self, code, frame):
-        return (np.asarray(frame, float) - self._lights[code]) / 50 + self.lights_t
+        return (np.asarray(frame, float) - self._lights[code]) / self.fps + self.lights_t
 
     @property
     def clock(self):
@@ -57,12 +73,7 @@ class Circuit:
 
     def _place(self, code):
         if code not in self._feed:
-            if self.name == "monaco":
-                from .session import Session
-                self._feed[code] = monaco.Place(Session(self.key), code, self.length)
-            else:
-                from . import race
-                self._feed[code] = race.Feed(self.key, code, race.race_map(self.key))
+            self._feed[code] = rough_place.KINDS[self.facts["rough_place"]](self, code)
         return self._feed[code]
 
     def place(self, code, t):
@@ -78,4 +89,4 @@ class Circuit:
         return float(np.interp((k - 1) * self.length, s, t)), float(np.interp(k * self.length, s, t))
 
 
-__all__ = ["Circuit", "Path"]
+__all__ = ["Circuit", "names", "data"]

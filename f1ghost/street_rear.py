@@ -6,8 +6,6 @@ import numpy as np
 
 from . import street_map, street_patch, street_sfm, visual
 
-LAPS = ("GAS12", "SAI36", "HAD20", "COL28", "GAS30", "ANT3")
-
 
 class Rear(street_sfm.Laps):
     def __init__(self, circuit, laps, work, drift=None):
@@ -29,7 +27,7 @@ def extract(q, log=print):
     for n in todo:
         c, k = n[:3], int(n[3:])
         a, b = q.circuit.lap(c, k)
-        first, count = int(q.circuit.frame(c, a - 1.0)), int((b - a + 2.0) * 50)
+        first, count = int(q.circuit.frame(c, a - 1.0)), int((b - a + 2.0) * q.circuit.fps)
         s = q.circuit.place(c, q.circuit.time(c, first + np.arange(count))) * q.L / q.circuit.length
         keep, last, gap = [], -1e9, 2.5 if n == q.names[0] else 5.0
         for i in range(count):
@@ -145,4 +143,4 @@ def run(q, log=print):
     street_sfm.adjust(q, log, threads=9, rounds=((12, 4, 1.0, 3., False), (6, 3, 1.0, 1.5, "k"), (3, 2, 1.0, 1., "k")))
 
 
-__all__ = ["Rear", "LAPS", "run", "shift", "build"]
+__all__ = ["Rear", "run", "shift", "build"]

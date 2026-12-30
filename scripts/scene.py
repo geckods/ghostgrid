@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Files for the 3-D page of lap 1: scene.py <austria|monaco> <tables> <out>. Then: web/film.mjs, or open web/index.html through a small web server."""
+"""Files for the 3-D page of lap 1: scene.py <session> <tables> <out> (circuit model: "scene" in sessions/<name>.json). Then: web/film.mjs, or open web/index.html through a small web server."""
 import json
 import sys
 from pathlib import Path
@@ -32,20 +32,17 @@ def car_key(m, mat):
     return "body"
 
 
-if name == "austria":
-    from f1ghost import line_map
+f = c.facts["scene"]
+T = scene.AC / "tracks" / f["track"]
+files, spline, cams = f["files"], T / f["spline"], T / f["cameras"]
+if f["placed_by"] == "transform":                          # the model fits the feed's frame everywhere: one shift, turn and scale (scripts/ac_align.py)
+    from f1ghost.pipeline import load_track
     from f1ghost.session import output_dir
-    T = scene.AC / "tracks" / "ks_red_bull_ring"
-    files = ["ks_red_bull_ring.kn5"] + [f"{i}.kn5" for i in (1, 2, 3, 4, 6, 7, 8, 9, 100)]
-    lm = line_map.load(c.key)
+    track = load_track(c.key)
     q = json.loads((output_dir(c.key) / "ac_transform.json").read_text())
     k, R, off = q["scale"], np.array(q["rotation"]), np.array(q["translation"])
-    place = lambda s, d: k * lm.track.point_at(np.asarray(s) % lm.track.length, d) @ R.T + off  # noqa: E731
-    spline, cams, lap = T / "layout_gp" / "ai" / "fast_lane.ai", T / "layout_gp" / "data" / "cameras.ini", lm.track.length
-else:
-    T = scene.AC / "tracks" / "monaco_2020"
-    files = ["monaco_2020.kn5", "monacostartobjects.kn5", "monacophysics.kn5", "marshall.kn5"]
-    spline, cams = T / "ai" / "fast_lane.ai", T / "data" / "cameras.ini"
+    place = lambda s, d: k * track.point_at(np.asarray(s) % track.length, d) @ R.T + off  # noqa: E731
+    lap = track.length
 models = [kn5.load(T / f) for f in files] if not only or {"track", "cars"} & set(only) else []
 if not only or "track" in only:
     scene.pack(models, out, "track", lambda m, mat: "t" if m["render"] and mat["name"].upper() != "PHYSICS" and not m["name"].startswith("AC_") or "POBJECT" in m["name"] else None, cell=150.0)
@@ -54,7 +51,7 @@ if not only or "car" in only:
     scene.pack([kn5.load(SF / "Ferrari_SF15T_LOD_B.kn5")], out, "car_far", car_key)
 if not only or "cars" in only:
     line = ac_files.read_spline(spline)[1]
-    if name == "monaco":
+    if f["placed_by"] == "walls":                          # the model is metres off in places: between its own walls as between the measured ones
         from f1ghost.street_map import Road
         road, w = Road.load(c.work / "road.npz"), np.load(tables / "walls.npz")
         lap = road.length

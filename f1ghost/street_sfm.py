@@ -57,7 +57,7 @@ def extract(q, log=print):
         c, k, t0 = n[:3], int(n[3:]), time.time()
         a, b = q.c.lap(c, k)
         first = int(q.c.frame(c, a - 1.0))
-        count = int((b - a + 2.0) * 50)
+        count = int((b - a + 2.0) * q.c.fps)
         t = q.c.time(c, first + np.arange(count))
         s = q.c.place(c, t)
         keep, last, gap = np.zeros(count, bool), -1e9, 2.5 if n == q.names[0] else 5.0

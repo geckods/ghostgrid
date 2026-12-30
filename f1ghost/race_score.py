@@ -9,7 +9,7 @@ from . import race_solve as rs
 from .onboard_merge import CAMERA_LEFT
 from .sightings import FOLDER, REAR
 
-KEY = 11315
+KEY = race.KEY
 SEEN = .3                  # smoother weight above which a picture counts as having placed the car
 BULGE = .34                # m: a tyre's outer edge is seen at its rearmost point, this much nearer than the axle
 MAX_SD = .5                # m: more uncertain than this is not called measured

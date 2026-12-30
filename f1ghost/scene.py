@@ -158,9 +158,9 @@ def smooth(v, w, step, rounds=4, scale=1.0):
     return x
 
 
-def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="basis", tail=4.0, height=None, log=print):
+def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="basis", tail=45.0, height=None, log=print):
     """{car: arrays at RATE}: x, y, z, yaw, pitch, roll, speed, place along, basis (1 measured, 2 inferred, 0 gap, drawn as a ghost).
-    ``place(s, d)`` gives x, z in the model's world; ``height(s)`` a first guess of the road's height."""
+    Every car drives on for ``tail`` s after its lap, so that the leaders do not stop on the road. ``place(s, d)`` gives x, z in the model's world; ``height(s)`` a first guess of the road's height."""
     out = {}
     for code in codes:
         p = next(iter(Path(folder).glob(f"{code}.csv*")), None)

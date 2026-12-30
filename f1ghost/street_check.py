@@ -126,16 +126,24 @@ def summary(e):
                 bias_m=round(float(np.median(e[:, 3])), 3), pairs=len(np.unique(e[:, 6:8], axis=0))) if len(e) else dict(checks=0)
 
 
+def stretches(circuit, e):
+    """{name: rows inside} of the session file's named stretches, and ``elsewhere``."""
+    out = {k: (e[:, 1] > a) & (e[:, 1] < b) for k, (a, b) in circuit.facts.get("stretches_m", {}).items()}
+    return out | {"elsewhere": ~np.any(list(out.values()), 0)} if out else {}
+
+
+def straight(e):
+    """The checks that cannot be spoiled by a bend or by the camera's direction: the car seen 6 to 22 m straight ahead."""
+    return (np.abs(e[:, 5]) < 1) & (e[:, 4] > 6) & (e[:, 4] < 22)
+
+
 def report(circuit, folder, net, log=print):
     e, _ = checks(circuit, folder, net)
     log("all", json.dumps(summary(e)))
-    if (circuit.work / "tunnel" / "road.npz").exists():
-        k = (e[:, 1] > 1450) & (e[:, 1] < 1950)
-        log("tunnel", json.dumps(summary(e[k])))
-        log("elsewhere", json.dumps(summary(e[~k])))
-    near = (np.abs(e[:, 5]) < 1) & (e[:, 4] > 6) & (e[:, 4] < 22)
-    log("straight ahead, 6 to 22 m", json.dumps(summary(e[near])))
+    for name, k in stretches(circuit, e).items():
+        log(name, json.dumps(summary(e[k])))
+    log("straight ahead, 6 to 22 m", json.dumps(summary(e[straight(e)])))
     return e
 
 
-__all__ = ["checks", "clocks", "summary", "report"]
+__all__ = ["checks", "clocks", "summary", "stretches", "straight", "report"]

@@ -9,6 +9,7 @@ import numpy as np  # noqa: E402
 from matplotlib.animation import FFMpegWriter  # noqa: E402
 
 from .pipeline import load_timeline, load_track  # noqa: E402
+from .street_regimes import from_feed  # noqa: E402
 from .session import Session, output_dir  # noqa: E402
 from .timeline import crossing_time  # noqa: E402
 
@@ -118,7 +119,7 @@ def whole_race_png(race, path):
         placed.append(y)
         right.plot([lap, len(lead) + 1.5], [gap, y], color=colour, lw=0.6)
         right.text(len(lead) + 2, y, name, color=INK, fontsize=7.5, va="center")
-    for lo, hi in ((1772, 1944), (3821, 3869)) if race.session.key == 11315 else ():
+    for lo, hi in from_feed(race.session.key).get("virtual_safety_car", []):
         a, b = np.interp([lo, hi], lead, np.arange(1, len(lead) + 1))
         right.axvspan(a, b, color=GRID, zorder=0)
         right.text((a + b) / 2, -3, "VSC", ha="center", color=INK2, fontsize=8)
