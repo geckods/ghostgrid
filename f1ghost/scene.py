@@ -224,8 +224,45 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
     return out
 
 
+def _bends(p, step, soft=4.0):
+    """Direction and curvature of a closed line."""
+    p = np.column_stack([gaussian_filter1d(p[:, k], soft / step, mode="wrap") for k in range(2)])
+    d = np.roll(p, -1, 0) - np.roll(p, 1, 0)
+    h = np.arctan2(d[:, 1], d[:, 0])
+    return h, np.angle(np.exp(1j * (np.roll(h, -1) - np.roll(h, 1)))) / np.hypot(*d.T)
+
+
+def along(own, ds, other, dg, start, half=36.0, do=.5, curve=.006, turn=.1, strain=.12, passes=3):
+    """Metres to add to ``start`` (place on ``other`` of every point of ``own``) so that the bends of two drawings of one circuit lie on each other: the
+    cheapest path through all shifts, where curvature and direction should agree and the scale should change little. A slow drift of the direction is allowed: neither drawing is exact."""
+    (ha, ka), (hb, kb) = _bends(own, ds), _bends(other, dg)
+    o = np.arange(-half, half + do / 2, do)
+    i = np.round((start[:, None] + o) / dg).astype(int) % len(other)
+    robust = lambda x: x ** 2 / (1 + x ** 2 / 9)  # noqa: E731
+    base, e = robust((ka[:, None] - kb[i]) / curve), np.angle(np.exp(1j * (ha[:, None] - hb[i])))
+    m, w = base.shape
+    jump, more = np.arange(-3, 4), 0
+    price = (jump * do / ds / strain) ** 2 * ds / 10
+    for _ in range(passes):
+        cost, best, back = np.vstack([base + more] * 3), np.zeros(w), np.zeros((3 * m, w), int)       # three laps, the middle one counts: closed
+        for t in range(3 * m):
+            a = np.full((len(jump), w), np.inf)
+            for r, j in enumerate(jump):
+                a[r, max(j, 0):w + min(j, 0)] = best[max(-j, 0):w - max(j, 0)] + price[r]
+            k = a.argmin(0)
+            best, back[t] = a[k, np.arange(w)] + cost[t], jump[k]
+        k, way = int(best.argmin()), np.zeros(3 * m, int)
+        for t in range(3 * m - 1, -1, -1):
+            way[t] = k
+            k -= back[t, k]
+        way = way[m:2 * m]
+        x = e[np.arange(m), way]
+        more = robust((e - gaussian_filter1d(median_filter(x, int(150 / ds) | 1, mode="wrap"), 30 / ds, mode="wrap")[:, None]) / turn)
+    return gaussian_filter1d(o[way], 8 / ds, mode="wrap")
+
+
 def onto(road, walls_of, line, models, log=print):
-    """For a circuit model that is not exact: where a place of our map lies in it. Along the lap the two are matched by position and direction, sideways the
+    """For a circuit model that is not exact: where a place of our map lies in it. Along the lap the two are matched by position, then bend by bend (``along``), sideways the
     middle between the walls is put on the middle between the walls. Distances between cars stay true; the walls of the model may be some metres off.
     ``walls_of`` = (places, left, right) of our map; ``line`` = the model's lap in x, y, z. Returns place(s, d), height(s)."""
     from . import street_export, street_map
@@ -251,7 +288,12 @@ def onto(road, walls_of, line, models, log=print):
         cost = np.sum((soft[k, :2] - p[i]) ** 2, 1) / 6 ** 2 + (turn / .12) ** 2
         u[i] = grid[k[np.argmin(cost)]]
     off = (u - guess + length / 2) % length - length / 2
-    off = gaussian_filter1d(median_filter(off, 9, mode="wrap"), 4, mode="wrap")
+    off = gaussian_filter1d(median_filter(off, 9, mode="wrap"), 8, mode="wrap")     # right to some ten metres; the bends say the rest
+    fine = np.arange(0, road.length, 2.0)
+    own = np.column_stack([np.interp(fine, road.arc, road.line[:len(road.arc), k]) for k in range(2)])
+    more = along(own, 2.0, q[:, :2], 1.0, (fine * length / road.length + np.interp(fine, s, off, period=road.length)) % length)
+    off = off + np.interp(s, fine, more, period=road.length)
+    log("bends of the model against the measured ones: matched %.1f m (median), 90 %% %.1f m from the nearest place" % tuple(np.percentile(np.abs(more), [50, 90])), flush=True)
     u = guess + off
     model = street_map.Road(soft, length, np.zeros(len(soft)), np.full(len(soft), 9.0), np.full(len(soft), 9.0))
     rng, tree, pts = np.random.default_rng(0), cKDTree(soft[:, :2]), []

@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import street_merge, street_pairs, street_seen, street_tie, surface  # noqa: E402
+from f1ghost import scene, street_merge, street_pairs, street_seen, street_tie, surface  # noqa: E402
 
 
 class Surface(unittest.TestCase):
@@ -25,6 +25,21 @@ class Surface(unittest.TestCase):
         m = surface.median(laps, least=4)
         self.assertEqual(int(m[0, 0, 0]), 50)
         self.assertEqual(int(m[2, 0, 0]), 0)
+
+
+class Bends(unittest.TestCase):
+    def test_a_drawing_whose_bend_lies_too_early_is_matched_bend_by_bend(self):
+        t = np.linspace(0, 2 * np.pi, 20001)
+        r = 200 + 25 * np.cos(3 * t) + 25 * np.cos(9 * t)       # bends of a street: radius down to 11 m
+        p = np.column_stack([r * np.cos(t), r * np.sin(t)])
+        way = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+        L = way[-1]
+        n = int(L / 2)
+        s = np.arange(n) * L / n
+        at = lambda x: np.column_stack([np.interp(x % L, way, p[:, k]) for k in range(2)])  # noqa: E731
+        true = 9 * np.sin(2 * np.pi * s / L)               # the match one starts from is up to 9 m off
+        found = scene.along(at(s), L / n, at(np.arange(int(L)) * L / int(L)), L / int(L), (s - true) % L)
+        self.assertLess(np.percentile(np.abs(found - true), 95), 2.0)
 
 
 class Tie(unittest.TestCase):
