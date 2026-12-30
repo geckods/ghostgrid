@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Position of every car from a 3-D picture map of the circuit (walls, signs, houses, paint). What belongs to one session is in sessions/<name>.json
 (new one: scripts/session.py). Stages: map (build it), track (every picture of every car), tunnel and pit (denser maps of their own, only where the
-session file names them), rear (camera looking back; rejected, see RACE_POSITIONS.md), table (no graphics card). Then scripts/street_bank.py."""
+session file names them), watch (cars seen by cars: the independent
+check), rear (camera looking back; rejected, see RACE_POSITIONS.md), table (no graphics card). Then scripts/street_bank.py."""
 import argparse
 import json
 import sys
@@ -27,7 +28,7 @@ def patch(c, name, new, folder, windows, cars, **kw):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("map", "track", "tunnel", "rear", "pit", "table"))
+    p.add_argument("stage", choices=("map", "track", "tunnel", "pit", "watch", "rear", "table"))
     p.add_argument("session", choices=circuits.names())
     p.add_argument("--out", default="pose", help="folder name of the poses")
     p.add_argument("--windows", type=json.loads, help="[[from, to], ...] s; default: all of the session file's spans in stretches of 100 s")
@@ -44,6 +45,10 @@ if __name__ == "__main__":
     elif a.stage == "pit":
         v = street_patch.visits(c)
         patch(c, "pit", lambda: street_patch.pit(c, v), home / "pose_pit", a.windows or c.facts.get("pit", {}).get("windows_s", c.spans), a.cars, step=10, visits=v)
+    elif a.stage == "watch":                                # a sample of the race is enough: the start, then 40 s out of every 500
+        from f1ghost import netcars
+        spread = [(t, t + 40) for b, e in c.spans for t in range(int(b) + 200, int(e) - 40, 500)]
+        netcars.run(c.video, c._lights, c.lights_t, a.windows or [(c.spans[0][0], c.spans[0][0] + 60), *spread], c.net, a.cars or c.codes)
     elif a.stage == "rear":                                 # pictures of the camera that looks back, where the others found nothing
         front = home / a.out
         street.run(c, front.parent / (front.name + "_rear"), None, readers=a.readers, map_path=c.work / "rear" / "points.npz", back=True, jobs=street.empty(front))
