@@ -43,7 +43,7 @@ if f["placed_by"] == "transform":                          # the model fits the 
     k, R, off = q["scale"], np.array(q["rotation"]), np.array(q["translation"])
     place = lambda s, d: k * track.point_at(np.asarray(s) % track.length, d) @ R.T + off  # noqa: E731
     lap = track.length
-models = [kn5.load(T / f) for f in files] if not only or {"track", "cars"} & set(only) else []
+models = [kn5.load(T / f) for f in files] if not only or {"track", "cars", "game"} & set(only) else []
 
 
 def track_file():
@@ -53,7 +53,7 @@ def track_file():
 if not only or "car" in only:
     scene.pack([kn5.load(SF / "Ferrari_SF15T.kn5")], out, "car", car_key)
     scene.pack([kn5.load(SF / "Ferrari_SF15T_LOD_B.kn5")], out, "car_far", car_key)
-if not only or {"cars", "track"} & set(only):
+if not only or {"cars", "track", "game"} & set(only):
     line = ac_files.read_spline(spline)[1]
     if f["placed_by"] == "walls":                          # the model is metres off in places: between its own walls as between the measured ones
         from f1ghost.street_map import Road
@@ -90,6 +90,9 @@ if not only or {"cars", "track"} & set(only):
         place.beyond.clear()
     if not only or "track" in only:
         track_file()
+    if "game" in only:                                     # the same circuit for the game itself (scripts/ac_film.py)
+        from f1ghost import ac_film
+        ac_film.track(T, files, models, out, ac_film.GAME / "content/tracks" / (f["track"] + "_measured"))
     C = scene.cars(tables, c.codes, place, ground, lap=lap, height=height, lights=c.lights_t)
     if getattr(place, "beyond", None):                     # nothing is moved for it: the model is an older year's street, our place may be wrong too
         print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average([x for x, _ in place.beyond], weights=[n for _, n in place.beyond])), flush=True)

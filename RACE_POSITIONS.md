@@ -17,26 +17,34 @@ Written Dec 30, 05:50 local, end of the eighth pass. **Nothing is running. Three
 
 ## See it: lap 1 as a film
 
-**Asked for: the cars in Assetto Corsa, first lap recorded. That is blocked, and by one thing: Steam.** I made my own copy of the game (the installation was only read) and started it under Proton on
-a virtual screen. It starts and then ends with code 53, because `SteamAPI_Init()` finds no running Steam. This game only runs with Steam logged in to the account that owns it. No Steam is running on this
-machine for me, and I neither used someone else's login nor a stand-in for Steam. With a logged-in Steam on a desktop session it would be worth trying again; the positions are ready.
-
-**Instead: a three.js scene from the same game files**, i.e. the game's circuits, a Ferrari of the game as the car, sun and shadows, recorded at 1920 x 1080, 50 pictures a second.
+**The films are drawn by Assetto Corsa itself since Dec 30 (pass 9).** Before, a three.js page drew them from the same game files; those versions are kept as `*_threejs.mp4`.
 
 | file in `/home/hermes/tmp/f1-lapview/` | what |
 |---|---|
-| `lap1_austria.mp4` | lap 1, all 22 cars, trackside, chase and onboard views, 92 s |
-| `lap1_monaco.mp4` | the same for Monaco |
-| `side_by_side_austria_NOR.mp4`, `side_by_side_monaco_HAM.mp4` | left the real onboard video, right our reconstruction from the same camera, same moment |
+| `side_by_side_monaco_HAM.mp4`, `side_by_side_austria_NOR.mp4` | left the real onboard video, right the game from the same place on the car, same moment |
+| `lap1_austria.mp4`, `lap1_monaco.mp4` | lap 1, all 22 cars, trackside, chase, front, helicopter and onboard views |
 
-To fly around in it yourself: `node web/film.mjs /mnt/data/f1-ghost-pack/scene austria serve 8931`, then open `http://127.0.0.1:8931/?scene=austria` (or `monaco`).
+### How the places get into the game
+
+tables -> `scripts/scene.py` (places in the circuit model's world, as before) -> `f1ghost/ac_film.py` writes a **replay file** (`.acreplay`) -> the game plays it, `ac_app/f1film.lua` films it.
+
+- **The game moves nothing.** There is no physics and no driver: a replay is a list of places. One picture of the film (50 a second) is one row of the replay, so the game does not interpolate either.
+- **Checked against the game's own word:** for every picture filmed the app writes down where the game has all 22 cars. @CHECK@
+- **The views are computed from the drawn cars' places** (same rules as in the old films). None is set by hand.
+- **No clicks:** `ac_app/run.sh` starts `acs.exe` directly, about 10 s to the first picture. It runs from my own copy of the game with its own settings folder, as the account whose Steam is logged in, on display `:2`. The installed game and its settings are not written to.
+- **Commands:** `scripts/ac_film.py <scene> stills <folder> 50:real:NOR 9` for single pictures, `scripts/ac_films.sh side:monaco:HAM lap:austria` for films.
+
+What it took, for whoever goes on:
+- The format was read off replays the game had written: header, one row of the circuit's moving things, then per car 276 bytes + 4 per wing and row (place, three angles, four hubs, four wheels with their turn, speed, revs, steering, gear).
+- The replay keeps running while a picture is drawn, which put the car 0.6 m ahead of its camera. A row is therefore declared 20 s long: it now moves by less than a thousandth of a row.
+- **See-through cars:** the game cannot draw them, so such a moment is filmed twice, with and without the cars whose place is not known, and the two are mixed.
 
 What is measured in it and what is not:
 - **Measured:** where every car is. The film uses the tables as they are, smoothed for the eye: median change 0.03 to 0.13 m sideways.
 - **See-through car = place not known** at that moment; it is drawn where the speed channel has it. In Monaco ANT has only a rear-facing camera in lap 1: solid where HAM behind has ANT in view, see-through elsewhere.
-- **Not real:** the car is a 2015 Ferrari with a halo added, in team colours. Steering, suspension and wheel spin are for show.
-- **The road under the cars is real**: laid flat from the cars' own pictures, with its lines and kerbs (Pass 12). Only where the picture map is bent (Austria, two places of about 100 m) and in Monaco's tunnel the model's own road shows.
-- **Monaco's circuit model is an amateur's and 4 to 10 m off in places.** Its walls were moved to the measured ones; where a wall is not measured (30 % of the lap) it can still be some decimetres off.
+- **Not real:** the car is the game's 2015 Ferrari with a halo added, in team colours. Steering, gears and the driver's hands are for show; weather and light are the game's (15:00, clear).
+- **The road in Monaco is the measured one**: laid flat from the cars' own pictures, with its lines and kerbs (Pass 12), as a part of the game's circuit. Dark patches are the model's own road, where nothing was seen. **In Austria the game's own road is shown** (the three.js films had the measured one there, too). Its painted lines are what the paint method measured against. Checked against the road seen from above: 3,600 m of line, 0.21 m (left) and 0.14 m (right) apart in the median, no lean to one side (-0.08 and -0.06 m), but 0.4 to 0.7 m on some stretches of 200 m. So a wheel shown just on or just off a line there may in truth be the other.
+- **Monaco's circuit model is an amateur's and 4 to 10 m off in places.** Its walls were moved (circuit `monaco_2020_measured` in my copy) to the measured ones; where a wall is not measured (30 % of the lap) it can still be some decimetres off.
 - **Two faults found by looking:** VER had no lap 1 in Monaco (lap count off by four; VER is now known 88 % of it), and cars used to stop 4 s after their own lap, which spoiled the order at the end.
 
 Circuit and car models belong to the game, and the videos to F1 TV, so films and models are not in the repository, only the code.

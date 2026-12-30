@@ -30,7 +30,7 @@ python3 scripts/street.py pairs <name> --dataset dataset/<name>_2026_street   # 
 python3 scripts/surface.py <name>                                             # the road from above, 5 cm cells: lines and kerbs as an independent check, and for the film
 ```
 
-A 3-D film of lap 1: `scripts/scene.py`, then `web/film.mjs`. Method, checks and what is not solved: [RACE_POSITIONS.md](RACE_POSITIONS.md).
+Films of lap 1 in Assetto Corsa itself: `scripts/scene.py` places the cars, `scripts/ac_film.py` writes them as a replay and films it (`scripts/ac_films.sh` for all). Without the game: `web/film.mjs` (three.js). Method, checks and what is not solved: [RACE_POSITIONS.md](RACE_POSITIONS.md).
 
 ## Run it
 

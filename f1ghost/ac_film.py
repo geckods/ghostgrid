@@ -1,0 +1,361 @@
+"""The reconstruction in Assetto Corsa itself: a replay file (.acreplay, version 16) written from the scene's cars (``f1ghost/scene.py``, i.e. our tables),
+and the cameras of the films. One picture is one row of the replay (50 a second): the game moves no car and interpolates nothing.
+The layout of the file was read off replays the game had written itself; ``template`` is a short one of the same car and circuit."""
+import json
+import struct
+from pathlib import Path
+
+import numpy as np
+from scipy.interpolate import CubicSpline
+from scipy.spatial.transform import Rotation
+
+GAME = Path("/mnt/data/f1-ghost-pack/ac/copy")           # our own copy of the game; the installed one is only read
+FPS = 50
+STILL = 20000.0                                          # ms: said to be the length of a row, so that the replay does not run on while a picture is drawn
+HUBS = np.array([[.7225, .331, 1.4485], [-.7225, .331, 1.4485], [.7195, .331, -2.053], [-.7195, .331, -2.053]])  # wheel centres in the car model, LF RF LR RR
+ORIGIN = np.array([0, .2800, -.4904])                   # the replay's point of the car in its model: with it the game reports every car where the table has it, to 1 mm
+RADIUS, BASE = .331, 3.50
+
+
+class Scene:
+    """What scripts/scene.py wrote, at 50 rows a second."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.info = json.loads((self.folder / "cars.json").read_text())
+        self.codes = self.info["codes"]
+        F = np.fromfile(self.folder / "cars.bin", "<f4").reshape(len(self.codes), -1, 10).astype(float)
+        F[..., 3] = np.unwrap(F[..., 3], axis=1)
+        t = self.info["start"] + np.arange(F.shape[1]) / self.info["rate"]
+        self.t = np.arange(round((t[-1] - t[0]) * FPS)) / FPS + t[0]
+        soft = CubicSpline(t, F[..., :9], axis=1)(self.t)
+        # a cubic would swing around a stop or a jump: there the straight line between the two rows
+        line = np.stack([[np.interp(self.t, t, F[c, :, k]) for k in range(9)] for c in range(len(F))]).transpose(0, 2, 1)
+        self.F = np.where(np.abs(soft - line) < .05, soft, line)
+        self.known = F[:, np.clip(np.round((self.t - t[0]) * self.info["rate"]).astype(int), 0, F.shape[1] - 1), 9]
+        self.lap = self.info["lap"]
+
+    def row(self, t):
+        return int(np.clip(round((t - self.t[0]) * FPS), 0, len(self.t) - 1))
+
+    def rotation(self, c):
+        """Turns the car's own axes (x left, y up, z ahead) into the world's."""
+        return Rotation.from_euler("YXZ", np.column_stack([self.F[c, :, 3], -self.F[c, :, 4], self.F[c, :, 5]]))
+
+
+def _angles(r):
+    return -r.as_euler("YXZ")
+
+
+def _parse(b):
+    p = 12
+
+    def text():
+        nonlocal p
+        n = struct.unpack_from("<I", b, p)[0]
+        p += 4 + n
+        return b[p - n:p].decode()
+    head = [text() for _ in range(3)]
+    cars, _, frames, things = struct.unpack_from("<4I", b, p)
+    p += 16
+    track = b[p:p + 4 + 12 * things]
+    p += frames * len(track)
+    names = [text() for _ in range(5)]
+    n, wings = struct.unpack_from("<2I", b, p)
+    size = 276 + 4 * wings
+    row = np.frombuffer(b, np.uint8, size, p + 28 + (n // 2) * size)
+    return dict(head=head, things=things, track=track, names=names, wings=wings, row=row)
+
+
+def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t", weather=None):
+    T = _parse(Path(template).read_bytes())
+    n, S = len(scene.t), lambda v: struct.pack("<I", len(v.encode())) + v.encode()  # noqa: E731
+    out = [struct.pack("<Id", 16, STILL), S(weather or T["head"][0]), S(T["head"][1]), S(T["head"][2]), struct.pack("<4I", len(scene.codes), n, n, T["things"])]
+    track = np.tile(np.frombuffer(T["track"], np.uint8), (n, 1))
+    if sun is not None:
+        track[:, :4] = np.frombuffer(np.array([0, sun], "<f2").tobytes(), np.uint8)
+    out.append(track.tobytes())
+    half = lambda v: np.ascontiguousarray(np.asarray(v), "<f2").view(np.uint8).reshape(n, -1)  # noqa: E731
+    full = lambda v: np.ascontiguousarray(np.asarray(v), "<f4").view(np.uint8).reshape(n, -1)  # noqa: E731
+    for c, code in enumerate(scene.codes):
+        F, R = scene.F[c], scene.rotation(c)
+        v, s = np.maximum(F[:, 6], 0), F[:, 7]
+        row = np.tile(T["row"], (n, 1))
+        body = F[:, :3] + R.apply(np.tile(ORIGIN, (n, 1)))
+        row[:, :12], row[:, 12:18] = full(body), half(_angles(R))
+        ahead = np.gradient(F[:, 3], 1 / FPS)
+        ahead = np.convolve(np.pad(ahead, 7, mode="edge"), np.ones(15) / 15, "valid")
+        steer = np.where(v > 3, np.clip(np.arctan(BASE * ahead / np.maximum(v, 3)) * 1.25, -.35, .35), 0)   # for show, as before
+        for k in range(4):
+            at = full(F[:, :3] + R.apply(np.tile(HUBS[k], (n, 1))))
+            hub = R * Rotation.from_euler("Y", steer) if k < 2 else R
+            row[:, 20 + 12 * k:32 + 12 * k] = row[:, 92 + 12 * k:104 + 12 * k] = at
+            row[:, 68 + 6 * k:74 + 6 * k] = half(_angles(hub))
+            row[:, 140 + 6 * k:146 + 6 * k] = half(_angles(hub * Rotation.from_euler("X", (s / RADIUS) % (2 * np.pi))))
+        vel = np.gradient(F[:, :3], 1 / FPS, axis=0)
+        gear = np.clip(np.searchsorted([0, 27, 38, 48, 58, 67, 76, 84], v, side="right"), 1, 8)
+        top = np.array([27, 38, 48, 58, 67, 76, 84, 95.0])[gear - 1]
+        row[:, 164:170], row[:, 170:172] = half(vel), half(np.clip(12000 * v / top, 5000, 12000))
+        row[:, 172:180] = half(np.tile((v / RADIUS)[:, None], (1, 4)))
+        row[:, 180:204] = 0                              # no slip is drawn: we do not know it
+        row[:, 212:214] = half(np.degrees(steer) * 12)
+        row[:, 216:218] = half(v / RADIUS)
+        row[:, 220:224] = np.maximum(scene.t * 1000, 0).astype("<i4").view(np.uint8).reshape(n, 4)
+        row[:, 234] = gear + 1
+        row[:, 244], row[:, 245] = np.where(np.gradient(v, 1 / FPS) > -1, 200, 0), 0
+        out += [S(model), S(code), S(""), S(scene.info["teams"][code]["team"]), S(skins[code]), struct.pack("<2I", n, T["wings"]), bytes(20), row.tobytes()[:-20], bytes(4)]
+    order = list(range(1, len(scene.codes))) + [0]
+    out.append(struct.pack("<I", 1) + b"".join(struct.pack("<5I", c, 0, 1, 0, 0) for c in order))
+    Path(path).write_bytes(b"".join(out))
+
+
+class Cameras:
+    """The views of the films: trackside, chase, onboard and so on. Every one follows a car's drawn place; none is set by hand to a picture."""
+
+    def __init__(self, scene, cuts=None, pitch=-19.5):
+        self.s, self.pitch, self.cuts = scene, np.radians(pitch), cuts or json.loads((scene.folder / "cuts.json").read_text())
+
+    def pos(self, c, t):
+        return np.array([np.interp(t, self.s.t, self.s.F[c, :, k]) for k in range(3)]).T
+
+    def head(self, c, t):
+        y = np.interp(t, self.s.t, self.s.F[c, :, 3])
+        return np.array([np.sin(y), 0 * y, np.cos(y)]).T
+
+    def soft_pos(self, c, t, w):
+        return self.pos(c, t + np.arange(-4, 5) * w / 4).mean(0)
+
+    def soft_head(self, c, t, w=.5):
+        v = self.head(c, t + np.arange(-4, 5) * w / 4).mean(0)
+        return v / np.linalg.norm(v)
+
+    def order(self, t):
+        return np.argsort(-self.s.F[:, self.s.row(t), 7])
+
+    def film(self, t):
+        k = [q for q in self.cuts if q[0] <= t] or self.cuts[:1]
+        when, kind, who, *o = k[-1]
+        c = int(self.order(when + .01)[min(who, len(self.s.codes)) - 1]) if isinstance(who, (int, float)) else self.s.codes.index(who)
+        return self.view(kind, c, t, o[0] if o else {})
+
+    def view(self, kind, c, t, o={}):  # noqa: B006
+        """Car, place, direction, vertical field of view in degrees."""
+        up, f, fov = np.array([0, 1.0, 0]), self.soft_head(c, t), 40
+        g = lambda k, d: o.get(k, d)  # noqa: E731
+        side = np.array([f[2], 0, -f[0]])
+        if kind == "chase":
+            b = self.soft_pos(c, t, .5)
+            at, look, fov = b - f * g("back", 8.5) + side * g("side", 0) + up * g("up", 2.6), b + f * 14 + up * .6, g("fov", 52)
+        elif kind == "front":
+            b = self.soft_pos(c, t, .5)
+            at, look, fov = b + f * g("back", 9) + side * g("side", 1.5) + up * g("up", 1.3), b - f * 12 + up * .7, g("fov", 42)
+        elif kind == "onboard":
+            at = self.pos(c, t) - self.head(c, t) * .42 + up * 1.22
+            look, fov = at + self.soft_head(c, t, .16) * 20 - up * 1.7, 60
+        elif kind == "real":                              # the video's own lens and place on the car
+            h = self.head(c, t)
+            at = self.pos(c, t) - h * .15 + up * 1.035
+            look, fov = at + h * 20 + up * 20 * np.tan(np.interp(t, self.s.t, self.s.F[c, :, 4]) + self.pitch), 2 * np.degrees(np.arctan(360 / 718))
+        elif kind == "heli":
+            b, f = self.soft_pos(c, t, 2.5), self.soft_head(c, t, 3)
+            side = np.array([f[2], 0, -f[0]])
+            at, look, fov = b + f * g("back", -34) + side * g("side", 16) + up * g("up", 26), b + f * g("ahead", 14), g("fov", 46)
+        elif kind == "tv":                                # the circuit's own trackside cameras
+            u = (np.interp(t, self.s.t, self.s.F[c, :, 7]) / self.s.lap + self.s.info["first"]) % 1
+            k = next((q for q in self.s.info["tv"] if (q["a"] <= u < q["b"] if q["a"] <= q["b"] else u >= q["a"] or u < q["b"])), self.s.info["tv"][0])
+            at, look = np.array(k["at"]), self.soft_pos(c, t, .3) + up * .5
+            fov = float(np.clip(np.degrees(2 * np.arctan(g("wide", 9) / np.linalg.norm(look - at))), 4, 50))
+        else:
+            raise ValueError(kind)
+        d = look - at
+        return dict(car=c, kind=kind, at=at, look=d / np.linalg.norm(d), fov=float(fov), t=float(t))
+
+
+def liveries(car, teams, codes, log=print):
+    """A skin for every driver in the game's own car: red becomes the team's colour, white its second one, the sponsors go."""
+    import subprocess
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    from PIL import Image
+    from . import kn5, scene
+    car = Path(car)
+    tex = kn5.load(car / "Ferrari_SF15T.kn5")["tex"]
+    old = car / "skins" / "00_default"
+    look = {n: scene.image(tex[n]) for n in ("skin_00.dds", "TCam_DIFF.dds")}
+    a = np.array(look["skin_00.dds"])                     # sponsors' names on the wings: plain colour instead
+    for x0, y0, x1, y1, c in ((0, 1000, 700, 1330, (215, 12, 0)), (1405, 1110, 1815, 1295, (215, 215, 215))):
+        b = a[y0:y1, x0:x1, :3]
+        b[b.max(2) > 45] = c
+    look["skin_00.dds"] = Image.fromarray(a)
+    look.update({n: scene.image((old / n).read_bytes()) for n in ("DRIVER_Suit2.dds", "2016_Suit_DIFF.dds", "HELMET_2012.dds", "2016_Gloves_DIFF.dds", "DRIVER_Gloves.dds")})
+    rgb = lambda h: .78 * (np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255) ** 1.6 + .01  # noqa: E731    # the game's sun is strong: orange would turn yellow
+    step = lambda a, b, v: (lambda u: u * u * (3 - 2 * u))(np.clip((v - a) / (b - a), 0, 1))  # noqa: E731
+
+    def paint(im, one, two):
+        a = np.asarray(im.convert("RGBA")).astype(np.float32) / 255
+        q, hi, lo = a[..., :3], a[..., :3].max(2), a[..., :3].min(2)
+        sat = np.where(hi > .02, (hi - lo) / np.maximum(hi, 1e-3), 0)
+        red = step(.35, .6, sat) * step(.12, .25, hi) * (q[..., 0] >= q[..., 2])
+        white = (1 - step(.12, .3, sat)) * step(.5, .75, hi)
+        o = q * .3 + (hi * .5)[..., None] * .7
+        o = o * (1 - white)[..., None] + (hi * white)[..., None] * two
+        o = o * (1 - red)[..., None] + (np.clip(.75 + .35 * hi, 0, 1.1) * red)[..., None] * one
+        return Image.fromarray((np.clip(np.dstack([o, a[..., 3]]), 0, 1) * 255).astype(np.uint8))
+
+    def save(im, path):
+        with tempfile.NamedTemporaryFile(suffix=".png") as f:
+            im.save(f, "PNG", compress_level=1)
+            f.flush()
+            subprocess.run(["convert", "PNG:" + f.name, "-define", "dds:compression=dxt5", "-define", "dds:mipmaps=9", "-define", "dds:cluster-fit=false", "DDS:" + str(path)], check=True)
+    jobs, links, seen = [], [], {}
+    for code in codes:
+        t = teams[code]
+        second = seen.setdefault(t["team"], code) != code
+        f = car / "skins" / f"f1_{code}"
+        f.mkdir(exist_ok=True)
+        for n, im in look.items():
+            if n == "TCam_DIFF.dds":
+                jobs.append((Image.new("RGBA", im.size, (235, 215, 0, 255) if second else (16, 16, 16, 255)), f / n))
+            elif n == "HELMET_2012.dds":
+                jobs.append((paint(im, np.array([.93, .93, .3]) if second else np.array([.94, .94, .94]), rgb(t["tag"])), f / n))
+            elif second:                                  # the same as the first driver's
+                links.append((car / "skins" / f"f1_{seen[t['team']]}" / n, f / n))
+            else:
+                jobs.append((paint(im, rgb(t["body"]), rgb(t["trim"])), f / n))
+        jobs.append((Image.new("RGBA", (64, 32), (0, 0, 0, 0)), f / "EXT_Sponsor_DECALS.dds"))
+        (f / "ui_skin.json").write_text(json.dumps(dict(skinname=code, drivername=code, country="", team=t["team"], number=str(t["number"]), priority=1)))
+        Image.new("RGB", (64, 64), t["body"]).save(f / "livery.png")
+    with ThreadPoolExecutor(10) as pool:
+        list(pool.map(lambda j: save(*j), jobs))
+    for a, b in links:
+        b.write_bytes(a.read_bytes())
+    log(f"{len(codes)} liveries, {len(jobs)} textures", flush=True)
+
+
+def tube(points, radius, around=10, along=48):
+    """A bent bar as a mesh: places, normals, texture places, triangles."""
+    s = np.linspace(0, 1, len(points))
+    c = CubicSpline(s, np.array(points, float), axis=0)
+    u = np.linspace(0, 1, along)
+    P, T = c(u), c(u, 1)
+    T /= np.linalg.norm(T, axis=1, keepdims=True)
+    A = np.cross(T, [0, 1.0, 0])
+    A /= np.maximum(np.linalg.norm(A, axis=1, keepdims=True), 1e-6)
+    B = np.cross(A, T)
+    a = np.linspace(0, 2 * np.pi, around + 1)
+    N = np.cos(a)[None, :, None] * A[:, None] + np.sin(a)[None, :, None] * B[:, None]
+    V = P[:, None] + radius * N
+    i = (np.arange(along - 1)[:, None] * (around + 1) + np.arange(around)).ravel()
+    w = around + 1
+    tri = np.column_stack([i, i + 1, i + w, i + 1, i + w + 1, i + w]).ravel()
+    return V.reshape(-1, 3), N.reshape(-1, 3), np.zeros((V.shape[0] * V.shape[1], 2)), tri
+
+
+def halo(path):
+    """The bar around the driver's head that the game's 2015 car does not have, where the video shows it."""
+    from . import kn5
+    ring = [[.27, .72, -.3], [.29, .8, -.02], [.27, .83, .3], [.15, .83, .56], [0, .82, .66], [-.15, .83, .56], [-.27, .83, .3], [-.29, .8, -.02], [-.27, .72, -.3]]
+    post = [[0, .82, .66], [0, .7, .8], [0, .5, .95]]
+    kn5.write(path, {}, [dict(name="f1_halo", shader="ksPerPixel", prop=dict(ksAmbient=.12, ksDiffuse=.12, ksSpecular=.35, ksSpecularEXP=30, ksEmissive=0, ksAlphaRef=0), tex=dict(txDiffuse="black.png"))],
+              [dict(name="f1_halo_ring", mat=0, mesh=tube(ring, .027)), dict(name="f1_halo_post", mat=0, mesh=tube(post, .02, along=16))], solid=dict(black=(24, 26, 30, 255)))
+
+
+class Words:
+    """Order, clock, names above the cars. Drawn on the finished picture; the camera is known, so the names sit where the cars are."""
+
+    def __init__(self, scene, plain=False, size=(1920, 1080), note="Drawn in Assetto Corsa. Positions measured from the onboard videos. See-through car: place not known at that moment."):
+        from PIL import ImageFont
+        self.s, self.plain, self.size, self.note = scene, plain, size, note
+        f = lambda n, b=True: ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans" + ("-Bold" if b else "") + ".ttf", n)  # noqa: E731
+        self.big, self.mid, self.small, self.tiny, self.tag = f(23), f(19), f(17, False), f(15, False), f(17)
+
+    def seen(self, v):
+        """Where the cars are on the picture: x, y, distance ahead of the camera."""
+        i, (w, h) = self.s.row(v["t"]), self.size
+        z = v["look"]
+        x = np.cross(z, [0, 1.0, 0])
+        x /= np.linalg.norm(x)
+        d = self.s.F[:, i, :3] + [0, 1.3, 0] - v["at"]
+        k = h / 2 / np.tan(np.radians(v["fov"]) / 2)
+        far = d @ z
+        return np.column_stack([w / 2 + k * (d @ x) / np.maximum(far, .1), h / 2 - k * (d @ np.cross(x, z)) / np.maximum(far, .1), far])
+
+    def draw(self, im, v, own):
+        from PIL import ImageDraw
+        s, i, t = self.s, self.s.row(v["t"]), v["t"]
+        d = ImageDraw.Draw(im, "RGBA")
+        q, taken = self.seen(v), []
+        dist = np.linalg.norm(s.F[:, i, :3] - v["at"], axis=1)
+        reach = 420 * 40 / v["fov"]
+        for c in np.argsort(dist):
+            x, y, far = q[c]
+            if far < 1 or dist[c] > reach or (c == own and (v["kind"] in ("onboard", "real") or dist[c] < 4)) or not (-20 < x < self.size[0] + 20 and 0 < y < self.size[1] + 40):
+                continue
+            if any(abs(a - x) < 78 and abs(b - y) < 32 for a, b in taken):
+                continue
+            taken.append((x, y))
+            T = s.info["teams"][s.codes[c]]
+            d.rounded_rectangle((x - 34, y - 30, x + 34, y - 4), 5, fill=(10, 12, 16, 205))
+            d.rectangle((x - 29, y - 26, x - 25, y - 8), fill=T["tag"])
+            d.text((x + 3, y - 17), s.codes[c], font=self.tag, fill=(255, 255, 255, 255 if s.known[c, i] else 130), anchor="mm")
+        if self.plain:
+            return im
+        n = len(s.codes)
+        d.rounded_rectangle((36, 36, 266, 98 + n * 31), 12, fill=(10, 12, 16, 200))
+        d.text((54, 66), "LAP 1", font=self.big, fill="white", anchor="lm")
+        d.text((250, 66), "grid" if t < 0 else f"{t:.1f} s", font=self.mid, fill="white", anchor="rm")
+        order = np.argsort(-s.F[:, i, 7])
+        lead = s.F[order[0], i, 7]
+        for k, c in enumerate(order):
+            y, T, on = 108 + k * 31, s.info["teams"][s.codes[c]], s.known[c, i] > 0
+            if c == own:
+                d.rectangle((42, y - 15, 260, y + 15), fill=(255, 255, 255, 42))
+            d.text((78, y), str(k + 1), font=self.small, fill=(154, 163, 173), anchor="rm")
+            d.rectangle((86, y - 11, 92, y + 11), fill=T["tag"])
+            d.text((102, y), s.codes[c], font=self.mid, fill="white" if on else (123, 130, 138), anchor="lm")
+            d.text((250, y), "" if k == 0 else f"+{lead - s.F[c, i, 7]:.0f} m", font=self.small, fill=(200, 206, 212) if on else (123, 130, 138), anchor="rm")
+        w, h = self.size
+        d.rounded_rectangle((w - 330, h - 90, w - 36, h - 34), 12, fill=(10, 12, 16, 200))
+        d.rectangle((w - 316, h - 78, w - 308, h - 46), fill=s.info["teams"][s.codes[own]]["tag"])
+        d.text((w - 296, h - 62), s.codes[own], font=self.big, fill="white", anchor="lm")
+        d.text((w - 52, h - 62), f"{max(0, s.F[own, i, 6] * 3.6):.0f} km/h", font=self.big, fill="white", anchor="rm")
+        d.rounded_rectangle((288, h - 62, 300 + d.textlength(self.note, font=self.tiny) + 12, h - 34), 8, fill=(10, 12, 16, 150))
+        d.text((300, h - 48), self.note, font=self.tiny, fill=(255, 255, 255, 215), anchor="lm")
+        return im
+
+
+def track(source, files, models, scene_folder, out, log=print):
+    """The game's circuit with its walls on the measured ones and the measured road laid on it: everything ``scripts/scene.py`` did to ``models``, written as a circuit of the game."""
+    import shutil
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    from . import kn5
+    source, out = Path(source), Path(out)
+    shutil.copytree(source, out, dirs_exist_ok=True, copy_function=lambda a, b: None if Path(b).exists() and Path(a).name not in files else shutil.copyfile(a, b))
+    for f, m in zip(files, models):
+        kn5.patch(source / f, out / f, m["mesh"])
+    road = json.loads((scene_folder / "road.json").read_text())
+    blob, names = (scene_folder / "road.bin").read_bytes(), [p["tex"] for p in road["parts"]]
+    dds = lambda n: out / n.replace(".webp", ".dds")  # noqa: E731
+
+    def convert(n):
+        subprocess.run(["convert", str(scene_folder / "tex_road" / n), "-define", "dds:compression=dxt5", "-define", "dds:mipmaps=8", "-define", "dds:cluster-fit=false", str(dds(n))], check=True)
+        return dds(n).read_bytes()
+    with ThreadPoolExecutor(6) as pool:
+        tex = {f"road_{n}": b for n, b in zip(names, pool.map(convert, names))}
+    mats, meshes = [], []
+    for i, p in enumerate(road["parts"]):
+        a, n = p["at"], p["nv"]
+        V = [np.frombuffer(blob, "<f4", n * k, a + n * o).reshape(n, k) for k, o in ((3, 0), (3, 12), (2, 24))]
+        tri = np.frombuffer(blob, "<u4", p["ni"], a + n * 32)
+        mats.append(dict(name=f"measured_road_{i}", shader="ksPerPixelAT", atest=1, prop=dict(ksAmbient=.17, ksDiffuse=.13, ksSpecular=.02, ksSpecularEXP=5, ksEmissive=0, ksAlphaRef=.5), tex=dict(txDiffuse=f"road_{names[i]}")))
+        for k in range(0, len(tri), 60000):
+            u, j = np.unique(tri[k:k + 60000], return_inverse=True)
+            meshes.append(dict(name=f"measured_road_{i}_{k}", mat=i, mesh=(*(v[u] for v in V), j.reshape(-1)), shadow=0))
+    kn5.write(out / "measured_road.kn5", tex, mats, meshes)
+    for n in names:
+        dds(n).unlink()
+    ini = (source / "models.ini").read_text(errors="replace").replace("\r\n", "\n")
+    n = ini.count("[MODEL_")
+    (out / "models.ini").write_text(f"[MODEL_{n}]\nFILE=measured_road.kn5\nPOSITION=0,0,0\nROTATION=0,0,0\n\n" + ini)
+    log("circuit for the game:", out.name, len(meshes), "pieces of road", flush=True)
