@@ -19,6 +19,7 @@ Everything that belongs to one race is in `sessions/<name>.json`. A new race:
 ```sh
 python3 scripts/session.py new <name> <session key> <folder with <CAR>.mp4>   # first session file, from the timing feed
 python3 scripts/session.py lights <name>                                      # when the start lights go out in every video
+python3 scripts/session.py laps <name>                                        # looks at the laps chosen for the map: all from the same camera?
 python3 scripts/session.py check <name>                                       # what is missing, and the command that makes it
 python3 scripts/street.py map|track|watch <name>                              # needs a graphics card and venv_gpu; hours
 python3 scripts/street_bank.py <name>                                         # tables, checks, score

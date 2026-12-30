@@ -2,7 +2,8 @@
 """A new race for the picture map.
   session.py check <name>                              what is there, what is missing and how to get it (reads only; exit status 1 if something needed is missing)
   session.py new <name> <session key> <video folder>   writes a first sessions/<name>.json from the timing feed; what it could not know stays null
-  session.py lights <name>                             finds the start lights in every car's video (a race with a standing start)"""
+  session.py lights <name>                             finds the start lights in every car's video (a race with a standing start)
+  session.py laps <name>                               looks at the map's laps (after lights) and replaces those filmed by another camera"""
 import argparse
 import json
 import subprocess
@@ -143,11 +144,11 @@ def new(name, key, video):
         facts["map"]["main"] = facts["map"]["laps"][0]
     p.parent.mkdir(exist_ok=True)
     p.write_text(json.dumps(facts, indent=1) + "\n")
-    print(p, "written. Read from the feed: cars, spans, events, five steady laps for the map. Look at those laps' videos before using them (which camera, rain, traffic).")
+    print(p, "written. Read from the feed: cars, spans, events, five steady laps for the map. Then: session.py lights, session.py laps.")
 
 
-def choose(s, count=5):
-    """Laps for the map: near their driver's usual time, no pit stop, five different drivers spread over the race."""
+def choose(s, count=5, each=1):
+    """Laps for the map: near their driver's usual time, no pit stop, five different drivers spread over the race. ``each``: so many proposals for each fifth."""
     names, out, laps = {d["driver_number"]: d["name_acronym"] for d in s.drivers}, [], []
     for n, k in s.laps.items():
         d = {i: q["lap_duration"] for i, q in k.items() if q.get("lap_duration") and not q.get("is_pit_out_lap") and i > 1}
@@ -156,15 +157,44 @@ def choose(s, count=5):
             laps += [(abs(v / m - 1), i, names[n]) for i, v in d.items() if v < 1.02 * m]
     top = max((i for _, i, _ in laps), default=0)
     for w in range(count):
-        part = sorted(x for x in laps if top * w / count < x[1] <= top * (w + 1) / count and x[2] not in [o[:3] for o in out])
-        if part:
-            out.append(f"{part[0][2]}{part[0][1]}")
+        part = sorted(x for x in laps if top * w / count < x[1] <= top * (w + 1) / count and (each > 1 or x[2] not in [o[:3] for o in out]))
+        out += [[f"{c}{i}" for _, i, c in part[:each]]] if each > 1 else [f"{part[0][2]}{part[0][1]}"] if part else []
     return out or None
+
+
+def camera(c, name, views, n=12):
+    """Share of a lap's pictures (n looks) from the forward camera above the driver. Any other camera spoils the map."""
+    from f1ghost import view
+    code, (a, b) = name[:3], c.lap(name[:3], int(name[3:]))
+    t = [float(c.frame(code, a + (i + .5) / n * (b - a))) / c.fps for i in range(n)]
+    return float(np.mean([views.kind(view.thumb(c.video / f"{code}.mp4", x)[0])[0] == "front" for x in t]))
+
+
+def laps(name):
+    """Looks at the laps of the session file; one that shows another camera is replaced by the nearest good one from the same fifth of the race."""
+    from f1ghost import view
+    from f1ghost.session import Session
+    p, c, views = circuits.SESSIONS / f"{name}.json", circuits.Circuit(name), view.default()
+    f, own, good = json.loads(p.read_text()), list(c.laps), []
+    pools = choose(Session(c.key), each=12)
+    with ThreadPoolExecutor(4) as pool:
+        share = dict(zip(own, pool.map(lambda n: camera(c, n, views), own)))
+        for w, n in enumerate(own):
+            print(f"{n}: {share[n]:.0%} of the pictures from the camera above the driver")
+            if share[n] < .75:                                # in deep shadow the recogniser misses a few good ones
+                spare = [x for x in (pools[w] if w < len(pools) else []) if x[:3] not in [o[:3] for o in own + good]]
+                n = next((x for x, v in zip(spare, pool.map(lambda x: camera(c, x, views), spare)) if v >= .75), None)
+                print(f"   -> {n}" if n else "   no replacement found: choose one by hand")
+            good += [n] if n else []
+    f["map"]["laps"], f["map"]["main"] = good, good[0]
+    if good != own:
+        p.write_text(json.dumps(f, indent=1) + "\n")
+        print(p, "changed")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("what", choices=("check", "new", "lights"))
+    p.add_argument("what", choices=("check", "new", "lights", "laps"))
     p.add_argument("name")
     p.add_argument("key", nargs="?", type=int)
     p.add_argument("video", nargs="?")
@@ -175,6 +205,8 @@ if __name__ == "__main__":
         if a.key is None or a.video is None:
             p.error("new needs the session key and the video folder")
         new(a.name, a.key, a.video)
+    elif a.what == "laps":
+        laps(a.name)
     else:
         from f1ghost import start_lights
         start_lights.run(circuits.Circuit(a.name))
