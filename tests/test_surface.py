@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import street_merge, street_seen, street_tie, surface  # noqa: E402
+from f1ghost import street_merge, street_pairs, street_seen, street_tie, surface  # noqa: E402
 
 
 class Surface(unittest.TestCase):
@@ -76,6 +76,19 @@ class Seen(unittest.TestCase):
         self.tabs["DDD"] = dict(self.tabs["BBB"], s=50 * self.t + 14)
         self.lost["DDD"] = self.lost["BBB"]
         self.assertEqual(street_seen.paths(self.R, self.tabs, list(self.tabs), 5000.0, self.lost), {})
+
+
+class Pairs(unittest.TestCase):
+    def test_a_wrong_distance_is_settled_between_the_two(self):
+        rng, t = np.random.default_rng(3), np.arange(10, 20, .1)
+        off = 2 * np.sin(t / 3)
+        P = np.column_stack([t, 0 * t, 0 * t + 1, off - .2 + rng.normal(0, .3, len(t)), 0 * t + 10])
+        P[::9, 3] += 5                                         # false ones
+        found, bias = street_pairs.solve(P, 3)
+        self.assertNotIn(2, found)
+        moved = street_pairs.add(found, 1, t) - street_pairs.add(found, 0, t)
+        self.assertLess(np.median(np.abs(moved + bias - off + .2)), .25)
+        np.testing.assert_allclose(street_pairs.add(found, 1, np.array([0.0, 40.0])), 0, atol=1e-6)
 
 
 class Merge(unittest.TestCase):
