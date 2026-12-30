@@ -13,9 +13,18 @@ Other cars' videos and public track data were tested as extra sources: [LATERAL_
 The tables are in [dataset/austria_2026_race](dataset/austria_2026_race) (`xz -d NOR.csv.xz`; 10 samples a second, every sample marked
 measured, inferred or gap).
 
-**Monaco** is located against its walls, signs and houses instead of paint: `scripts/street.py map|track|tunnel monaco` (needs a graphics card and
-the `venv_gpu` environment), then `scripts/street_bank.py monaco` for the tables. Method, checks and what is not solved:
-[RACE_POSITIONS.md](RACE_POSITIONS.md), "Monaco: walls instead of paint".
+**Any circuit** (so far Monaco and Austria): cars are located in a 3-D picture map of walls, signs, houses and paint. Tables: [dataset/monaco_2026_street](dataset/monaco_2026_street).
+Everything that belongs to one race is in `sessions/<name>.json`. A new race:
+
+```sh
+python3 scripts/session.py new <name> <session key> <folder with <CAR>.mp4>   # first session file, from the timing feed
+python3 scripts/session.py lights <name>                                      # when the start lights go out in every video
+python3 scripts/session.py check <name>                                       # what is missing, and the command that makes it
+python3 scripts/street.py map|track|watch <name>                              # needs a graphics card and venv_gpu; hours
+python3 scripts/street_bank.py <name>                                         # tables, checks, score
+```
+
+A 3-D film of lap 1: `scripts/scene.py`, then `web/film.mjs`. Method, checks and what is not solved: [RACE_POSITIONS.md](RACE_POSITIONS.md).
 
 ## Run it
 

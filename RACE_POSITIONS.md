@@ -6,18 +6,77 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 21:00 local.
+Written Dec 29, 22:05 local.
 
-- **Banked, Austria (paint method):** `dataset/austria_2026_race/` (`r1`).
-- **Running (detached). All can be started again with `setsid nohup`; finished stretches are skipped:**
-  1. `work/night2.sh`: Monaco, all pictures (`multi/monaco/pose/`, log `/tmp/pose_monaco.log`, at t 5,000 of 8,800), then Austria (`multi/austria/pose/`, log
-     `/tmp/pose_austria.log`). About 50 pictures a second. Marker `multi/NIGHT_DONE`.
-  2. `work/bank4.sh` (log `/tmp/bank2.log`): when Monaco is through, a second go at old stretches (`REDONE`), tunnel and pit for GAS, then
-     `scripts/street_bank.py monaco` and a commit. Marker `multi/monaco/BANKED`.
-  3. `work/last.sh` (log `/tmp/last.log`): when Austria is through, `scripts/street_bank.py austria` (map and paint merged) and a commit, marker `multi/austria/BANKED`;
-     then, only if it is before 04:15, five Monaco cars again with their own lens, tables and commit, marker `BANKED2`. All done: `multi/LAST_DONE`.
-- **Next:** read the two `score.json`, put the whole-race numbers and the table of situations here (marked "whole race follows"), log the hill-climb pass, decide whether to stop.
-- **Do not repeat:** the rear-camera map. It was built, checked, and is not good enough (see "Cameras, for this method").
+- **To look at now:** `/home/hermes/tmp/f1-lapview/lap1_austria.mp4`; `side_by_side_austria_NOR.mp4`, `lap1_monaco.mp4`, `side_by_side_monaco_HAM.mp4` follow (log `/tmp/films.log`, ends with
+  `FILMS2DONE`). See "See it: lap 1 as a film".
+- **Banked:** `dataset/monaco_2026_street/` (whole race, 22 cars), `dataset/austria_2026_race/` (paint method, `r1`).
+- **Running (detached; each can be started again with `setsid nohup`, finished stretches are skipped):**
+  1. `work/night2.sh`: Austria, all pictures (`/tmp/pose_austria.log`, at t 1,300 of 5,300 at 21:58, about 3 min for 100 s of race). Marker `multi/austria/pose/DONE`.
+  2. `work/last.sh` (`/tmp/last.log`): then `scripts/street_bank.py austria` and a commit (`multi/austria/BANKED`); then, only before 04:15, five Monaco cars again with their own lens,
+     tables, commit (`BANKED2`). Marker `multi/LAST_DONE`.
+  3. `work/az.sh` (`/tmp/az.log`, map in `/tmp/az_map.log`): **Azerbaijan**, a circuit the code has never seen, from `sessions/azerbaijan.json` alone: map, three trial stretches with a score
+     (`multi/azerbaijan/trial/score.json`, marker `TRIAL`), and after 2, if that is before 02:45, the whole race (stops by 06:00). `touch multi/azerbaijan/HOLD` prevents the whole race.
+     The map job runs from the worktree `/tmp/mc/gen`: do not remove that before `MAPEND` is in its log.
+- **Next:** Austria's whole-race numbers from its `score.json` into "Pass 10"; read Azerbaijan's trial and decide on `HOLD`; stopping decision.
+- **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below).
+
+## See it: lap 1 as a film
+
+**Asked for: the cars in Assetto Corsa, first lap recorded. That is blocked, and by one thing: Steam.** I made my own copy of the game (the installation was only read) and started it under Proton on
+a virtual screen. It starts and then ends with code 53, because `SteamAPI_Init()` finds no running Steam. This game only runs with Steam logged in to the account that owns it. No Steam is running on this
+machine for me, and I neither used someone else's login nor a stand-in for Steam. With a logged-in Steam on a desktop session it would be worth trying again; the positions are ready.
+
+**Instead: a three.js scene from the same game files**, i.e. the game's circuits, a Ferrari of the game as the car, sun and shadows, recorded at 1920 x 1080, 50 pictures a second.
+
+| file in `/home/hermes/tmp/f1-lapview/` | what |
+|---|---|
+| `lap1_austria.mp4` | lap 1, all 22 cars, trackside, chase and onboard views, 92 s |
+| `lap1_monaco.mp4` | the same for Monaco |
+| `side_by_side_austria_NOR.mp4`, `side_by_side_monaco_HAM.mp4` | left the real onboard video, right our reconstruction from the same camera, same moment |
+
+To fly around in it yourself: `node web/film.mjs /mnt/data/f1-ghost-pack/scene austria serve 8931`, then open `http://127.0.0.1:8931/?scene=austria` (or `monaco`).
+
+What is measured in it and what is not:
+- **Measured:** where every car is. The film uses the tables as they are, smoothed for the eye: median change 0.03 to 0.13 m sideways.
+- **See-through car = place not known** at that moment; it is drawn where the speed channel has it. In Monaco ANT has no usable picture in lap 1 and is see-through all the way.
+- **Not real:** the car is a 2015 Ferrari with a halo added, in team colours. Steering, suspension and wheel spin are for show.
+- **Monaco's circuit model is an amateur's and 4 to 10 m off in places.** The cars are placed between its walls as they were between the real ones, so distances between cars are true but a wall
+  can be some decimetres off.
+- **Two faults found by looking:** VER had no lap 1 in Monaco (lap count off by four; VER is now known 88 % of it), and cars used to stop 4 s after their own lap, which spoiled the order at the end.
+
+Circuit and car models belong to the game, and the videos to F1 TV, so films and models are not in the repository, only the code.
+
+## One pipeline, facts in files
+
+What belongs to one race is now in `sessions/<name>.json`; the code of the picture map names no circuit (a test checks that).
+
+| was in the code | now |
+|---|---|
+| `circuits.py`: `if name == "monaco" ... elif "austria"` (key, videos, lights, cars, spans, lenses, map laps) | session file |
+| `monaco.py`: place from the speed channel, "because it is Monaco" | `rough_place.py`: `speed` or `position`, a kind of **data**, chosen in the session file. Monaco needs `speed` because its position feed ends at t = 391 s |
+| `street_regimes.py`: safety car, red flag, restart times and the race clock typed in | read from race control's messages; the session file may replace them with times read from the videos. The feed alone comes within 10 s of what I had typed |
+| `street.py`: laps and metres of the tunnel map; `street_patch.py`: the nine pit stops | session file (`tunnel`, `pit`); a race without them skips the stage |
+| `street_bank.py`: one path for Monaco, another for Austria | one path. Tables of the paint method are an optional second source (`paint_tables`) |
+| `scene.py`: names of the circuit models; `render.py`: two hard-coded VSC windows | session file; race control |
+
+- **Primary path:** the picture map. **The paint method** needs white lines all round and the game's line map, so it stays what it is: a method for session 11315. **Assetto Corsa's line map** is an optional reference.
+- **The method's own numbers** (matching, smoothing, detector constants, camera height) stay beside the code that uses them and are the same for every circuit.
+- `scripts/session.py check <name>` prints what is there, what is missing and which command makes it. `session.py new <name> <key> <videos>` writes a first session file from the feed
+  (cars, spans, safety cars, five steady laps for the map). `session.py lights <name>` finds the start lights.
+- **Limits:** the lights finder is a help, not a certainty. In Monaco it was sure of 10 of 22 cars and right to one picture on those. In Austria it said that it does not know. A race that starts
+  behind the safety car, and any qualifying, has no start lights: the clock then has to be set by hand.
+
+**The numbers before and after** (same input files, old code against new code):
+
+| | before | after |
+|---|---|---|
+| Austria, t 0-200 and 1,600-1,700: J map / paint / merged | 0.6355 / 0.5567 / 0.6431 | 0.6355 / 0.5567 / 0.6431 |
+| Austria, all 22 tables | | not one row differs |
+| Monaco, whole race: J, placed, checks, median, within 0.5 m | 0.677, 0.858, 12,422, 0.204 m, 78.9 % | the same |
+| Monaco, sideways value of 1,567,946 samples | | 336 differ (0.02 %) |
+
+The 336 come from one correction: the pit lane's clock had been typed in 0.1 s off; it is now computed. So a sample or two beside each pit stop changed.
 
 ## Facts that differ from the brief (measured)
 
@@ -210,6 +269,21 @@ contains the moments that only paint could place, and those are the hard ones.
 - **A fault of mine on the way:** the first comparison gave the map 1.35 m. My reader took the wrong column of the detector's file as the time. The tests now use the real file layout.
 - The detector's sideways scale was 0.905, fitted on few Monaco cars. Both circuits, each split in halves, ask for 0.94 to 0.99; now 0.965 for both.
 
+### Pass 10: clocks of the videos, and Monaco complete
+
+**Clocks.** The videos of one race start up to 0.35 s apart. The start lights tie them together, but a car that looked a little ahead of or behind its place, in proportion to its speed, gave away
+up to 0.07 s more (LIN +0.066 s, STR +0.059, BOR -0.059, ALB -0.054). These are learned from cars seeing cars and accepted only if both halves of the race agree and the half they were not learned from gets
+better. Along-track scatter in Monaco 1.67 -> 1.40 m on the other half.
+
+| | placed | within 0.5 m | median | J |
+|---|---|---|---|---|
+| Austria, t 0-200 and 1,600-1,700, merged, without clocks | 0.987 | 0.640 | 0.311 m | 0.631 |
+| the same with clocks | 0.986 | 0.646 | 0.309 m | 0.637 |
+| the same with more moments to tie the map to the lines (up to t 700) | 0.986 | 0.652 | 0.308 m | **0.643** |
+| **Monaco, whole race** (without the red flag) | 0.859 | 0.789 | 0.204 m | **0.678** |
+
+The two circuits' J cannot be compared: other cars, other stretches, other checks.
+
 ## Which camera views the method has been checked against
 
 | view | state |
@@ -271,9 +345,10 @@ Share of samples, t 0-300 s, all 22 cars:
   54 % within 0.5 m. Treat it as about twice as uncertain; `sigma_m` says so.
 - **Not solved:** the first 50 m of the tunnel (camera not yet used to the dark) and s 1,800-1,900 (blinded by the exit). Recorded as gaps.
 - **Not solved:** pictures from cameras that look back or at the driver, see below. Reason given in each row.
-- **Now t 0-4,500 s, all cars:** measured 79.5 %, inferred 5.6 %, gap 14.9 % (9.7 % another camera's picture, 1.3 % known to look back, 2.1 % not consistent, 1.8 % not recognised).
-  Tunnel 36 / 18 / 46 %, everything else 84 / 4 / 12 %. **7,887 checks, 111 pairs: median 0.196 m, 79 % within 0.5 m, 9 % over 1 m**; straight ahead at 6-22 m 0.138 m, 91.5 %;
-  tunnel 63 checks, 0.36 m, 64 %.
+- **The whole race, all cars** (t 0-5,515 and 7,870 to the end): 85.9 % of car-time placed. **12,426 checks, 131 pairs: median 0.204 m, 78.9 % within 0.5 m, 8 % over 1 m**; straight ahead at 6-22 m
+  0.135 m, 93.3 %. Tunnel: 120 checks, 0.38 m, 58 %. Quality does not fall off with time: 0.19 to 0.28 m after the restart, against 0.17 m at the start.
+- **What is missing** is mostly another camera's picture (6 % of all samples, the red flag included in that count), then pictures not recognised (2.0 %), not consistent (1.7 %), known to look back (0.9 %).
+  Worst cars: GAS 29 % measured, SAI 43 %, HAD 47 %, ANT 48 %. Best: BEA, STR, LEC 88 to 89 %. These shares include the red flag, 19 % of all samples.
 - **Not processed:** t 5,520-7,870, the red flag. Nobody was racing.
 - `s_m` runs 3-4 % long through the tunnel compared with the speed channel. The camera height there (1.05 m) supports the map, not the speed, but this is
   **not established**. It does not affect the sideways number.
@@ -315,16 +390,23 @@ is not.** Bodies cannot overlap, so the -0.38 and -0.16 m are direct readings of
 **Crashes of STR and LEC (same barrier).** Followed at every frame down to 66 and 59 km/h at s 2,988 and 2,991, both turning in with the wall 1.6 m to the right of the
 car's middle line. The last 0.2 to 0.5 s before the stop, and everything after it, are not recognised: gaps.
 
-**Shares and agreement by situation, t 0-600 s** (the whole race follows when it is processed):
+**Shares and agreement by situation, whole race:**
 
-| situation | car-seconds | measured | inferred | checks | median | within 0.5 m |
-|---|---|---|---|---|---|---|
-| start (first 30 s) | 660 | 85 % | 6 % | 3,974 | 0.20 m | 78 % |
-| close behind another car (under 15 m) | 862 | 87 % | 6 % | 951 | 0.21 m | 80 % |
-| side by side (under 5.3 m along the track) | 225 | 69 % | 5 % | 290 | 0.38 m | 57 % |
-| pit lane | 162 | 0 | 0 | 0 | | |
+| situation | car-seconds | measured | inferred | gap | checks | median | within 0.5 m |
+|---|---|---|---|---|---|---|---|
+| start (first 30 s) | 660 | 88 % | 4 % | 9 % | 4,135 | 0.16 m | 84 % |
+| standing restart (35 s) | 558 | 90 % | 5 % | 5 % | 830 | 0.20 m | 80 % |
+| safety car | 13,641 | 84 % | 6 % | 11 % | 618 | 0.31 m | 67 % |
+| side by side (under 5.3 m along the track) | 2,468 | 56 % | 4 % | 40 % | 735 | **0.28 m** | **68 %** |
+| close behind another car (under 15 m) | 5,852 | 81 % | 7 % | 12 % | 2,330 | 0.17 m | 80 % |
+| pit lane | 1,453 | 73 % | 8 % | 20 % | 0 | | |
+| standing on the track | 495 | 91 % | 0 | 9 % | 0 | | |
+| alone (nobody within 60 m) | 48,949 | 83 % | 6 % | 11 % | 0 | | |
 
-**Pit lane: solved after this table was made.** It has its own map. 60 to 100 % of the pictures are placed at every stop but one (ANT, t 5,351-5,372, shows the driver), and the camera
+**Wheel to wheel contact therefore stays out of reach:** contact needs centimetres, side by side has 0.28 m (median). The safety car row rests on 8 pairs of cars only. Times: race control and,
+for the restart, the videos. The label of every sample is in the table's last column (`situation`).
+
+**Pit lane:** it has its own map. 60 to 100 % of the pictures are placed at every stop but one (ANT, t 5,351-5,372, shows the driver), and the camera
 height varies by 0.003 to 0.03 m within a stop. No other car's camera checks the sideways place there, so its accuracy is **not established**.
 
 Side by side is the weakest situation for the checking detector too, because the other car is cut off by the edge of the picture.
@@ -414,3 +496,10 @@ angle at standstill differs from the one at speed. The width does not have this 
 | own lens for GAS and five others (Monaco), six cars (Austria) | their camera heights showed it |
 | Austria merged: mean if within 0.6 m, else the map | best of the variants tried on the same checks |
 | old Monaco stretches of five cars redone last, or not at all | gains about 0.05 m only |
+| clocks of the videos corrected from cars seeing cars | helps the half of the race it was not learned from |
+| own copy of Assetto Corsa started, although an earlier brief said not to launch the game | the newer request asked for exactly that; the installation itself was not touched |
+| no Steam login borrowed and no stand-in for Steam used | not mine to use; so the film is three.js |
+| film: gaps drawn see-through, not left out | a car that vanishes confuses more than one that is marked |
+| paint method kept as it is, for session 11315 only | it needs a map of white lines that only that circuit has; rewriting it would risk its numbers for nothing |
+| safety car and red flag times of Monaco kept in the session file | read from the videos, better than race control's messages |
+| Azerbaijan processed next | a third circuit is the honest test of "generic"; its videos are complete |
