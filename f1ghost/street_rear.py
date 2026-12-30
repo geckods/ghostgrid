@@ -51,10 +51,77 @@ def extract(q, log=print):
         log(f"{n}: {len(kp)} pictures", flush=True)
 
 
+def shift(road, front, rear, step=10.0):
+    """How far left the rear map must move at each place, from the walls of both maps (points 0.2 to 1.6 m above the road). Left and right
+    wall are asked separately: (places, shift by the left wall, how clear, by the right wall, how clear)."""
+    from scipy.ndimage import gaussian_filter1d
+    L, edges = road.length, np.arange(-15, 15.01, .05)
+    mid, grid, tries = (edges[1:] + edges[:-1]) / 2, np.arange(0, road.length, step), np.arange(-60, 61)
+
+    def walls(P):
+        P = P[road.tree.query(P[:, :2])[0] < 16]
+        s, d, h = road.project(P)
+        k = (h > .2) & (h < 1.6)
+        s, d = s[k], d[k]
+        return np.array([gaussian_filter1d(np.minimum(np.histogram(d[np.abs((s - a + L / 2) % L - L / 2) < .6 * step], edges)[0], 15).astype(float), 2) for a in grid])
+    F, R, out = walls(front), walls(rear), []
+    for i in range(len(grid)):
+        j, row = np.arange(i - 2, i + 3) % len(grid), []
+        for side in (1, -1):
+            k = mid * side > .5
+            f = F[j][:, k]
+            c = [np.sum((r := np.roll(R[j], q, 1)[:, k]) * f) / np.sqrt(np.sum(r * r) * np.sum(f * f) + 1e-9) for q in tries]
+            row += [tries[int(np.argmax(c))] * .05, max(c)]
+        out.append(row)
+    return np.column_stack([grid, np.array(out)])
+
+
+def build(q, log=print):
+    """``points.npz`` of the rear map in the first map's frame."""
+    import pycolmap
+    from scipy.ndimage import gaussian_filter1d
+    rec, z = pycolmap.Reconstruction(str(q.work / "ba")), np.load(q.work / "init.npz")
+    org, road, L = z["C"].mean(0), q.road, q.L
+    P3 = {i: p.xyz + org for i, p in rec.points3D.items()}
+    T = shift(road, np.load(q.circuit.work / "cloud.npz")["xyz"], np.array([p.xyz + org for p in rec.points3D.values() if p.track.length() >= 3]))
+    w = np.column_stack([np.where(T[:, 2] > .55, T[:, 2], 0), np.where(T[:, 4] > .55, T[:, 4], 0)]) ** 2
+    both = (w > 0).all(1)
+    log(f"walls clear on both sides at {both.mean():.0%} of the lap; there left and right disagree by {np.median(np.abs(T[both, 1] - T[both, 3])):.2f} m (median)", flush=True)
+    v, n = np.sum(w * T[:, [1, 3]], 1), w.sum(1)
+    move = gaussian_filter1d(v, 1.5, mode="wrap") / np.maximum(gaussian_filter1d(n, 1.5, mode="wrap"), 1e-6)
+    np.savez(q.work / "shift.npz", raw=T, move=move)
+
+    def moved(X):
+        s, d, _ = road.project(X)
+        h = road.heading(s)
+        return X + np.interp(s, T[:, 0], move, period=L)[:, None] * np.column_stack([-np.sin(h), np.cos(h), 0 * h])
+    ids = sorted(P3)
+    X = dict(zip(ids, moved(np.array([P3[i] for i in ids]))))
+    F = {n: dict(np.load(q.work / f"{n}.npz")) for n in q.names}
+    out = {k: [] for k in ("lap", "centre", "R", "xyz", "kp", "de", "sc")}
+    for im in sorted((im for im in rec.images.values() if im.has_pose), key=lambda im: im.name):
+        n, i = im.name.split("/")[0], int(im.name.split("/")[1].split("_")[0])
+        g = im.cam_from_world()
+        R, x = g.rotation.matrix(), np.full((1024, 3), np.nan)
+        for k, p in enumerate(im.points2D):
+            if k < 1024 and p.has_point3D():
+                x[k] = X[p.point3D_id]
+        for k, v in zip(out, (n, -R.T @ g.translation + org, R, x, *(F[n][j][i][:1024] for j in ("kp", "de", "sc")))):
+            out[k].append(v)
+    out = {k: np.array(v) for k, v in out.items()}
+    out["centre"] = moved(out["centre"])
+    s, d, h = road.project(out["centre"])
+    np.savez(q.work / "points.npz", s=s, d=d, length=L, **out)
+    for n in q.names:
+        k = out["lap"] == n
+        log(f"{n}: height {np.median(h[k]):.3f}, spread {np.percentile(np.abs(h[k] - np.median(h[k])), 68):.3f}, sideways {np.round(np.percentile(d[k], [1, 50, 99]), 2)}", flush=True)
+    log("lenses " + str([[round(float(v), 3) for v in c.params] for c in rec.cameras.values()]), flush=True)
+
+
 def run(q, log=print):
     extract(q, log)
     for step in (street_sfm.match, street_sfm.solve, street_sfm.adjust):
         step(q, log=log)
 
 
-__all__ = ["Rear", "LAPS", "run"]
+__all__ = ["Rear", "LAPS", "run", "shift", "build"]

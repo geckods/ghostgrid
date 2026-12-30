@@ -150,7 +150,20 @@ def table(args):
     r = load(folder, code)
     if r is None:
         return code, None
-    A, tunnel = place(r, road, road.length), circuit.work / "tunnel" / "road.npz"
+    A = place(r, road, road.length)
+    r3 = load(folder.parent / (folder.name + "_rear"), code)
+    if r3 is not None and len(r3):                      # pictures of the camera that looks back
+        r3 = r3.copy()
+        r3[r3[:, 18] >= 3, 18] = 3
+        B = place(r3, road, road.length)
+        i = np.clip(np.searchsorted(A[:, 0], B[:, 0]), 1, max(len(A) - 1, 1))
+        lone = np.minimum(np.abs(A[i, 0] - B[:, 0]), np.abs(A[i - 1, 0] - B[:, 0])) > .1 if len(A) > 1 else np.ones(len(B), bool)
+        A = np.vstack([A, B[lone]])
+        A = A[np.argsort(A[:, 0], kind="stable")]
+        r = np.vstack([r, r3[r3[:, 14] > 0]])
+        r = r[np.lexsort((-r[:, 14], np.round(r[:, 0], 2)))]
+        r = r[np.unique(np.round(r[:, 0], 2), return_index=True)[1]]
+    tunnel = circuit.work / "tunnel" / "road.npz"
     high = float(np.median(A[A[:, 6] == 0, 5])) if (A[:, 6] == 0).any() else np.nan
     if tunnel.exists():                                 # the weak stretch comes from its own map, where that has been run
         from .street_patch import Piece

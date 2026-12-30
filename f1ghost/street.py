@@ -53,13 +53,15 @@ CAMERA = [718.0, 640.5, 359.7, -.005]          # px at 1280 x 720, solved with t
 
 # the forward view above the driver; the camera on the side pod; the camera in the visor. The map gives the place of the camera itself,
 # so a camera that turns with the head is no problem
-LENSES = (CAMERA, [520.0, 640.5, 359.7, 0.0], [850.0, 640.5, 359.7, -.15])
+LENSES = [CAMERA, [520.0, 640.5, 359.7, 0.0], [850.0, 640.5, 359.7, -.15],
+          [724.0, 640.5, 359.7, 0.0], [870.0, 640.5, 359.7, -.15]]                 # looking back: Alpine; the others
+FRONT, BACK = (0, 1, 2), (3, 4)
 
 
-def solve_any(xy, xyz, first=0):
+def solve_any(xy, xyz, first=0, among=FRONT):
     """Like ``solve``, trying the other forward-looking cameras when the first one does not fit: (..., number of the lens)."""
     best = None
-    for k in (first, *(j for j in range(len(LENSES)) if j != first)):
+    for k in (first, *(j for j in among if j != first)):
         got = solve(xy, xyz, k)
         if got is not None and (best is None or got[2].sum() > best[2].sum()):
             best = (*got, k)
@@ -68,7 +70,17 @@ def solve_any(xy, xyz, first=0):
     return best
 
 
-def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, map_path=None):
+def empty(folder, share=.12):
+    """[(car, from, to)] of finished stretches where at least ``share`` of the pictures were not placed: another camera may help."""
+    out = []
+    for p in sorted(Path(folder).glob("???_?????.npz")):
+        r = np.load(p)["rows"]
+        if len(r) and np.mean(r[:, 14] == 0) >= share and np.sum((r[:, 14] == 0) & (r[:, 17] != 0)) >= 25:
+            out.append((p.stem[:3], float(int(p.stem[4:])), float(np.ceil(r[-1, 0]))))
+    return out
+
+
+def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, map_path=None, back=False, jobs=None):
     """Rows: t, frame, centre (3), rotation (9), recognised points, tried points, rough place, view (-1 = placed, else index in VIEWS), number of the lens.
     Pictures of ``codes`` in ``windows`` [(from, to)] s. One file per car and window: t, frame, centre, R, number of points, view."""
     import torch
@@ -76,9 +88,10 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, m
     kinds = view.default()
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    codes = codes or circuit.codes
-    pm, net, match = PictureMap(map_path or circuit.work / "points.npz"), visual.Points(N), visual.Matcher(6)      # 6 of 9 layers: 2 mm different (median), same share placed
-    todo = [(c, a, b) for a, b in windows for c in codes if a < circuit.end(c) + 3 and not (folder / f"{c}_{int(a):05d}.npz").exists()]
+    codes, among = codes or circuit.codes, BACK if back else FRONT
+    pm, net, match = PictureMap(map_path or circuit.work / "points.npz"), visual.Points(N, visual.rear_mask() if back else None), visual.Matcher(6)      # 6 of 9 layers: 2 mm different (median), same share placed
+    todo = jobs if jobs is not None else [(c, a, b) for a, b in windows for c in codes if a < circuit.end(c) + 3]
+    todo = [j for j in todo if not (folder / f"{j[0]}_{int(j[1]):05d}.npz").exists()]
     jobs, out, lock = iter(todo), queue.Queue(maxsize=24), threading.Lock()
 
     def read(card):
@@ -146,7 +159,7 @@ def run(circuit, folder, windows, codes=None, step=STEP, readers=6, log=print, m
                         P.append(xy[miss[k]][o[good]] + .5)
                         Q.append(X[good])
                     P, Q = np.vstack(P), np.vstack(Q)
-                    got = solve_any(P, Q, lens.get(j, 0)) if len(P) >= 25 else None
+                    got = solve_any(P, Q, lens.get(j, among[0]), among) if len(P) >= 25 else None
                     return None if got is None else (*got[:2], int(got[2].sum()), len(P), ref[k, len(REFS) // 2], len(np.unique(P[got[2]], axis=0)), got[3], P[got[2]], Q[got[2]])
                 for k, got in zip(miss, pool.map(one, range(len(miss)))):
                     if got is not None and got[5] >= 25:

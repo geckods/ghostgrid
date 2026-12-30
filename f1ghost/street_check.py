@@ -22,6 +22,17 @@ def read(path):
     return {**{k: np.array([float(x or "nan") for x in v]) for k, v in out.items()}, "basis": b}
 
 
+def sighted(path, names):
+    """(watching car, t, metres ahead, metres left) of a file of ``netcars.py``: a stretch of one car, or the list of a whole race."""
+    if path.suffix == ".json":
+        for r in json.loads(path.read_text()):
+            if r[0] in names:
+                yield names.index(r[0]), *map(float, r[3:6])
+    elif path.stem[:3] in names:
+        for r in np.load(path)["rows"]:
+            yield names.index(path.stem[:3]), *map(float, r[1:4])
+
+
 def checks(circuit, folder, net, basis=("measured",)):
     """Rows: t, place, along, sideways, distance, seen left, watcher, seen car."""
     road, piece = street_map.Road.load(circuit.work / "road.npz"), None
@@ -31,41 +42,42 @@ def checks(circuit, folder, net, basis=("measured",)):
     T, names = {p.stem: read(p) for p in sorted(Path(folder).glob("???.csv"))}, []
     names, L, out = list(T), road.length, []
 
-    def world(r, i, inside):
-        """Centre of the car on the road plane, and its heading."""
-        s, d, yaw = r["dist_m"][i] % L, r["lateral_offset_m"][i], r["heading_rad"][i]
-        m = piece if inside else road
-        x = np.interp(s, m.axis if inside else m.arc, np.arange(m.n))
-        p = np.array([np.interp(x, np.arange(m.n), m.line[:, k]) for k in range(2)])
-        h = np.interp(x, np.arange(m.n), m.h)
-        return p + d * np.array([-np.sin(h), np.cos(h)]), h + yaw
-    for p in sorted(Path(net).glob("???_?????.npz")):
-        c = p.stem[:3]
-        if c not in T:
-            continue
-        for _, t, far, left, *_ in np.load(p)["rows"]:
+    def world(r, m):
+        """Middle of the car on the road plane and its heading, all samples at once."""
+        s, x0 = r["dist_m"] % L, np.arange(m.n)
+        x = np.interp(s, m.axis if m is piece else m.arc, x0)
+        p = np.column_stack([np.interp(x, x0, m.line[:, k]) for k in range(2)])
+        h = np.interp(x, x0, m.h)
+        return np.column_stack([p + r["lateral_offset_m"][:, None] * np.column_stack([-np.sin(h), np.cos(h)]), h + r["heading_rad"]])
+    n = max(len(r["t_s"]) for r in T.values()) + 1
+    X, D = np.full((2, len(names), n, 3), np.nan), np.full((len(names), n), np.nan)
+    for a, c in enumerate(names):
+        good = np.isin(T[c]["basis"], basis)
+        for b, m in enumerate((road, piece)):
+            if m is not None:
+                X[b, a, :len(good)][good] = world(T[c], m)[good]
+        D[a, :len(good)] = T[c]["dist_m"]
+    for p in sorted(Path(net).glob("???_?????.npz")) if Path(net).is_dir() else [Path(net)]:
+        for me, t, far, left in sighted(p, names):
             i, u = int(np.floor(t * 10)), t * 10 % 1
-            ok = lambda r: i + 1 < len(r["t_s"]) and r["basis"][i] in basis and r["basis"][i + 1] in basis  # noqa: E731, B023
-            if not ok(T[c]):
+            if i + 1 >= n:
                 continue
-            s = T[c]["dist_m"][i] % L
-            inside = piece is not None and piece.weak[0] + 20 < s < piece.weak[1] - 60
-            at = lambda r: [a * (1 - u) + b * u for a, b in zip(world(r, i, inside), world(r, i + 1, inside))]  # noqa: E731, B023
-            me, h = at(T[c])
-            f = np.array([np.cos(h), np.sin(h)])
-            n = np.array([-f[1], f[0]])
-            X, best = me + (far * FAR + ALONG) * f + (left * LEFT + CAMERA_LEFT) * n, None
-            for o in names:
-                if o == c or not ok(T[o]) or not -5 < (T[o]["dist_m"][i] - T[c]["dist_m"][i] + L / 2) % L - L / 2 < 80:
-                    continue
-                y, g = at(T[o])
-                e = np.array([np.cos(g), np.sin(g)])
-                v = X - (y - REAR * e)
-                al, la = v @ e, e[0] * v[1] - e[1] * v[0]
-                if abs(al) < 7 and abs(la) < 4 and (best is None or np.hypot(al, 2 * la) < np.hypot(best[2], 2 * best[3])):
-                    best = (t, s, al, la, far, left, names.index(c), names.index(o))
-            if best:
-                out.append(best)
+            s = D[me, i] % L
+            k = int(piece is not None and piece.weak[0] + 20 < s < piece.weak[1] - 60)
+            at = X[k, :, i] * (1 - u) + X[k, :, i + 1] * u
+            if not np.isfinite(at[me, 0]):
+                continue
+            f = np.array([np.cos(at[me, 2]), np.sin(at[me, 2])])
+            q = at[me, :2] + (far * FAR + ALONG) * f + (left * LEFT + CAMERA_LEFT) * np.array([-f[1], f[0]])
+            e = np.column_stack([np.cos(at[:, 2]), np.sin(at[:, 2])])
+            v = q - (at[:, :2] - REAR * e)
+            al, la = np.sum(v * e, 1), e[:, 0] * v[:, 1] - e[:, 1] * v[:, 0]
+            gap = (D[:, i] - D[me, i] + L / 2) % L - L / 2
+            ok = np.isfinite(al) & (np.abs(al) < 7) & (np.abs(la) < 4) & (gap > -5) & (gap < 80)
+            ok[me] = False
+            if ok.any():
+                o = int(np.argmin(np.where(ok, np.hypot(al, 2 * la), 1e9)))
+                out.append((t, s, al[o], la[o], far, left, me, o))
     return np.array(out).reshape(-1, 8), names
 
 
