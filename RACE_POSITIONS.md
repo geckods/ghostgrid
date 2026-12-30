@@ -6,21 +6,21 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 18:15 local. Monaco was at t 1,000 of 8,800 then, no failures.
+Written Dec 29, 19:50 local. Monaco was at t 2,900 of 8,800 then, no failures.
 
-- **Banked, Austria (paint method):** second look `r1` in `dataset/austria_2026_race/` (hill climb, pass 8). It replaced the first look.
-- **Monaco is solved in principle:** own sideways position from a 3-D map of walls, signs and houses. See "Monaco: walls instead of paint".
-- **Running (detached), in this order:**
-  1. `work/night.sh`: Monaco, all pictures (`multi/monaco/pose/`, log `/tmp/pose_monaco.log`), then Austria the same way (`multi/austria/pose/`,
-     log `/tmp/pose_austria.log`). About 3 h each. Marker `multi/NIGHT_DONE`.
-  2. `work/tunnel.sh`: Monaco's tunnel against its own map (`multi/monaco/pose_tunnel/`, log `/tmp/pose_tunnel.log`).
-  3. `work/bank_monaco.sh`: waits for both, looks for cars ahead in ten more windows, writes `dataset/monaco_2026_street/` and commits it.
-     Marker `multi/monaco/BANKED`, log `/tmp/bank_monaco.log`.
-- **To restart** any of them: start the same script again with `setsid nohup`. Finished stretches are skipped.
-- **Next pass, first:** give `street.py` the side-pod and visor cameras (520 px; 850 px with lens term -0.15; trial script `multi/monaco/map3d/scripts/other.py`) and run it on
-  the pictures not placed yet. Run one extra job at a time on the card: a second one ran out of memory.
-- **Then:** Monaco edge cases from the new table; `scripts/street_bank.py austria` and compare with `r1` (same detector, same focal
-  length); tie Austria's zero to the white lines; choose the main dataset; rear-camera map (GAS, SAI, HAD, COL, ANT); set sigma.
+- **Banked, Austria (paint method):** second look `r1` in `dataset/austria_2026_race/` (hill climb, pass 8).
+- **Running (detached). All can be started again with `setsid nohup`; finished stretches are skipped:**
+  1. `work/night2.sh`: Monaco, all pictures (`multi/monaco/pose/`, log `/tmp/pose_monaco.log`), then Austria (`multi/austria/pose/`, log
+     `/tmp/pose_austria.log`). About 40 pictures a second. Marker `multi/NIGHT_DONE`.
+  2. `work/bank2.sh`: cars ahead in ten more windows (`NET_MORE`), a second go at stretches made before the side-pod and visor lenses were known
+     (`REDONE`), the cameras that look back (`pose_rear/`), then `scripts/street_bank.py monaco` and a commit. Marker `multi/monaco/BANKED`, log `/tmp/bank2.log`.
+  3. `work/pit.sh`: Monaco's pit lane against its own map (`multi/monaco/pose_pit/`, log `/tmp/pose_pit.log`).
+  4. `/tmp/mc/rear.py` (log `/tmp/mc/rear3.log`): the map for the cameras that look back, in `/tmp/mc/rear2/`. When it is right, copy `points.npz` to
+     `multi/monaco/map3d/rear/`: `bank2.sh` waits for that file.
+- **Finished:** Monaco tunnel for the whole race (`pose_tunnel/`), Austria's map, Monaco's pit-lane map.
+- **Next:** check the rear map (height spread, walls against the front map); measure how far the side-pod, visor and rear cameras sit from the car's
+  middle (`street_export.switches`, result into `map3d/offsets.json`; without it these cameras give no sideways place);
+  `scripts/street_bank.py austria`, compare with the paint method, choose or merge.
 
 ## Facts that differ from the brief (measured)
 
