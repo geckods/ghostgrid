@@ -8,8 +8,7 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 Written Dec 29, 18:10 local.
 
-- **Banked, Austria (paint method):** first look `m1` in `dataset/austria_2026_race/`. The second look `r1` is finished and slightly better (hill
-  climb, pass 8); its tables are in `/mnt/data/f1-ghost-pack/out/11315/positions/`, **not yet copied** to `dataset/`.
+- **Banked, Austria (paint method):** second look `r1` in `dataset/austria_2026_race/` (hill climb, pass 8). It replaced the first look.
 - **Monaco is solved in principle:** own sideways position from a 3-D map of walls, signs and houses. See "Monaco: walls instead of paint".
 - **Running (detached), in this order:**
   1. `work/night.sh`: Monaco, all pictures (`multi/monaco/pose/`, log `/tmp/pose_monaco.log`), then Austria the same way (`multi/austria/pose/`,
@@ -243,7 +242,7 @@ Share of samples, t 0-300 s, all 22 cars:
 | everything but the tunnel | 85 % | 5 % | 10 % |
 | tunnel (s 1,450-1,950) | 39 % | 17 % | 44 % |
 
-- **Solved:** all of the lap outside the tunnel. 98 to 100 % of forward pictures are recognised at s 1,150-1,450 and 1,950-2,150, similar elsewhere.
+- **Solved:** all of the lap outside the tunnel. 96 to 100 % of forward pictures are recognised, 87 to 90 % on the last 300 m (t 0-60, 200-260 and three later windows).
 - **Partly solved:** the tunnel, s 1,520-1,770. It is dark and blurred, and long parallel lines fooled the free solution. It now has its own map from
   ten cars, with contrast evened out and the solution started from the direction of the road. Only 35 independent checks so far: median 0.43 m,
   54 % within 0.5 m. Treat it as about twice as uncertain; `sigma_m` says so.
@@ -267,8 +266,8 @@ distances from the car's middle to the walls, known for about 70 % of the lap on
   drift, and one bad picture cannot spoil the next.
 - **Where odometry could still help:** bridging gaps, such as 130 m at the tunnel exit. With no sensor for turning and with blurred pictures, I do not expect it
   to beat an honest gap. Not tested.
-- **Cost (measured):** no SLAM package was needed. Matching by a network on the graphics card, 12 to 20 min per circuit; solving, about 15 min on the processor;
-  then about 50 pictures a second, 3 to 4 h per race.
+- **Cost (measured, Austria's map):** no SLAM package was needed. Pictures and matching 17 min on the graphics card, solving 14 min on the processor. Then 40 to 55
+  pictures a second, so 3 to 5 h per race.
 - **Merging:** the picture map is a second, separate source. For Austria it is running now and will be compared with the paint positions before
   anything is merged.
 
@@ -278,7 +277,7 @@ distances from the car's middle to the walls, known for about 70 % of the lap on
 |---|---|
 | forward, above the driver | **checked**, 20 cars |
 | rear-facing | not placed. A long share for some cars (GAS most of t 200-3,500; also SAI, HAD, COL, ANT, ALB). Needs its own map |
-| side pod, looking forward (HUL) | not placed; sees the same walls, so the map should work with its own focal length. **Not established** |
+| side pod, looking forward (HUL) | **works in a trial**: 133 of 133 pictures placed with its own focal length (about 520 px), 0.45 m above the road, pointing within 1 degree of the road. Not yet in the table: its distance from the car's middle has to be measured first |
 | visor (OCO, RUS, ALB) | not placed; same remark |
 | facing the driver | no road in view; cannot work |
 
