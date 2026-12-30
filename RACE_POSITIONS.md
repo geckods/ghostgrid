@@ -6,21 +6,20 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 16:30 local.
+Written Dec 29, 18:10 local.
 
-- **Banked:** whole race, all 22 cars, first look (`m1`), in `dataset/austria_2026_race/`. J = 0.578 (tyre judge).
-- **Finished:** second look at every picture (`multi/race/r1/`, 1,014 of 1,014 stretches, 0 failed, 15:51).
-- **Running (detached):** rear-facing cameras, second round with corrected angles (`multi/race/rear/`, log `/tmp/final_rear.log`). Marker when
-  done: `multi/race/ALL_DONE`.
-- **Then, by itself:** `/mnt/data/f1-ghost-pack/work/after.sh` exports `r1`, looks at the gaps through other cars' cameras
-  (`multi/race/net10/`), exports again. Logs `/tmp/export_r1.log`, `/tmp/others.log`, `/tmp/export_r1_others.log`; marker `multi/race/AFTER_DONE`.
-- **Monaco, own position:** being built from a 3-D map of walls, signs and houses (`street_map.py`, `street.py`, `visual.py`), work files in
-  `/tmp/mc/map/`. Matching between cars works on the whole lap; the map itself is not finished. See "Monaco: walls instead of paint".
-- **To restart:** `python3 scripts/race.py refine --workers 13`, `... rear --workers 5`, then `after.sh`. Finished stretches are skipped.
-  Prefix `OMP_NUM_THREADS=1`; without it the workers slow each other down badly.
-- **Next pass:** check the logs for FAILED; compare J with `m1` using the same judge; read the agreement of `other_camera`; set sigma; replace
-  the dataset in the repo; track-limit test; then decide whether another pass can still move J.
-- **Monaco QA:** first result below.
+- **Banked, Austria (paint method):** first look `m1` in `dataset/austria_2026_race/`. The second look `r1` is finished and slightly better (hill
+  climb, pass 8); its tables are in `/mnt/data/f1-ghost-pack/out/11315/positions/`, **not yet copied** to `dataset/`.
+- **Monaco is solved in principle:** own sideways position from a 3-D map of walls, signs and houses. See "Monaco: walls instead of paint".
+- **Running (detached), in this order:**
+  1. `work/night.sh`: Monaco, all pictures (`multi/monaco/pose/`, log `/tmp/pose_monaco.log`), then Austria the same way (`multi/austria/pose/`,
+     log `/tmp/pose_austria.log`). About 3 h each. Marker `multi/NIGHT_DONE`.
+  2. `work/tunnel.sh`: Monaco's tunnel against its own map (`multi/monaco/pose_tunnel/`, log `/tmp/pose_tunnel.log`).
+  3. `work/bank_monaco.sh`: waits for both, looks for cars ahead in ten more windows, writes `dataset/monaco_2026_street/` and commits it.
+     Marker `multi/monaco/BANKED`, log `/tmp/bank_monaco.log`.
+- **To restart** any of them: start the same script again with `setsid nohup`. Finished stretches are skipped.
+- **Next pass:** Monaco edge cases from the new table; `scripts/street_bank.py austria` and compare with `r1` (same detector, same focal
+  length); tie Austria's zero to the white lines; choose the main dataset; rear-camera map (GAS, SAI, HAD, COL, ANT); set sigma.
 
 ## Facts that differ from the brief (measured)
 
@@ -148,7 +147,15 @@ Smaller steps measured on part of the race: cost for being outside the lines (J 
 290 -> 119 s); rear pictures (placed 0.865 -> 0.894, t < 797 s); second look with the glare fix (placed 0.69 -> 0.79 RUS,
 0.77 -> 0.89 HUL, 0.80 -> 0.90 RUS later on).
 
-**Stopping decision: not taken yet.** The second look is still running.
+Second look finished (1,014 of 1,014 stretches, 0 failed). Same pictures, same judges:
+
+| pass | what | tyres | general detector, 2.10 m |
+|---|---|---|---|
+| 7 | first look `m1` | J 0.587 = 0.819 x 0.717 (2,724 checks) | J 0.571 = 0.819 x 0.697 (5,551) |
+| 8 | second look `r1` | J 0.595 = 0.850 x 0.700 (3,334) | J 0.582 = 0.850 x 0.685 (6,629) |
+
+**Stopping decision for the paint method: stop.** A complete second look at every picture moved J by +0.007 to +0.011, less than its standard error
+on lap 1 (0.02). It places more pictures, not better ones. The picture map (next section) replaces it as the thing to improve.
 
 ## Edge cases in Austria (measured, `m1`)
 
@@ -190,13 +197,95 @@ New detector at 1.90 m. The tyre judge gives better numbers from fewer checks (s
 | helmet (visor) | recognised, then **left empty**: it moves with the head, so it has no fixed calibration |
 | nose, side, hand-held, graphics, team logo of a retired car | refused. **No positions attempted** |
 | trackside and helicopter broadcast pictures | **not checked**, not supported |
-| Monaco, forward | recognised, and cars ahead are measured; own position **not** possible yet (see below) |
+| Monaco, forward | **checked** with the picture map (see below) |
 
 The recogniser, tested on cars it had not learned from: forward 308 of 308, rear 144 of 145, helmet 45 of 80 (most of the others were called
 rear before I added a stricter limit; 10 stayed unknown). On 96 random moments of the season compilation, all 59 it called forward were
 forward. It refused 37, about 12 of which were forward views with overlays or smoke: they are lost, not wrong.
 
-## Monaco: does it carry over? (first QA result)
+## Monaco: walls instead of paint
+
+### "Can't Monaco use the walls as references instead of painted lines? Why do we have to limit ourselves to painted lines?"
+
+**Yes, it can, and it now does. Paint was a choice, not a necessity.** I used it because Austria came with a finished map of its white lines (the
+game's track), and a known line on a flat road is the cheapest reference there is. Monaco has no such map, so the method found nothing to hold on
+to. The camera does not care whether a known point is paint, a barrier, an advert or a balcony. What it needs is a **3-D map** of those points,
+and no file had one, so I built it from the race videos.
+
+How it works:
+1. One lap each of five cars, a picture every 2.5 to 5 m. A network marks distinct points and finds the same ones in other pictures.
+2. All camera places and all points are solved together, with distances from the speed channel. Result: 3,522 pictures, 392,498 points, 1.2 px error.
+3. Every other picture of every car is recognised in this map. That gives the full camera position. No painted line is needed.
+
+A plain wall would not be enough by itself: a smooth barrier fixes the distance to it, but not the place along it. The adverts, joints and houses do that.
+
+| check | result |
+|---|---|
+| **cars seeing cars** (detector that knows neither map nor race), t 0-60 and 200-260 | **6,272 checks, 93 pairs: median 0.21 m, 78 % within 0.5 m** |
+| the same, car straight ahead at 6-22 m, where the detector itself is best | 2,034 checks: median 0.13 m, 92 % within 0.5 m |
+| cars against walls: a car's middle cannot be nearer than about 0.95 m | 0.1 % of 82,000 samples are under 0.9 m |
+| camera height over the road, never told to the solver to be equal | 1.03 to 1.06 m for 20 cars |
+| focal length, solved for five cars separately | 716.7 to 720.0 px |
+| Austria, same method: lap length | 4,326.8 m; official 4,326 m |
+
+The Austrian paint method reaches 0.28 m and 69 % with the same detector, so Monaco is now at least as good as Austria. The wall check is
+not fully independent: walls and cars come from the same map. It would still show a wrong position.
+
+**Correction this brought:** the paint method used a focal length of 926 px. The solved one is 1,017 px on the same scale. The detector width of
+2.10 m, which I had fitted, was a true 1.90 m car seen with the wrong focal length.
+
+### What is solved and what is not
+
+Share of samples, t 0-300 s, all 22 cars:
+
+| stretch | measured | inferred | gap |
+|---|---|---|---|
+| everything but the tunnel | 85 % | 5 % | 10 % |
+| tunnel (s 1,450-1,950) | 39 % | 17 % | 44 % |
+
+- **Solved:** all of the lap outside the tunnel. 98 to 100 % of forward pictures are recognised at s 1,150-1,450 and 1,950-2,150, similar elsewhere.
+- **Partly solved:** the tunnel, s 1,520-1,770. It is dark and blurred, and long parallel lines fooled the free solution. It now has its own map from
+  ten cars, with contrast evened out and the solution started from the direction of the road. Only 35 independent checks so far: median 0.43 m,
+  54 % within 0.5 m. Treat it as about twice as uncertain; `sigma_m` says so.
+- **Not solved:** the first 50 m of the tunnel (camera not yet used to the dark) and s 1,800-1,900 (blinded by the exit). Recorded as gaps.
+- **Not solved:** pictures from other cameras, see below. Reason given in each row.
+- **Not processed:** t 5,520-7,870, the red flag. Nobody was racing.
+- `s_m` runs 3-4 % long through the tunnel compared with the speed channel. The camera height there (1.05 m) supports the map, not the speed, but this is
+  **not established**. It does not affect the sideways number.
+
+`lateral_offset_m` is measured from the path of HAM's lap 31, because Monaco has no surveyed centre line. `to_left_wall_m` and `to_right_wall_m` are the
+distances from the car's middle to the walls, known for about 70 % of the lap on each side.
+
+### "Should we be using some line of slam pipeline as another simultaneous data source and merge it with our existing code?"
+
+**The map half of SLAM: yes, and that is what the above is. The live half (visual odometry): no.**
+
+- **What it adds:** the paint method cannot say anything where no known paint is visible. A map of everything in view can. That was the whole gap in Monaco.
+- **Why not ordinary SLAM:** it follows one camera from picture to picture and drifts. One camera cannot see scale. Driving straight on, it slips
+  away: my step-by-step and global reconstructions both collapsed for this reason. We are also better off than SLAM assumes: 22 cars drive the
+  same road about 78 times, the speed is known, and nothing has to run live. So: solve the map once, then recognise each picture on its own. No
+  drift, and one bad picture cannot spoil the next.
+- **Where odometry could still help:** bridging gaps, such as 130 m at the tunnel exit. With no sensor for turning and with blurred pictures, I do not expect it
+  to beat an honest gap. Not tested.
+- **Cost (measured):** no SLAM package was needed. Matching by a network on the graphics card, 12 to 20 min per circuit; solving, about 15 min on the processor;
+  then about 50 pictures a second, 3 to 4 h per race.
+- **Merging:** the picture map is a second, separate source. For Austria it is running now and will be compared with the paint positions before
+  anything is merged.
+
+### Cameras, for this method
+
+| view | state |
+|---|---|
+| forward, above the driver | **checked**, 20 cars |
+| rear-facing | not placed. A long share for some cars (GAS most of t 200-3,500; also SAI, HAD, COL, ANT, ALB). Needs its own map |
+| side pod, looking forward (HUL) | not placed; sees the same walls, so the map should work with its own focal length. **Not established** |
+| visor (OCO, RUS, ALB) | not placed; same remark |
+| facing the driver | no road in view; cannot work |
+
+In samples 60 s apart, 84 % of race pictures are the forward view, 1 % were called rear and 15 % unknown. Looking at 42 of the unknown ones, most are
+rear-facing: the recogniser learned Austria's rear pictures and is too strict here.
+
+## Monaco: first QA with the paint method (kept for the record; own position now solved, see above)
 
 Race, session 11299. Examined: t 0-60 (start), 200-260 (racing), 5100-5160 (safety car), 7870-7930 (standing restart),
 8045-8085 (Turn 8 collision), and the crashes of STR (4575-4595) and LEC (5240-5260).
@@ -233,7 +322,7 @@ the best fit in t 200-260; the start window does not need the shift (+0.04 to +0
 At rest on the grid, the distance from the row where the tyres meet the road reads about 10 % too short in **both** races, so the camera
 angle at standstill differs from the one at speed. The width does not have this problem.
 
-**Next step for Monaco:** learn a paint map from the videos themselves. Not started.
+
 
 ## DECISIONS (taken without asking; all reversible)
 
@@ -246,5 +335,10 @@ angle at standstill differs from the one at speed. The width does not have this 
 | torch in its own environment (`venv_gpu`) | the rest of the package needs no graphics card |
 | detector width 2.10 m | removes a bias seen in three separate tests |
 | dataset committed compressed (`.csv.xz`) | usable from the repo alone; replaced only when a better one is complete |
-| Monaco own positions not attempted | no paint map; filling in would be inventing |
+| Monaco solved with a 3-D picture map instead of a paint map | works with walls, signs and houses; checked independently |
+| the `others` step for Austria stopped at about 370 of 573 parts | the card was needed for Monaco, which gains far more |
+| two map pictures per picture instead of three, five pictures a second | 1 to 9 points fewer placed in 100, same accuracy, twice as fast |
+| the tunnel's exit not pinned to the first map | the first map is weakest there |
+| network weights downloaded (SuperPoint, LightGlue; SegFormer tried and rejected) | a wall/road labelling network was unusable on these pictures |
+| Monaco t 5,520-7,870 not processed | red flag, cars parked |
 | the time of STR's and LEC's impact read from the speed channel and the pictures | no position feed then |
