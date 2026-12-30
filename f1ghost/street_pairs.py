@@ -15,6 +15,9 @@ KNOT = .5                                 # s
 FREE, STIFF = 3.0, 1.                    # m: how far a car may typically be moved; how much that changes from knot to knot
 NEAR, SHARE = .3, .04                     # m, and share of the distance: how well a distance is read
 
+GATE, CLEAR = 7.0, 0.0                    # m along: a sighting this near to a placed car is that car, unless another one is nearly as near
+LOSS = 3.0                                # times the expected error: from there on a distance counts less and less
+
 
 def jobs(folder, grow=2.0):
     """[(from, to, car)]: moments when the finished tables have two cars in one place, to look at through both cars' cameras."""
@@ -38,12 +41,13 @@ def pairs(R, names, tabs, length):
         ok = (u >= 0) & (u < len(r["t"]) - 1) & (r["basis"][i] != "gap") & (r["basis"][i + 1] != "gap") & (r["cam"][i] != street_seen.CAM) & (R[:, 3] != k)
         s, d = (r[q][i] * (1 - u + i) + r[q][i + 1] * (u - i) for q in ("s", "d"))
         a, b = (R[:, 1] - s + length / 2) % length - length / 2, R[:, 2] - d
-        ok &= (np.abs(a) < street_seen.OWN[0]) & (np.abs(b) < 1.5)
+        ok &= (np.abs(a) < GATE) & (np.abs(b) < 1.5)
         out.append(np.column_stack([np.where(ok, np.hypot(a, 2 * b), 1e9), a]))
     out = np.stack(out)
     who = out[:, :, 0].argmin(0)
     n = np.arange(len(R))
-    ok = out[who, n, 0] < 1e8
+    best = np.sort(out[:, :, 0], 0)
+    ok = (best[0] < 1e8) & (best[1] > best[0] + CLEAR)           # which car it is must be beyond doubt
     return np.column_stack([R[:, 0], R[:, 3], who, out[who, n, 1], R[:, 4]])[ok]
 
 
@@ -80,7 +84,7 @@ def solve(P, count):
     for _ in range(12):
         W = sparse.diags(w * w0 ** 2 * per)
         x = spsolve((A.T @ W @ A + fixed).tocsc(), A.T @ (W @ y))
-        w = 1 / (1 + ((y - A @ x) * w0 / 1.5) ** 2)
+        w = 1 / (1 + ((y - A @ x) * w0 / LOSS) ** 2)
     return {j: (t0 + KNOT * np.flatnonzero(need[j]), x[num[j][need[j]]]) for j in range(count) if need[j].any()}, bias
 
 

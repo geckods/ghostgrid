@@ -393,6 +393,13 @@ For the place between the lines use `to_left_line_m` and `to_right_line_m`; thes
 place is known, each taken away in turn (938 s): **0.17 m sideways (median), 89 % within 0.5 m, never more than 3 m; along the road 0.8 m (95 %: 3.6 m)**. These places never count in the judge's accuracy, only in the share placed.
 @SEEN@
 
+**Distances between cars, seen by the car behind** (`f1ghost/street_pairs.py`). Your idea once more: where the tables have two cars in one place, look at the pair. A picture tells the distance to a car 10 m ahead to a few decimetres,
+while the two cars' own places, each on its own clock, differ by a metre or more. Both cars are now moved a little along the road, never sideways, until the distances fit. Tried on distances it had not seen (every other 4 s left out):
+Austria 1.44 -> **1.25 m**, Monaco 1.03 -> **0.90 m**; with gaps of only 1 s, 0.95 and 0.72 m. The detector had looked at 40 s of every 500; it now also looks at every moment where two cars were in one place (`street.py pairs`).
+
+**The judge has a bias of its own, now stated beside the score.** A car that is turned shows its flank, and what is seen of it shifts sideways by about half a metre times the sine of the angle, the same on both circuits. Without that
+(`turned_cars_corrected` in `score.json`) more checks fit; J keeps the old definition so that all rows of the log stay comparable.
+
 | | J | placed | within 0.5 m | in each other |
 |---|---|---|---|---|
 | Monaco before this pass | 0.6781 | 0.859 | 0.789 | 28.3 s |
