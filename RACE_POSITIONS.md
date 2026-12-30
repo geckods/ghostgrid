@@ -6,7 +6,7 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 18:10 local.
+Written Dec 29, 18:25 local. Monaco was at t 1,000 of 8,800 then, no failures.
 
 - **Banked, Austria (paint method):** second look `r1` in `dataset/austria_2026_race/` (hill climb, pass 8). It replaced the first look.
 - **Monaco is solved in principle:** own sideways position from a 3-D map of walls, signs and houses. See "Monaco: walls instead of paint".
@@ -17,7 +17,9 @@ Written Dec 29, 18:10 local.
   3. `work/bank_monaco.sh`: waits for both, looks for cars ahead in ten more windows, writes `dataset/monaco_2026_street/` and commits it.
      Marker `multi/monaco/BANKED`, log `/tmp/bank_monaco.log`.
 - **To restart** any of them: start the same script again with `setsid nohup`. Finished stretches are skipped.
-- **Next pass:** Monaco edge cases from the new table; `scripts/street_bank.py austria` and compare with `r1` (same detector, same focal
+- **Next pass, first:** give `street.py` the side-pod and visor cameras (520 px; 850 px with lens term -0.15; trial script `multi/monaco/map3d/scripts/other.py`) and run it on
+  the pictures not placed yet. Run one extra job at a time on the card: a second one ran out of memory.
+- **Then:** Monaco edge cases from the new table; `scripts/street_bank.py austria` and compare with `r1` (same detector, same focal
   length); tie Austria's zero to the white lines; choose the main dataset; rear-camera map (GAS, SAI, HAD, COL, ANT); set sigma.
 
 ## Facts that differ from the brief (measured)
@@ -277,9 +279,20 @@ distances from the car's middle to the walls, known for about 70 % of the lap on
 |---|---|
 | forward, above the driver | **checked**, 20 cars |
 | rear-facing | not placed. A long share for some cars (GAS most of t 200-3,500; also SAI, HAD, COL, ANT, ALB). Needs its own map |
-| side pod, looking forward (HUL) | **works in a trial**: 133 of 133 pictures placed with its own focal length (about 520 px), 0.45 m above the road, pointing within 1 degree of the road. Not yet in the table: its distance from the car's middle has to be measured first |
-| visor (OCO, RUS, ALB) | not placed; same remark |
+| side pod, looking forward (HUL) | **works in a trial, not in the table yet**: 72 and 100 % of pictures placed in two spells of 80 s |
+| visor (OCO, RUS, ALB) | **works in a trial, not in the table yet**: 89 to 100 % placed in five spells of 80 s |
 | facing the driver | no road in view; cannot work |
+
+Trial of the other forward-looking cameras (outside the tunnel, each with the best of seven focal lengths and two lens settings):
+
+| camera | focal length | height over the road | spread of the height |
+|---|---|---|---|
+| HUL side pod | 520 px | 0.43-0.45 m | 0.04-0.08 m |
+| OCO, RUS, ALB visor | 850 px | 0.60-0.65 m | 0.06-0.09 m |
+
+The map gives the place of the *camera*, so a turning head does not spoil it (OCO's looks 10 degrees to the side; the height stays steady). This corrects my
+earlier decision that a helmet view can never give a position. The sideways accuracy of these two is **not checked** yet, and the distance
+of each camera from the car's middle must be measured first.
 
 In samples 60 s apart, 84 % of race pictures are the forward view, 1 % were called rear and 15 % unknown. Looking at 42 of the unknown ones, most are
 rear-facing: the recogniser learned Austria's rear pictures and is too strict here.
@@ -329,7 +342,7 @@ angle at standstill differs from the one at speed. The width does not have this 
 |---|---|
 | decode most videos on the graphics card | four times cheaper; poses differ by 0.019 m (median), far below their own spread |
 | box leaves an empty second before and two after | the answer there was wrong by metres |
-| helmet views left empty | no fixed mount, so any number would be a guess |
+| helmet views left empty (paint method) | no fixed mount, so any number would be a guess. The picture map does not need one, see Monaco |
 | a position from another car's camera is marked `other_camera` | it is a measurement of a different kind; users can drop it |
 | torch in its own environment (`venv_gpu`) | the rest of the package needs no graphics card |
 | detector width 2.10 m | removes a bias seen in three separate tests |

@@ -13,6 +13,10 @@ Other cars' videos and public track data were tested as extra sources: [LATERAL_
 The tables are in [dataset/austria_2026_race](dataset/austria_2026_race) (`xz -d NOR.csv.xz`; 10 samples a second, every sample marked
 measured, inferred or gap).
 
+**Monaco** is located against its walls, signs and houses instead of paint: `scripts/street.py map|track|tunnel monaco` (needs a graphics card and
+the `venv_gpu` environment), then `scripts/street_bank.py monaco` for the tables. Method, checks and what is not solved:
+[RACE_POSITIONS.md](RACE_POSITIONS.md), "Monaco: walls instead of paint".
+
 ## Run it
 
 Needs Python 3.10+, numpy, scipy, matplotlib and `ffmpeg` (tested: Python 3.10.12, numpy 1.21.5,
