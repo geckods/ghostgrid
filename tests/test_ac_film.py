@@ -69,6 +69,9 @@ class Film(unittest.TestCase):
             np.testing.assert_allclose(body - turn.apply(np.tile(ac_film.ORIGIN, (n - 1, 1))), self.s.F[c, :-1, :3], atol=3e-3)
             wheel = A[:, 92:104].copy().view("<f4") - self.s.F[c, :-1, :3]
             np.testing.assert_allclose(turn.inv().apply(wheel), np.tile(ac_film.HUBS[0], (n - 1, 1)), atol=5e-3)
+            hub = (turn.inv() * Rotation.from_euler("YXZ", -A[:, 68:74].copy().view("<f2").astype(float))).as_euler("YXZ")[:, 0]
+            self.assertTrue((hub[5:-5] > 0).all())        # the bend goes left: so do the front wheels,
+            self.assertTrue((A[5:-5, 212:214].copy().view("<f2") < 0).all())    # and the steering wheel, which the game counts to the other side
             p += 8 + m * size + 4
         self.assertEqual(len(b) - p, 4 + 2 * 20)          # nothing is left over but the order of the cars
 

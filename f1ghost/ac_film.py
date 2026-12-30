@@ -15,6 +15,7 @@ STILL = 20000.0                                          # ms: said to be the le
 HUBS = np.array([[.7225, .331, 1.4485], [-.7225, .331, 1.4485], [.7195, .331, -2.053], [-.7195, .331, -2.053]])  # wheel centres in the car model, LF RF LR RR
 ORIGIN = np.array([0, .2800, -.4904])                   # the replay's point of the car in its model: with it the game reports every car where the table has it, to 1 mm
 RADIUS, BASE = .331, 3.50
+WHEEL = -10.6                                            # steering wheel per degree of the front wheels, and to the other side: read off replays of a driven Ferrari
 
 
 class Scene:
@@ -85,7 +86,7 @@ def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t
         row[:, :12], row[:, 12:18] = full(body), half(_angles(R))
         ahead = np.gradient(F[:, 3], 1 / FPS)
         ahead = np.convolve(np.pad(ahead, 7, mode="edge"), np.ones(15) / 15, "valid")
-        steer = np.where(v > 3, np.clip(np.arctan(BASE * ahead / np.maximum(v, 3)) * 1.25, -.35, .35), 0)   # for show, as before
+        steer = np.where(v > 3, np.clip(np.arctan(BASE * ahead / np.maximum(v, 3)), -.35, .35), 0)   # for show: what the bend driven asks for, not a measurement
         for k in range(4):
             at = full(F[:, :3] + R.apply(np.tile(HUBS[k], (n, 1))))
             hub = R * Rotation.from_euler("Y", steer) if k < 2 else R
@@ -98,7 +99,7 @@ def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t
         row[:, 164:170], row[:, 170:172] = half(vel), half(np.clip(12000 * v / top, 5000, 12000))
         row[:, 172:180] = half(np.tile((v / RADIUS)[:, None], (1, 4)))
         row[:, 180:204] = 0                              # no slip is drawn: we do not know it
-        row[:, 212:214] = half(np.degrees(steer) * 12)
+        row[:, 212:214] = half(np.degrees(steer) * WHEEL)
         row[:, 216:218] = half(v / RADIUS)
         row[:, 220:224] = np.maximum(scene.t * 1000, 0).astype("<i4").view(np.uint8).reshape(n, 4)
         row[:, 234] = gear + 1

@@ -6,14 +6,14 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 30, 05:50 local, end of the eighth pass. **Nothing is running. Three whole races are banked and committed; `NIGHT_STOP` says DONE (reason: "Stopping decision").**
+Written Dec 30, 07:25 local, during the ninth pass (films in Assetto Corsa only). **Running:** `scripts/ac_films.sh side:monaco:HAM side:austria:NOR lap:austria lap:monaco`, log `/mnt/data/f1-ghost-pack/work/ac_films.log`, `ALLDONE` at the end. Until its line `DONE <film>` is there, a film in the folder is an older one, with the steering wheel the wrong way round or from three.js. The tables did not change in this pass.
 
-- **To look at:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`. All four are drawn from the tables and looked at. The versions first watched are kept as `*_before.mp4`.
+- **To look at:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`, `lap1_monaco.mp4`. The last three.js versions are kept as `*_threejs.mp4`, older ones as `*_before.mp4`.
 - **Banked:** `dataset/monaco_2026_street/` (J 0.6870), `dataset/austria_2026_street/` (J 0.6908), `dataset/azerbaijan_2026_street/` (J 0.5186), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **What "placed" contains (counted in the final tables):** J counts measured and inferred places alike. Monaco without the red flag: 80.7 % measured, 6.7 % inferred, 12.6 % gap. Austria: 89.8 / 4.2 / 6.0 %. **Azerbaijan: 48.6 / 26.6 / 24.8 %**, so a third of its places are bridges between measured pictures (0.5 s long in the median, 12.2 s at most) or cars seen by another car. Every row says which in `basis`; use `basis = measured` where that matters.
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
-- **If work goes on, in this order:** (1) Azerbaijan's three fast stretches with a denser map from ten laps; (2) a map for the camera that looks back (some 6,900 s of car-time in Azerbaijan alone); (3) Sao Paulo.
-- **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); Assetto Corsa itself (blocked, see below); denser map points from the solved cameras (their distances were 25 % off).
+- **If work goes on, in this order:** (0) the ten side-by-side films of edge cases (crash, spin, contact ...) that the user asked for next, with `scripts/ac_films.sh`; today a scene holds lap 1 only, so moments later in the race need a scene of their own from the tables; (1) Azerbaijan's three fast stretches with a denser map from ten laps; (2) a map for the camera that looks back (some 6,900 s of car-time in Azerbaijan alone); (3) Sao Paulo.
+- **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); denser map points from the solved cameras (their distances were 25 % off).
 
 ## See it: lap 1 as a film
 
@@ -29,7 +29,7 @@ Written Dec 30, 05:50 local, end of the eighth pass. **Nothing is running. Three
 tables -> `scripts/scene.py` (places in the circuit model's world, as before) -> `f1ghost/ac_film.py` writes a **replay file** (`.acreplay`) -> the game plays it, `ac_app/f1film.lua` films it.
 
 - **The game moves nothing.** There is no physics and no driver: a replay is a list of places. One picture of the film (50 a second) is one row of the replay, so the game does not interpolate either.
-- **Checked against the game's own word:** for every picture filmed the app writes down where the game has all 22 cars. @CHECK@
+- **Checked against the game's own word:** for every picture filmed the app writes down where the game has all 22 cars. First full Monaco film: 164,934 car-pictures, median 0.5 mm, worst 4.2 mm from our places.
 - **The views are computed from the drawn cars' places** (same rules as in the old films). None is set by hand.
 - **No clicks:** `ac_app/run.sh` starts `acs.exe` directly, about 10 s to the first picture. It runs from my own copy of the game with its own settings folder, as the account whose Steam is logged in, on display `:2`. The installed game and its settings are not written to.
 - **Commands:** `scripts/ac_film.py <scene> stills <folder> 50:real:NOR 9` for single pictures, `scripts/ac_films.sh side:monaco:HAM lap:austria` for films.
@@ -38,12 +38,15 @@ What it took, for whoever goes on:
 - The format was read off replays the game had written: header, one row of the circuit's moving things, then per car 276 bytes + 4 per wing and row (place, three angles, four hubs, four wheels with their turn, speed, revs, steering, gear).
 - The replay keeps running while a picture is drawn, which put the car 0.6 m ahead of its camera. A row is therefore declared 20 s long: it now moves by less than a thousandth of a row.
 - **Smoke, sparks and skid marks are off.** The game made tyre smoke for cars it does not drive, and at filming speed it piled up into fog (first version of the Monaco film). Nothing of the kind is in our data.
+- **The two faults the user saw in the first AC film of Monaco (07:05):**
+  1. *"Hamilton is turning the wheel left when the car turns right and vice versa"*: right. The front wheels turned the correct way, the steering wheel and hands the other. The game counts the two in opposite directions, which I had not checked. Six replays of cars driven by hand (Mazda, Porsche, four of a Ferrari) show it: correlation -0.99 or stronger between steering field and front wheels, 10.6 degrees of steering wheel per degree of wheel on the Ferrari. Ours had +12. Now -10.6, and a factor of 1.25 "for show" is gone. The other fields we fill (turning of the wheels, their places, gears, throttle) were compared with the same Ferrari's: same signs. A test guards the steering. Places of cars were never affected.
+  2. *"Hamilton's wheels are perpetually smoking"*: the game's smoke, not in our data. It was drawn even though the slip we write is zero; why was not established. It is switched off in the game's settings (next point up).
 - **See-through cars:** the game cannot draw them, so such a moment is filmed twice, with and without the cars whose place is not known, and the two are mixed.
 
 What is measured in it and what is not:
 - **Measured:** where every car is. The film uses the tables as they are, smoothed for the eye: median change 0.03 to 0.13 m sideways.
 - **See-through car = place not known** at that moment; it is drawn where the speed channel has it. In Monaco ANT has only a rear-facing camera in lap 1: solid where HAM behind has ANT in view, see-through elsewhere.
-- **Not real:** the car is the game's 2015 Ferrari with a halo added, in team colours. Steering, gears and the driver's hands are for show; weather and light are the game's (15:00, clear).
+- **Not real:** the car is the game's 2015 Ferrari with a halo added, in team colours. Steering, gears and the driver's hands are for show: the steering wheel is turned as far as the bend the car drove asks for (wheelbase 3.5 m, no slip), it was not read from the video; weather and light are the game's (15:00, clear).
 - **The road in Monaco is the measured one**: laid flat from the cars' own pictures, with its lines and kerbs (Pass 12), as a part of the game's circuit. Dark patches are the model's own road, where nothing was seen. **In Austria the game's own road is shown** (the three.js films had the measured one there, too). Its painted lines are what the paint method measured against. Checked against the road seen from above: 3,600 m of line, 0.21 m (left) and 0.14 m (right) apart in the median, no lean to one side (-0.08 and -0.06 m), but 0.4 to 0.7 m on some stretches of 200 m. So a wheel shown just on or just off a line there may in truth be the other.
 - **Monaco's circuit model is an amateur's and 4 to 10 m off in places.** Its walls were moved (circuit `monaco_2020_measured` in my copy) to the measured ones; where a wall is not measured (30 % of the lap) it can still be some decimetres off.
 - **Two faults found by looking:** VER had no lap 1 in Monaco (lap count off by four; VER is now known 88 % of it), and cars used to stop 4 s after their own lap, which spoiled the order at the end.
@@ -802,9 +805,11 @@ angle at standstill differs from the one at speed. The width does not have this 
 | the game is started as the account whose Steam is logged in | it ends without a logged-in Steam. While filming, Steam shows the game as running |
 | names, order and clock are drawn on the finished picture, not by the game | so they come from the tables, too |
 | the road in Austria is the game's own | its lines are what the places were measured against, and it looks far better than the one laid from our pictures |
+| the steering wheel follows from the driven path, not from the video | it is decoration; the user wants nothing adjusted by eye |
+| the film queue of 07:07 was stopped and started again | every film had the steering the wrong way round |
 | the ten edge-case films were left alone | the user: AC first, then those |
 | own copy of Assetto Corsa started, although an earlier brief said not to launch the game | the newer request asked for exactly that; the installation itself was not touched |
-| no Steam login borrowed and no stand-in for Steam used | not mine to use; so the film is three.js |
+| no Steam login borrowed and no stand-in for Steam used (pass 7; superseded: the user has logged Steam in on this machine for this) | not mine to use; so the film was three.js then |
 | film: gaps drawn see-through, not left out | a car that vanishes confuses more than one that is marked |
 | paint method kept as it is, for session 11315 only | it needs a map of white lines that only that circuit has; rewriting it would risk its numbers for nothing |
 | safety car and red flag times of Monaco kept in the session file | read from the videos, better than race control's messages |
