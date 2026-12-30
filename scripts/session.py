@@ -138,7 +138,7 @@ def new(name, key, video):
     last, need = feed(key), f"multi/{name}/lights.json"
     speed = last is not None and last < end - 300
     facts = dict(title=f"{info.get('country_name')} {info.get('year')}, {info.get('session_name')}", session_key=key, video=str(video), frames_per_s=50, lights=dict(file=need, t_s=0.0, search_s=[495, 510]) if race else None, cars=cars,
-                 rough_place="speed" if speed or last is None else "position", spans_s=spans, lenses={}, map=dict(main=None, laps=choose(s) if race else None), events=dict(start=[[-10, 30]] if race else [], **event))
+                 rough_place="speed" if speed or last is None else "position", spans_s=spans, lenses={}, map=dict(main=None, laps=choose(s) if race else None, lens="known"), events=dict(start=[[-10, 30]] if race else [], **event))
     if facts["map"]["laps"]:
         facts["map"]["main"] = facts["map"]["laps"][0]
     p.parent.mkdir(exist_ok=True)

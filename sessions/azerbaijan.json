@@ -42,7 +42,12 @@
    5989
   ]
  ],
- "lenses": {},
+ "lenses": {
+  "ANT": 6,
+  "NOR": 6,
+  "PIA": 6,
+  "RUS": 6
+ },
  "map": {
   "main": "ALO8",
   "laps": [
@@ -51,7 +56,8 @@
    "LAW24",
    "LIN39",
    "ANT51"
-  ]
+  ],
+  "lens": "known"
  },
  "events": {
   "start": [
@@ -71,5 +77,6 @@
    ]
   ]
  },
- "why_lights_t_s": "cars reach 50 km/h at 1.92 s of the feed, in Monaco and Austria 2.0 and 2.4 s after the lights: good to 0.3 s, a shift common to all cars"
+ "why_lights_t_s": "cars reach 50 km/h at 1.92 s of the feed, in Monaco and Austria 2.0 and 2.4 s after the lights: good to 0.3 s, a shift common to all cars",
+ "why_lenses": "the same four cars had the longer lens (731 to 737 px) in Monaco and in Austria"
 }

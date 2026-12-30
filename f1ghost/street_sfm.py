@@ -34,6 +34,10 @@ class Laps:
         self.offset, self.anchor, self.camera = {}, {}, (F0, 640.5, 359.7, 0.)
         self.trust = (5., 3., 1., 6.)                   # how well the road's line is believed: along, sideways, up (m), direction (degrees)
         self.lens, self.thin = {}, False                # own lens of a lap's camera; leave out points seen in two pictures only
+        self.known = circuit.facts["map"].get("lens") == "known"    # the cameras are the same in every race: then their lenses are given, not solved again
+        if self.known:
+            from .street import LENSES
+            self.lens = {n: tuple(LENSES[circuit.top.get(n[:3], 0)]) for n in laps}
         self.back, self.horizon, self.pitch = False, HORIZON, PITCH             # looking back?
 
     def rough(self):
@@ -302,8 +306,8 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
         m.filter_points(p.mapper)
         m.end_reconstruction(False)
         b = pycolmap.BundleAdjustmentOptions()
-        b.refine_focal_length = free is True and not held.any()
-        b.refine_extra_params = bool(free) and not held.any()     # free = "k": the distortion only
+        b.refine_focal_length = free is True and not held.any() and not q.known
+        b.refine_extra_params = bool(free) and not held.any() and not q.known     # free = "k": the distortion only
         b.refine_principal_point = False
         b.ceres.loss_function_type, b.ceres.loss_function_scale = pycolmap.LossFunctionType.CAUCHY, loss
         b.ceres.solver_options.max_num_iterations, b.ceres.solver_options.num_threads = 12 if not free or sd < 2 else 18, threads
