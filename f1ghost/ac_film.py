@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.interpolate import CubicSpline
+from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
 GAME = Path("/mnt/data/f1-ghost-pack/ac/copy")           # our own copy of the game; the installed one is only read
@@ -289,10 +290,11 @@ def halo(path):
 class Words:
     """Order, clock, names above the cars. Drawn on the finished picture; the camera is known, so the names sit where the cars are."""
 
-    def __init__(self, scene, plain=False, size=(1920, 1080), note="Drawn in Assetto Corsa. Positions measured from the onboard videos. See-through car: place not known at that moment."):
+    def __init__(self, scene, plain=False, size=(1920, 1080), walls=False, note="Drawn in Assetto Corsa. Positions measured from the onboard videos. See-through car: place not known at that moment."):
         from PIL import ImageFont
         self.s, self.plain, self.size, self.note = scene, plain, size, note
         f = lambda n, b=True: ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans" + ("-Bold" if b else "") + ".ttf", n)  # noqa: E731
+        self.driven = cKDTree(scene.F[:, ::5, :3:2].reshape(-1, 2)) if walls else None
         self.big, self.mid, self.small, self.tiny, self.tag = f(23), f(19), f(17, False), f(15, False), f(17)
 
     def seen(self, v):
@@ -306,6 +308,13 @@ class Words:
         far = d @ z
         return np.column_stack([w / 2 + k * (d @ x) / np.maximum(far, .1), h / 2 - k * (d @ np.cross(x, z)) / np.maximum(far, .1), far])
 
+    def hidden(self, v, c, wide=7.0):
+        """Between walls a car is only in sight if the straight line to it stays over road somebody drove on: no names above houses."""
+        if self.driven is None or v["kind"] not in ("onboard", "real"):
+            return False
+        a, b = np.asarray(v["at"])[[0, 2]], self.s.F[c, self.s.row(v["t"]), :3:2]
+        return bool(self.driven.query(a + np.linspace(0, 1, 2 + int(np.hypot(*(b - a)) / 4))[:, None] * (b - a))[0].max() > wide)
+
     def draw(self, im, v, own):
         from PIL import ImageDraw
         s, i, t = self.s, self.s.row(v["t"]), v["t"]
@@ -316,6 +325,8 @@ class Words:
         for c in np.argsort(dist):
             x, y, far = q[c]
             if far < 1 or dist[c] > reach or (c == own and (v["kind"] in ("onboard", "real") or dist[c] < 4)) or not (-20 < x < self.size[0] + 20 and 0 < y < self.size[1] + 40):
+                continue
+            if self.hidden(v, c):
                 continue
             if any(abs(a - x) < 78 and abs(b - y) < 32 for a, b in taken):
                 continue

@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import own_track, scene, street_map  # noqa: E402
+from f1ghost import own_track, scene, street_export, street_map  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 COLUMNS = "t_s lap s_m dist_m lateral_offset_m basis sigma_m heading_rad speed_mps situation".split()
@@ -100,6 +100,13 @@ class Carried(unittest.TestCase):
         t = np.arange(0, 100, .1)
         x = carried(t, 60 * t - 5, np.column_stack([t[:600], 60 * t[:600]]), 60 * t[:600] - 5, 5000.0)
         self.assertLess(np.abs(x - 60 * t).max(), 1e-6)
+
+    def test_no_car_gets_farther_sideways_than_it_drove(self):
+        s, d = np.r_[np.arange(0, 60, 2.0), np.full(60, 60.0) + np.arange(60) * .02, np.arange(62, 160, 2.0)], np.zeros(139)
+        d[50:58] = np.linspace(-9, -13, 8)                     # false matches while the car stands
+        d[100:] = np.linspace(0, 9, 39)                       # a real change of line at speed
+        w = street_export.farther(s, d, np.ones(139, bool))
+        self.assertEqual(list(np.flatnonzero(w)), list(range(50, 58)))
 
 
 class Start(unittest.TestCase):

@@ -70,7 +70,7 @@
  "cars": {
   "NOR": {
    "samples": 52355,
-   "measured": 0.9692,
+   "measured": 0.9691,
    "inferred": 0.0182,
    "gap": 0.0127,
    "source": {
@@ -187,7 +187,7 @@
   },
   "RUS": {
    "samples": 52038,
-   "measured": 0.8742,
+   "measured": 0.8741,
    "inferred": 0.0274,
    "gap": 0.0984,
    "source": {
@@ -239,12 +239,12 @@
   },
   "BEA": {
    "samples": 52666,
-   "measured": 0.7164,
+   "measured": 0.7162,
    "inferred": 0.1571,
-   "gap": 0.1264,
+   "gap": 0.1267,
    "source": {
     "both": 0.459,
-    "map": 0.2708,
+    "map": 0.2706,
     "map_not_paint": 0.0623,
     "other_car": 0.0017,
     "paint": 0.0797
@@ -271,7 +271,7 @@
    "source": {
     "both": 0.7301,
     "map": 0.0851,
-    "map_not_paint": 0.0819,
+    "map_not_paint": 0.0818,
     "other_car": 0.0004,
     "paint": 0.0941
    }
@@ -293,7 +293,7 @@
    "samples": 52087,
    "measured": 0.9684,
    "inferred": 0.022,
-   "gap": 0.0095,
+   "gap": 0.0096,
    "source": {
     "both": 0.7625,
     "map": 0.0587,
@@ -303,9 +303,9 @@
   },
   "STR": {
    "samples": 34945,
-   "measured": 0.9686,
+   "measured": 0.9684,
    "inferred": 0.0236,
-   "gap": 0.0078,
+   "gap": 0.008,
    "source": {
     "both": 0.7803,
     "map": 0.0571,

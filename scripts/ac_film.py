@@ -23,8 +23,8 @@ GAME, HERE = ac_film.GAME, ac_film.GAME / "apps/lua/f1film"
 DOCS = AC / "run/prefix_c/pfx/drive_c/users/steamuser/Documents/Assetto Corsa"
 SHM = Path("/dev/shm/f1film")
 AS_STEAM = ["sudo", "-n", "-u", "geckods"]
-TRACKS = dict(austria=dict(track="ks_red_bull_ring", layout="layout_gp", lat=47.22, long=14.76, date=1782651600), monaco=dict(track="monaco_2020_measured", layout="", lat=43.73, long=7.42, date=1780837200),
-              azerbaijan=dict(track="baku_measured", layout="", lat=40.37, long=49.84, date=1790420400, zone=(14400, 14400, 0), own=True))
+TRACKS = dict(austria=dict(track="ks_red_bull_ring", layout="layout_gp", lat=47.22, long=14.76, date=1782651600), monaco=dict(track="monaco_2020_measured", layout="", walls=True, lat=43.73, long=7.42, date=1780837200),
+              azerbaijan=dict(track="baku_measured", layout="", walls=True, lat=40.37, long=49.84, date=1790420400, zone=(14400, 14400, 0), own=True))
 SUN = 32                                                  # degrees of the game's clock, 16 an hour: 15:00, the start of the races
 
 
@@ -140,7 +140,7 @@ def main():
         a, b = (float(v) for v in rest[1:3]) if len(rest) > 2 else (0, 80) if who else (s.t[0], max(s.info["end"]) + 3)
         T = a + np.arange(round((b - a) * ac_film.FPS)) / ac_film.FPS
         views = [cams.view("real", s.codes.index(who), t) if who else cams.film(t) for t in T]
-    W = ac_film.Words(s, plain=what == "real")
+    W = ac_film.Words(s, plain=what == "real", walls=TRACKS[where].get("walls", False))
     shots, parts, fades = [], [], []
     for v in views:
         i, q = s.row(v["t"]), W.seen(v)

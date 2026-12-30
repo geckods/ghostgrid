@@ -112,11 +112,11 @@
   "HAD": {
    "samples": 58981,
    "camera_height_m": 1.033,
-   "measured": 0.4169,
+   "measured": 0.4168,
    "inferred": 0.2207,
-   "gap": 0.3624,
+   "gap": 0.3625,
    "gap_reasons": {
-    "not_consistent": 0.1296,
+    "not_consistent": 0.1297,
     "not_recognised": 0.114,
     "other_picture": 0.0961,
     "rear_camera": 0.0227
@@ -149,7 +149,7 @@
   "ANT": {
    "samples": 59020,
    "camera_height_m": 1.026,
-   "measured": 0.4239,
+   "measured": 0.4238,
    "inferred": 0.2748,
    "gap": 0.3014,
    "gap_reasons": {
@@ -210,11 +210,11 @@
   "HUL": {
    "samples": 59206,
    "camera_height_m": 1.028,
-   "measured": 0.4403,
-   "inferred": 0.2258,
-   "gap": 0.3339,
+   "measured": 0.4402,
+   "inferred": 0.2257,
+   "gap": 0.3342,
    "gap_reasons": {
-    "not_consistent": 0.1385,
+    "not_consistent": 0.1387,
     "not_recognised": 0.1181,
     "other_picture": 0.0635,
     "rear_camera": 0.0138
@@ -223,11 +223,11 @@
   "LAW": {
    "samples": 59215,
    "camera_height_m": 1.04,
-   "measured": 0.4036,
-   "inferred": 0.212,
-   "gap": 0.3844,
+   "measured": 0.4035,
+   "inferred": 0.2119,
+   "gap": 0.3846,
    "gap_reasons": {
-    "not_consistent": 0.1229,
+    "not_consistent": 0.1232,
     "not_recognised": 0.1092,
     "other_picture": 0.1268,
     "rear_camera": 0.0255
@@ -236,11 +236,11 @@
   "OCO": {
    "samples": 59185,
    "camera_height_m": 1.032,
-   "measured": 0.4022,
-   "inferred": 0.1876,
-   "gap": 0.4102,
+   "measured": 0.402,
+   "inferred": 0.1875,
+   "gap": 0.4105,
    "gap_reasons": {
-    "not_consistent": 0.1169,
+    "not_consistent": 0.1172,
     "not_recognised": 0.0997,
     "other_picture": 0.184,
     "rear_camera": 0.0096
@@ -251,9 +251,9 @@
    "camera_height_m": 1.035,
    "measured": 0.3904,
    "inferred": 0.2555,
-   "gap": 0.3541,
+   "gap": 0.3542,
    "gap_reasons": {
-    "not_consistent": 0.1796,
+    "not_consistent": 0.1797,
     "not_recognised": 0.0906,
     "other_picture": 0.0837,
     "rear_camera": 0.0002
@@ -262,11 +262,11 @@
   "COL": {
    "samples": 43196,
    "camera_height_m": 1.031,
-   "measured": 0.4522,
-   "inferred": 0.2546,
-   "gap": 0.2932,
+   "measured": 0.4521,
+   "inferred": 0.254,
+   "gap": 0.2939,
    "gap_reasons": {
-    "not_consistent": 0.1487,
+    "not_consistent": 0.1494,
     "not_recognised": 0.0873,
     "other_picture": 0.0572
    }
@@ -287,11 +287,11 @@
   "SAI": {
    "samples": 59199,
    "camera_height_m": 1.039,
-   "measured": 0.395,
-   "inferred": 0.261,
-   "gap": 0.3441,
+   "measured": 0.3949,
+   "inferred": 0.2609,
+   "gap": 0.3442,
    "gap_reasons": {
-    "not_consistent": 0.132,
+    "not_consistent": 0.1321,
     "not_recognised": 0.1119,
     "other_picture": 0.1002
    }
@@ -301,9 +301,9 @@
    "camera_height_m": 1.03,
    "measured": 0.3761,
    "inferred": 0.2059,
-   "gap": 0.4179,
+   "gap": 0.418,
    "gap_reasons": {
-    "not_consistent": 0.115,
+    "not_consistent": 0.1151,
     "not_recognised": 0.0964,
     "other_picture": 0.1583,
     "rear_camera": 0.0482
@@ -313,10 +313,10 @@
    "samples": 58185,
    "camera_height_m": 1.035,
    "measured": 0.4923,
-   "inferred": 0.2401,
-   "gap": 0.2675,
+   "inferred": 0.24,
+   "gap": 0.2677,
    "gap_reasons": {
-    "not_consistent": 0.1498,
+    "not_consistent": 0.15,
     "not_recognised": 0.1154,
     "other_picture": 0.0023
    }
@@ -326,7 +326,7 @@
    "camera_height_m": 1.025,
    "measured": 0.2384,
    "inferred": 0.1701,
-   "gap": 0.5914,
+   "gap": 0.5915,
    "gap_reasons": {
     "not_consistent": 0.1032,
     "not_recognised": 0.0736,
@@ -337,12 +337,12 @@
   "BEA": {
    "samples": 59193,
    "camera_height_m": 1.031,
-   "measured": 0.4491,
+   "measured": 0.449,
    "inferred": 0.2505,
-   "gap": 0.3004,
+   "gap": 0.3005,
    "gap_reasons": {
     "helmet_camera": 0.004,
-    "not_consistent": 0.1571,
+    "not_consistent": 0.1572,
     "not_recognised": 0.0991,
     "other_picture": 0.0402
    }

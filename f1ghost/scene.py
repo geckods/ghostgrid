@@ -226,7 +226,10 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         known = bool((still & ok).any())                              # on the grid: measured there, or only the speed channel's word for it
         still = still & ok if known else still
         box = np.median(s[still]) if still.any() else x[0]
-        x = np.where(t < go, box, np.maximum(x, box))                # standing in the box until the lights go out
+        w = (t < lights) & np.isfinite(s)
+        rolls = not known and w.sum() > 20 and np.ptp(s[w]) > 20     # a start from the pit lane: the speed channel has it driving all the time
+        if not rolls:
+            x = np.where(t < go, box, np.maximum(x, box))            # standing in the box until the lights go out
         S = np.interp(T, t, np.maximum.accumulate(x))
         Y = np.interp(T, t, np.where(np.arange(len(y)) < first, y[first], y))
         near = np.clip(np.round((T - t[0]) * 10).astype(int), 0, len(t) - 1)

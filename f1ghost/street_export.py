@@ -216,6 +216,27 @@ def carried(t, rough, A, at_pictures, length, near=100):
     return x
 
 
+def farther(s, d, known, slack=1.5, back=60, cost=10):
+    """Known samples that cannot be: a car does not get farther sideways than it drove (``slack`` m of noise). Of samples that contradict each other the longest row that fits together stays.
+    ``cost``: that many samples have to speak for a jump before it is believed. Only bites at walking pace: false matches after a spin put a standing car 12 m further."""
+    k = np.flatnonzero(known & np.isfinite(s) & np.isfinite(d))
+    out = np.zeros(len(s), bool)
+    if len(k) < 3:
+        return out
+    way = np.cumsum(np.abs(np.diff(np.where(np.isfinite(s), s, 0), prepend=0)))[k]
+    y, best, last = d[k], np.ones(len(k)), np.full(len(k), -1)
+    for i in range(1, len(k)):
+        j = np.arange(i - 1, max(i - 1 - back, -1), -1)
+        g = best[j] - cost * (np.abs(y[i] - y[j]) > slack + way[i] - way[j])
+        q = int(np.argmax(g))
+        best[i], last[i] = 1 + g[q], j[q]
+    i, keep = int(np.argmax(best)), np.zeros(len(k), bool)
+    while i >= 0:
+        keep[i], i = True, last[i]
+    out[k[~keep]] = True
+    return out
+
+
 def slots(circuit, tabs, step=8.0):
     """{car: place on the grid} for cars no picture shows there. Known: the order on the grid (the feed's), and that slots are ``step`` m apart (the rules; the measured ones are).
     The ladder is laid through the cars that are seen. A car that started from the pit lane or late has no such place."""
@@ -242,7 +263,13 @@ def slots(circuit, tabs, step=8.0):
     a = float(np.median(s + step * p))
     if np.median(np.abs(s + step * p - a)) > step / 2:
         return {}
-    return {c: a - step * q for c, q in lost if circuit.place(c, circuit.lights_t + 3) > -300}
+    out = {}
+    for c, q in lost:
+        t, v = street_steady.channel(circuit.key, number[c])
+        w = (t > circuit.lights_t - 4) & (t < circuit.lights_t - .5)
+        if circuit.place(c, circuit.lights_t + 3) > -300 and w.any() and np.median(v[w]) < 3:       # driving then: through the pit lane
+            out[c] = a - step * q
+    return out
 
 
 def standing(A, lights):
@@ -413,6 +440,15 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
         other = street_seen.fill(circuit, tabs, road, folders, weak)       # once only: repeated, cars without a place creep onto others, up to 90 m
         log("distances seen by the car behind:", spaced, flush=True)
         log("seen by the car behind, s:", other, flush=True)
+    if steady:
+        wrong = {}
+        for c, r in tabs.items():
+            w = farther(r["s"], r["d"], r["basis"] != "gap")
+            r["basis"][w], r["reason"][w] = "gap", "not_consistent"
+            for k in ("d", "yaw", "sigma"):
+                r[k][w] = np.nan
+            wrong[c] = int(w.sum())
+        log("farther sideways than driven, samples dropped:", wrong, flush=True)
     if grid:
         start(tabs, out)
         tabs = {c: {k: x[v["t"] > -.01] if isinstance(x, np.ndarray) else x for k, x in v.items()} for c, v in tabs.items()}

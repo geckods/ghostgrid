@@ -1,6 +1,6 @@
 {
  "J": 0.6869,
- "placed": 0.874,
+ "placed": 0.8739,
  "all": {
   "checks": 13105,
   "median_m": 0.21,
@@ -26,7 +26,7 @@
   "pairs": 134
  },
  "overlap": {
-  "side_by_side_s": 438.5,
+  "side_by_side_s": 438.4,
   "overlapping_s": 9.1,
   "share": 0.0208,
   "cases": 18,
@@ -350,9 +350,9 @@
   },
   "safety_car": {
    "car_seconds": 13641.4,
-   "measured": 0.845,
+   "measured": 0.844,
    "inferred": 0.06,
-   "gap": 0.095,
+   "gap": 0.096,
    "checks": 663,
    "median_m": 0.323,
    "within_half_m": 0.635,
@@ -362,9 +362,9 @@
   },
   "pit_lane": {
    "car_seconds": 1453.2,
-   "measured": 0.734,
+   "measured": 0.732,
    "inferred": 0.074,
-   "gap": 0.192,
+   "gap": 0.194,
    "checks": 0
   },
   "stopped": {

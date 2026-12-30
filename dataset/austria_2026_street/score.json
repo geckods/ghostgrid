@@ -713,9 +713,9 @@
    "pairs": 278
   },
   "overlap": {
-   "side_by_side_s": 734.1,
-   "overlapping_s": 133.5,
-   "share": 0.1819,
+   "side_by_side_s": 734.2,
+   "overlapping_s": 133.6,
+   "share": 0.182,
    "cases": 180,
    "longest": [
     [
@@ -1744,7 +1744,7 @@
     "median_m": 0.176,
     "within_half_m": 0.941,
     "over_1_m": 0.0,
-    "bias_m": 0.139,
+    "bias_m": 0.14,
     "pairs": 3
    },
    "1900": {
@@ -2105,7 +2105,7 @@
   }
  },
  "map_against_paint": {
-  "moments": 721165,
+  "moments": 721155,
   "median_m": 0.118,
   "within_half_m": 0.896,
   "within_0_6_m": 0.92
