@@ -462,12 +462,46 @@ Whole races with it:
 |---|---|---|---|---|---|
 | Monaco | 0.6856 | **0.6870** | 0.874 | 0.786 | 10.1 s |
 | Austria | 0.6897 | **0.6908** | 0.944 | 0.732 | **15.4 s** |
-| Azerbaijan | (trial 0.411) | @Z2J@ | @Z2P@ | @Z2W@ | @Z2O@ |
+| Azerbaijan | (trial 0.411) | **0.5155** | 0.747 | 0.690 | 33.1 s |
 
 **A side effect at the start, found in the film and corrected.** With better pictures from 1.3 s on, a doubtful one at 0.7 s dropped out, and HAM had no place from the lights to 1.2 s: more than the 1 s a table may bridge. The grid place is measured, though,
 and nobody moves in the first 0.25 s after the lights. Tables now use that (`inferred`). 19 of 22 Monaco cars have a place from the lights on, STR from 1.2 s; ANT and BOR show no usable picture there.
 
 Tried without gain: evening out the contrast before matching; more map points computed from the solved cameras (distances 25 % off).
+
+<!-- az -->
+### Azerbaijan, whole race: the circuit the code had never seen
+
+`dataset/azerbaijan_2026_street/`, 22 cars, t 0 to 5,989 s. Made from `sessions/azerbaijan.json` with the same code; no line of code names the circuit. **It is the weakest of the three races**, and its tables say so sample by sample.
+
+| | Azerbaijan | Monaco | Austria |
+|---|---|---|---|
+| J | **0.5155** (trial 0.411) | 0.6870 | 0.6908 |
+| placed | 0.747 | 0.874 | 0.944 |
+| within 0.5 m (checks) | 0.690 (5,059) | 0.786 (13,100) | 0.732 (22,075) |
+| straight ahead, 6 to 22 m: median, within 0.5 m | 0.20 m, 0.862 | 0.14 m, 0.924 | 0.17 m, 0.867 |
+| cars in each other | 33.1 s (8.8 % of the time side by side) | 10.1 s (2.3 %) | 15.4 s (2.4 %) |
+| starting grid: cars, spacing (rule: 8 m), scatter | 15, 7.95 m, 2.1 m | 19, 7.97 m, 0.5 m | 17, 8.01 m, 1.5 m |
+
+| situation | car-seconds | measured | inferred | gap | checks | median | within 0.5 m |
+|---|---|---|---|---|---|---|---|
+| start (first 30 s) | 660 | 52 % | 28 % | 20 % | 1,637 | 0.27 m | 70 % |
+| safety car | 20,875 | 52 % | 25 % | 23 % | 202 | 0.44 m | 54 % |
+| pit lane | 684 | 5 % | 5 % | 90 % | 0 |  |  |
+| standing on the track | 10 | 45 % | 16 % | 38 % | 0 |  |  |
+| side by side (under 5.3 m along) | 1,249 | 36 % | 17 % | 47 % | 542 | 0.25 m | 71 % |
+| close behind (under 15 m) | 3,551 | 57 % | 23 % | 20 % | 956 | 0.25 m | 74 % |
+| alone (nobody within 60 m) | 40,262 | 48 % | 29 % | 23 % | 0 |  |  |
+| other traffic | 46,073 | 48 % | 24 % | 27 % | 1,722 | 0.31 m | 66 % |
+
+Why samples have no place: another camera (graphics, not recognised as a kind) 36 %, forward picture not recognised 33 %, recognised, but out of line with its neighbours 26 %, camera looking back 5 %. Seen by the car behind: 104 s.
+Looked at: for long stretches the only picture is from a camera that looks **back** (PIA 500-3,000 s, OCO 4,800-5,989, LAW 650-1,600, LEC 350-1,000, HAD 5,100-5,750, HUL 2,600-3,050, VER 2,900-3,200, ALB 3,050-3,300)
+or from a low camera in the **nose** (SAI 850-1,550). Neither is used: the first gave 1.27 m of error in Monaco, the second has not been tried. That is some 7,400 s of car-time, and the names "not recognised as a kind" and "looking back" above both contain it.
+
+**Not solved here:** the pit lane has no map of its own (Monaco's needed nine stops picked by hand), so stops are gaps. The lap's length is not confirmed against an outside source. Few checks exist under the safety car.
+What would help most: a denser map of the three fast stretches, from ten laps instead of five.
+
+<!-- /az -->
 
 ### Situations, whole races, final tables
 
