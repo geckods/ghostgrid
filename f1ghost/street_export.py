@@ -2,6 +2,7 @@
 within 0.13 s), inferred (between two recognised pictures at most 1 s apart) or gap with its reason. Nothing is made up."""
 import csv
 import json
+from pathlib import Path
 from multiprocessing import Pool
 
 import numpy as np
@@ -14,6 +15,7 @@ RATE, NEAR, BRIDGE = 10, .13, 1.0
 LEAST = 25                         # recognised points a picture needs
 HEIGHT = .20                       # m: a camera that seems this much higher or lower over the road than the car's median is wrong
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason", "camera")
+SHARED = Path(__file__).resolve().parents[1] / "data" / "cameras.json"
 CAMERAS = ("top", "side", "visor", "rear")
 TALL = (.20, .25, .30, .20)         # m: how far the height of each camera may be from its own median
 
@@ -120,10 +122,11 @@ def switches(A, reach=1.2, wait=1.6):
 
 
 def offsets(circuit, code):
-    """Metres left of the car's middle of each camera (the fixed one, and what the cars behind said about the others: ``offsets.json``), metres
-    to add along the car, and the uncertainty of the offset. A camera that is not in the file gives no sideways place."""
+    """Metres left of the car's middle of each camera (the fixed one, and what the cars behind said about the others), metres to add along
+    the car, and the uncertainty of the offset. They belong to the cars, so they are the same for every circuit: ``data/cameras.json``, unless the session
+    has an ``offsets.json`` of its own. A camera that is not in the file gives no sideways place."""
     p = circuit.work / "offsets.json"
-    known = json.loads(p.read_text()) if p.exists() else {}
+    known = json.loads((p if p.exists() else SHARED).read_text())
     get = lambda k, d: known.get(code, {}).get(k, known.get("all", {}).get(k, d))  # noqa: E731
     return [CAMERA_LEFT] + [get(k, np.nan) for k in CAMERAS[1:]], [0.] + [get(k + "_ahead", 0.) for k in CAMERAS[1:]], np.array([0.] + [get(k + "_sigma", 0.) for k in CAMERAS[1:]])
 

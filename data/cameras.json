@@ -1,0 +1,11 @@
+{
+ "all": {
+  "visor": -0.07,
+  "visor_ahead": 0.7,
+  "visor_sigma": 0.1,
+  "side": 0.05,
+  "side_ahead": -2.2,
+  "side_sigma": 0.3
+ },
+ "_from": "sightings by following cars, t 0-4400: visor 203 (OCO, ALB), side pod 46 (HUL)"
+}

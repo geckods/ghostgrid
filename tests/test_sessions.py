@@ -46,6 +46,21 @@ class Sessions(unittest.TestCase):
         self.assertIsNone(start_lights.together({f"A{i}": car(50 * i + 20) for i in range(7)})[1])
         self.assertIsNone(start_lights.together({"A": car(200), "B": dark})[1])
 
+    def test_camera_places_are_shared_unless_a_session_has_its_own(self):
+        import json
+        import tempfile
+        from types import SimpleNamespace
+
+        from f1ghost import street_export
+        with tempfile.TemporaryDirectory() as d:
+            c = SimpleNamespace(work=Path(d))
+            left, ahead, _ = street_export.offsets(c, "OCO")
+            self.assertAlmostEqual(left[2], -.07)
+            self.assertAlmostEqual(ahead[1], -2.2)
+            self.assertTrue(np.isnan(left[3]))              # the camera looking back is not good enough
+            (Path(d) / "offsets.json").write_text(json.dumps(dict(all=dict(visor=.2))))
+            self.assertAlmostEqual(street_export.offsets(c, "OCO")[0][2], .2)
+
     def test_situations(self):
         t = np.arange(0, 100, .1)
         car = lambda ahead: dict(t_s=t, dist_m=50 * t + ahead, basis=np.full(len(t), "measured"))  # noqa: E731

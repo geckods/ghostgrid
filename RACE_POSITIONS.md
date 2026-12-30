@@ -288,7 +288,12 @@ better. Along-track scatter in Monaco 1.67 -> 1.40 m on the other half.
 | Austria, t 0-200 and 1,600-1,700, merged, without clocks | 0.987 | 0.640 | 0.311 m | 0.631 |
 | the same with clocks | 0.986 | 0.646 | 0.309 m | 0.637 |
 | the same with more moments to tie the map to the lines (up to t 700) | 0.986 | 0.652 | 0.308 m | **0.643** |
+| Austria, t 0-3,000, merged | 0.916 | 0.670 | 0.292 m | 0.613 |
+| the same, visor and side-pod pictures used too | 0.952 | 0.669 | 0.293 m | **0.637** |
 | **Monaco, whole race** (without the red flag) | 0.859 | 0.789 | 0.204 m | **0.678** |
+
+The visor and side-pod row is a gain from making the code generic: where those cameras sit on the car had been measured in Monaco and kept in Monaco's folder. It belongs to the car, so it is now
+shared (`data/cameras.json`). 3.6 % more of the race is placed at the same accuracy. Map against paint, t 0-3,000: 433,118 shared moments, 0.118 m, 90 % within 0.5 m.
 
 The two circuits' J cannot be compared: other cars, other stretches, other checks.
 
