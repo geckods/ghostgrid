@@ -61,6 +61,12 @@ async function loadTrack() {
   for (const p of j.parts) { const m = new THREE.Mesh(geometry(p, b, mats[p.mat].userData.green), mats[p.mat]), s = j.mats[p.mat]; m.castShadow = !/Grass/.test(s.shader) && !/ROAD|asph|sky|terrain/i.test(s.name); m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.grass = /Grass/.test(s.shader); m.geometry.computeBoundingSphere(); track.add(m); if (/sky|cielo/i.test(s.name)) m.visible = false; }
 }
 
+async function loadRoad() {                 // the real surface seen by the cars' own cameras, where the measured places are measured
+  const r = await fetch(DATA + 'road.json'); if (!r.ok) return; const [j, b] = [await r.json(), await bin('road.bin')];
+  for (const p of j.parts) { const t = loader.load(DATA + 'tex_road/' + p.tex); t.flipY = false; t.anisotropy = 16; t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(geometry(p, b), new THREE.MeshStandardMaterial({ map: t, alphaTest: .5, roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; m.matrixAutoUpdate = false; track.add(m); }
+}
+
 // cars
 const WH = ['LF', 'RF', 'LR', 'RR'], cars = []; let C, F, N;
 function paint(m, folder, team, ghost) {
@@ -86,6 +92,7 @@ function helmet(g, team, i) {
   const black = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: .45, metalness: .3 }), halo = new THREE.Mesh(new THREE.TubeGeometry(ring, 40, .027, 10), black);
   const post = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, .92, .66), new THREE.Vector3(0, .8, .8), new THREE.Vector3(0, .6, .95)]), 12, .02, 8), black);
   const cam = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, .1), new THREE.MeshStandardMaterial({ color: i ? 0xffe000 : 0x101010 })); cam.position.set(0, 1.13, -.3);
+  halo.position.y = post.position.y = -.1;          // where the video shows it from the camera above the driver
   for (const m of [shell, visor, halo, post, cam]) { m.castShadow = true; g.add(m); } cam.userData.top = true; void c;
 }
 function label(code, team) {
@@ -168,7 +175,7 @@ function draw(t, kind, code) {
     if (tmp.z > 1 || taken.some(q => Math.abs(q[0] - x) < 112 && Math.abs(q[1] - y) < 44)) c.label.visible = false; else taken.push([x, y]); }
   renderer.clear(); renderer.render(scene, camera); words(t, main); renderer.clearDepth(); renderer.render(flat, flatCam);
 }
-await Promise.all([loadTrack(), loadCars()]);
+await Promise.all([loadTrack(), loadRoad(), loadCars()]);
 try { cuts = await json('cuts.json'); } catch { /* the default */ }
 await new Promise(r => { THREE.DefaultLoadingManager.onLoad = r; if (!Object.keys(cache).length) r(); });
 // a little at a time: the card may be busy with other work, and one huge first picture makes the browser give up

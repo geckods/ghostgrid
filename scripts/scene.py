@@ -44,22 +44,39 @@ if f["placed_by"] == "transform":                          # the model fits the 
     place = lambda s, d: k * track.point_at(np.asarray(s) % track.length, d) @ R.T + off  # noqa: E731
     lap = track.length
 models = [kn5.load(T / f) for f in files] if not only or {"track", "cars"} & set(only) else []
-if not only or "track" in only:
+
+
+def track_file():
     scene.pack(models, out, "track", lambda m, mat: "t" if m["render"] and mat["name"].upper() != "PHYSICS" and not m["name"].startswith("AC_") or "POBJECT" in m["name"] else None, cell=150.0)
+
+
 if not only or "car" in only:
     scene.pack([kn5.load(SF / "Ferrari_SF15T.kn5")], out, "car", car_key)
     scene.pack([kn5.load(SF / "Ferrari_SF15T_LOD_B.kn5")], out, "car_far", car_key)
-if not only or "cars" in only:
+if not only or {"cars", "track"} & set(only):
     line = ac_files.read_spline(spline)[1]
     if f["placed_by"] == "walls":                          # the model is metres off in places: between its own walls as between the measured ones
         from f1ghost.street_map import Road
         road, w = Road.load(c.work / "road.npz"), np.load(next(p for p in (tables / "walls.npz", c.work.parent / "street" / "walls.npz") if p.exists()))
         lap = road.length
-        place, _ = scene.onto(road, (w["s"], w["left"], w["right"]), line, models)
+        walls = (w["s"], w["left"], w["right"])
+        place, _ = scene.onto(road, walls, line, models)
+        for k in models:
+            for m in k["mesh"]:
+                m["pos"] = place.bend(m["pos"])
     at = place(np.arange(0, lap, 2.0), 0 * np.arange(0, lap, 2.0))
     near = scene.cKDTree(line[:, [0, 2]]).query(at)[1]
     height = lambda s: np.interp(np.asarray(s) % lap, np.arange(0, lap, 2.0), line[near, 1], period=lap)  # noqa: E731
-    C = scene.cars(tables, c.codes, place, scene.Ground(models, at), lap=lap, height=height, lights=c.lights_t)
+    ground = scene.Ground(models, at)
+    top = c.work.parent / "surface" / "surface.npz"         # the real road from above (scripts/surface.py): lines and kerbs where they were seen
+    if top.exists() and f["placed_by"] == "walls":
+        z = np.load(top)
+        level = scene.surface(z["image"], float(z["cell"]), float(z["half"]), road, walls, place, height, ground, out)
+        ground = scene.Laid(level, ground)
+        scene.under(models, level)
+    if not only or "track" in only:
+        track_file()
+    C = scene.cars(tables, c.codes, place, ground, lap=lap, height=height, lights=c.lights_t)
     if getattr(place, "beyond", None):                     # nothing is moved for it: the model is an older year's street, our place may be wrong too
         print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average([x for x, _ in place.beyond[1:]], weights=[n for _, n in place.beyond[1:]])), flush=True)
     teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())

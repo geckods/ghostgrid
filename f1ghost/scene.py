@@ -301,7 +301,132 @@ def onto(road, walls_of, line, models, log=print):
     def guess_at(S):
         return S * length / road.length
     place.beyond = beyond
+
+    # the model's walls where the measured ones are: its points move sideways, the cars never do
+    def even(v):
+        g = np.isfinite(v) & (np.abs(v) < 3)
+        return gaussian_filter1d(median_filter(np.interp(s, s[g], v[g], period=road.length), 7, mode="wrap"), 2, mode="wrap")
+    mend = lambda v: np.interp(s, s[np.isfinite(v)], v[np.isfinite(v)], period=road.length)  # noqa: E731
+    toward = (even(a + shift - c), even(b + shift - d))
+    edge = (mend(c), mend(d))
+    lo, hi = np.where(np.isfinite(d), d + toward[1], -99), np.where(np.isfinite(c), c + toward[0], 99)      # what ``place`` counts against from now on
+    U = np.unwrap(u * 2 * np.pi / length) * length / 2 / np.pi
+    tree3 = cKDTree(soft * [1, 1, 2.0])
+
+    def bend(pos):
+        """Places of the model's points (x, y up, z) after its walls were put on the measured ones; beyond them the change fades out over 12 m."""
+        f = np.column_stack([pos[:, 0], -pos[:, 2], pos[:, 1]]).astype(float)
+        away, i = tree3.query(f * [1, 1, 2.0], distance_upper_bound=70)
+        k = np.flatnonzero(np.isfinite(away))
+        i = i[k]
+        n = np.column_stack([-np.sin(th[i]), np.cos(th[i])])
+        D = np.sum((f[k, :2] - soft[i, :2]) * n, 1)
+        S = np.interp((grid[i] - U[0]) % length + U[0], U, s, period=length) if len(U) else grid[i]
+        l, r, dl, dr = (np.interp(S, s, v, period=road.length) for v in (*edge, *toward))
+        l, r = np.maximum(l, 1), np.minimum(r, -1)
+        w = np.clip((D - r) / (l - r), 0, 1)
+        m = (dr * (1 - w) + dl * w) * np.clip(1 - np.maximum(D - l, r - D) / 12, 0, 1)
+        out = pos.copy()
+        out[k, 0] += (m * n[:, 0]).astype(out.dtype)
+        out[k, 2] -= (m * n[:, 1]).astype(out.dtype)
+        return out
+    place.bend = bend
+    log("walls of the model moved by %.2f m (median), 95 %% %.2f" % tuple(np.percentile(np.abs(np.r_[toward]), [50, 95])), flush=True)
     return place, lambda S: np.interp((guess_at(np.asarray(S) % road.length) + np.interp(np.asarray(S) % road.length, s, off, period=road.length)) % length, grid, q[:, 2], period=length)
+
+
+def surface(image, cell, half, road, walls_of, place, height, ground, out, tile=4096, log=print):
+    """The measured road surface (``f1ghost/surface.py``) as a mesh in the model's world: ``road.json``, ``road.bin``, ``tex_road``. Returns level(xz):
+    height of that surface, and how deep below it things of the model have to go."""
+    from PIL import Image
+    from scipy.ndimage import uniform_filter
+    (out / "tex_road").mkdir(parents=True, exist_ok=True)
+    g, left, right = walls_of
+    fill = lambda v, x: np.interp(x, g[np.isfinite(v)], v[np.isfinite(v)], period=road.length)  # noqa: E731
+    n, m = image.shape[:2]
+    s, d = np.arange(n) * cell, np.arange(m) * cell - half + cell / 2
+    seen = (image[..., 0] > 0) & (d[None] < fill(left, s)[:, None] - .02) & (d[None] > fill(right, s)[:, None] + .02)
+    # even light: shadows, the tunnel and each camera's exposure go out (what is wider than 3 m), lines and kerbs stay
+    lin = (image.astype(np.float32) / 255) ** 2.2
+    q, k = 10, seen[:n // 10 * 10].reshape(n // 10, 10, m // 10, 10).mean((1, 3))
+    small = (lin[:n // q * q] * seen[:n // q * q, :, None]).reshape(n // q, q, m // q, q, 3).mean((1, 3)) / np.maximum(k, 1e-3)[..., None]
+    pale = (k > .5) & (np.ptp(small, 2) < .35 * small.max(2))                  # asphalt, not paint: it says what colour the light had
+    lum = np.where(k > .5, small.mean(2), np.nan)
+    far = np.nanmedian(lum)
+    wide = [uniform_filter(np.where(pale, v, 0), (61, 25), mode=("wrap", "constant")) / np.maximum(uniform_filter(pale.astype(np.float32), (61, 25), mode=("wrap", "constant")), 1e-2)
+            for v in (np.nan_to_num(lum), small[..., 0], small[..., 1], small[..., 2])]
+    lum = median_filter(np.where(np.isfinite(lum), lum, np.where(wide[0] > 0, wide[0], far)), (7, 7), mode="nearest")
+    tint = np.stack([w / np.maximum(wide[0], .005) for w in wide[1:]], 2)
+    tint = np.clip(np.where(wide[0][..., None] > .005, tint, 1), .5, 2)
+    big = lambda v: gaussian_filter1d(gaussian_filter1d(np.pad(np.repeat(np.repeat(v, q, 0), q, 1), ((0, n - n // q * q), (0, m - m // q * q)), mode="edge"), 4, axis=0), 4, axis=1)  # noqa: E731
+    base = big(np.maximum(lum, .004).astype(np.float32))
+    for c in range(3):
+        lin[..., c] = np.clip(lin[..., c] * .13 / base / big(tint[..., c].astype(np.float32)), 0, .8)
+    rgba = np.dstack([(lin ** (1 / 2.2) * 255).astype(np.uint8), (seen * 255).astype(np.uint8)])
+    S, X = np.append(np.arange(0, road.length, 1.0), road.length), np.arange(-half, half + .01, .5)
+    P = place(np.repeat(S, len(X)), np.tile(X, len(S)))
+    H = ground.at(P, height(np.repeat(S, len(X)))).reshape(len(S), len(X))
+    use = np.abs(X) < 3.5                                       # a plane across the road from the model's road; its kerbs stand elsewhere
+    level, slope = np.zeros(len(S)), np.zeros(len(S))
+    for i, h in enumerate(H[:, use]):
+        k = np.isfinite(h)
+        level[i], slope[i] = (np.median(h[k]), np.polyfit(X[use][k], h[k], 1)[0]) if k.sum() > 6 else (np.nan, np.nan)
+    good = np.isfinite(level)
+    level, slope = (gaussian_filter1d(median_filter(np.interp(S, S[good], v[good]), 7, mode="wrap"), 2, mode="wrap") for v in (level, slope))
+    Y = level[:, None] + slope[:, None] * X + .03
+    parts, blob, at = [], [], 0
+    N = np.column_stack([np.zeros(P.shape[0]), np.ones(P.shape[0]), np.zeros(P.shape[0])]).astype("<f4")
+    V = np.column_stack([P[:, 0], Y.ravel(), P[:, 1]]).astype("<f4")
+    for k, a in enumerate(range(0, n, tile)):
+        Image.fromarray(rgba[a:a + tile]).save(out / "tex_road" / f"{k}.webp", quality=92)
+        long = min(tile, n - a)
+        i = np.arange(max(0, int(np.floor(a * cell))), min(len(S) - 1, int(np.ceil((a + long) * cell))) + 1)
+        v = (i[:, None] * len(X) + np.arange(len(X))).ravel()
+        uv = np.column_stack([np.tile((X + half) / (2 * half), len(i)), np.repeat((S[i] - a * cell) / (long * cell), len(X))]).astype("<f4")
+        q = (np.arange(len(i) - 1)[:, None] * len(X) + np.arange(len(X) - 1)).ravel()
+        tri = np.column_stack([q, q + len(X), q + 1, q + 1, q + len(X), q + len(X) + 1]).astype("<u4").ravel()
+        for b in (V[v], N[v], uv, tri):
+            blob.append(b.tobytes())
+        parts.append(dict(tex=f"{k}.webp", at=at, nv=len(v), ni=len(tri)))
+        at += len(v) * 32 + len(tri) * 4
+    (out / "road.bin").write_bytes(b"".join(blob))
+    (out / "road.json").write_text(json.dumps(dict(parts=parts)))
+    log(f"road surface: {seen.mean() * 2 * half:.1f} m wide on average, {len(parts)} pieces", flush=True)
+    fl, fr = fill(left, S)[:, None] > X[None], fill(right, S)[:, None] < X[None]
+    inside = (fl & fr).ravel()
+    tree = cKDTree(P[inside])
+    return lambda xz: _level(tree, V[inside, 1], xz)
+
+
+def _level(tree, y, xz):
+    e, i = tree.query(xz, k=4, distance_upper_bound=.8)
+    ok = np.isfinite(e).all(1)
+    i = np.where(np.isfinite(e), i, 0)
+    w = 1 / np.maximum(e, .02) ** 2
+    return np.where(ok, (y[i] * w).sum(1) / np.where(ok, w.sum(1), 1), np.nan)
+
+
+class Laid:
+    """The measured surface under the wheels, the model's ground where there is none."""
+
+    def __init__(self, level, ground):
+        self.level, self.ground = level, ground
+
+    def at(self, xz, hint):
+        v = self.level(xz)
+        return np.where(np.isfinite(v), v, self.ground.at(xz, hint))
+
+
+def under(models, level):
+    """Flat things of the model (road, its own kerbs) go below the measured surface where that lies."""
+    for k in models:
+        for m in k["mesh"]:
+            v = level(m["pos"][:, [0, 2]])
+            i = np.isfinite(v)
+            i[i] &= np.abs(m["pos"][i, 1] - v[i]) < .4
+            if i.any() and not re.search("Tree|Flag", k["mat"][m["mat"]]["shader"]):
+                up = np.abs(m["nor"][:, 1]) > .7
+                m["pos"][i & up, 1] = np.minimum(m["pos"][i & up, 1], v[i & up] - .06)
 
 
 def save_cars(path, C, start, teams, **more):
