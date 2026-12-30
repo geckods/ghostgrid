@@ -6,7 +6,7 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 22:50 local.
+Written Dec 29, 22:55 local.
 
 - **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `lap1_austria.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`,
   `side_by_side_monaco_HAM.mp4`. All four are finished and looked at. See "See it: lap 1 as a film".
@@ -18,7 +18,8 @@ Written Dec 29, 22:50 local.
   3. `work/az.sh` (`/tmp/az.log`): **Azerbaijan**, a circuit the code has never seen, from `sessions/azerbaijan.json` alone. Third map (about 40 min; `MAPEND`), then three trial stretches with a score
      (`multi/azerbaijan/trial/score.json`, marker `TRIAL`). The whole race follows only if J is 0.5 or more, after 2 is done and before 02:45; it stops by 05:40.
      `touch multi/azerbaijan/HOLD` prevents it. The two rejected maps are `map3d_free` and `map3d_sai`.
-- **Next:** Austria's whole-race numbers from its `score.json` into "Pass 10"; read Azerbaijan's trial and decide on `HOLD`; stopping decision.
+- **Next:** (1) Austria's whole-race numbers and situations from `dataset/austria_2026_street/score.json` into "Pass 10". Expected J about 0.64 (t 0-3,000: 0.637). (2) Azerbaijan's trial: camera height spread
+  of all five laps (should be under 0.05 m), share recognised, J; decide on `HOLD`. (3) Stopping decision: Monaco and Austria are near their ceiling, most gaps are pictures of another camera.
 - **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below).
 
 ## See it: lap 1 as a film
