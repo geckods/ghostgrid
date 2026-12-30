@@ -14,6 +14,7 @@ from .onboard_merge import CAMERA_LEFT
 
 RATE, NEAR, BRIDGE = 10, .13, 1.01   # pictures are 0.2 s apart and clocks move by a few ms: a gap of one second stays one second
 BEFORE = -5                        # s: tables begin here where the grid was looked at; what is before t = 0 goes into start.csv
+REACT = .25                        # s: nobody is moving yet so long after the lights went out (drivers need about 0.2 s, then the car has to)
 LEAST = 25                         # recognised points a picture needs
 SECOND = .5                        # weight of a point found at the second look only (street_again): those places scatter about twice as much
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason", "camera")
@@ -174,7 +175,10 @@ def standing(A, lights):
     A = A[(A[:, 0] >= lights - 5)]
     w = A[:, 0] < lights + .1
     A[w, 1:4] = np.median(A[w, 1:4], 0)
-    return A
+    last = np.flatnonzero(w)[-1]                        # still there until somebody can have reacted; ``table`` calls that inferred
+    held = A[last].copy()
+    held[0] = lights + REACT
+    return np.vstack([A[:last + 1], held, A[last + 1:][A[last + 1:, 0] > held[0]]])
 
 
 def table(args):
@@ -261,6 +265,9 @@ def table(args):
         val[meas | inf] = got[meas | inf]
         cam[meas | inf] = A[np.where(u < .5, a, b), 6][meas | inf]
         basis[meas], basis[inf] = "measured", "inferred"
+        k = np.flatnonzero(A[:, 0] == circuit.lights_t + REACT)
+        if len(k) and k[0] > 0:                         # standing after the last picture of the grid: known without a picture
+            basis[meas & (t > A[k[0] - 1, 0] + NEAR) & (t < A[k[0], 0] + NEAR) & ~((k[0] + 1 < len(A)) & (np.abs(t - A[min(k[0] + 1, len(A) - 1), 0]) <= NEAR))] = "inferred"
         spread = np.where(inf, .25 * gap, 0)
     else:
         spread = np.zeros(n)
