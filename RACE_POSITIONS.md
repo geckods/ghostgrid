@@ -6,15 +6,16 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 14:30 local.
+Written Dec 29, 16:30 local.
 
-- **Banked:** whole race, all 22 cars, first look (`m1`, 1,014 of 1,014 stretches). Dataset in `dataset/austria_2026_race/` (one packed
-  table per car, manifest, score). **J = 0.578** with the tyre judge, 0.545 with the new judge before its width was corrected.
-- **Running (detached):** second look at every picture (`multi/race/r1/`, log `/tmp/refine.log`, about 16:15) and rear-facing cameras
-  (`multi/race/rear/`, log `/tmp/final_rear.log`). Marker when both have ended: `multi/race/ALL_DONE`.
+- **Banked:** whole race, all 22 cars, first look (`m1`), in `dataset/austria_2026_race/`. J = 0.578 (tyre judge).
+- **Finished:** second look at every picture (`multi/race/r1/`, 1,014 of 1,014 stretches, 0 failed, 15:51).
+- **Running (detached):** rear-facing cameras, second round with corrected angles (`multi/race/rear/`, log `/tmp/final_rear.log`). Marker when
+  done: `multi/race/ALL_DONE`.
 - **Then, by itself:** `/mnt/data/f1-ghost-pack/work/after.sh` exports `r1`, looks at the gaps through other cars' cameras
-  (`multi/race/net10/`), exports again. Logs `/tmp/export_r1.log`, `/tmp/others.log`, `/tmp/export_r1_others.log`; scores
-  `score_r1_own.json` and `score_r1_others.json` beside the dataset; marker `multi/race/AFTER_DONE`.
+  (`multi/race/net10/`), exports again. Logs `/tmp/export_r1.log`, `/tmp/others.log`, `/tmp/export_r1_others.log`; marker `multi/race/AFTER_DONE`.
+- **Monaco, own position:** being built from a 3-D map of walls, signs and houses (`street_map.py`, `street.py`, `visual.py`), work files in
+  `/tmp/mc/map/`. Matching between cars works on the whole lap; the map itself is not finished. See "Monaco: walls instead of paint".
 - **To restart:** `python3 scripts/race.py refine --workers 13`, `... rear --workers 5`, then `after.sh`. Finished stretches are skipped.
   Prefix `OMP_NUM_THREADS=1`; without it the workers slow each other down badly.
 - **Next pass:** check the logs for FAILED; compare J with `m1` using the same judge; read the agreement of `other_camera`; set sigma; replace
