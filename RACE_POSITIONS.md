@@ -6,7 +6,7 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 29, 18:25 local. Monaco was at t 1,000 of 8,800 then, no failures.
+Written Dec 29, 18:15 local. Monaco was at t 1,000 of 8,800 then, no failures.
 
 - **Banked, Austria (paint method):** second look `r1` in `dataset/austria_2026_race/` (hill climb, pass 8). It replaced the first look.
 - **Monaco is solved in principle:** own sideways position from a 3-D map of walls, signs and houses. See "Monaco: walls instead of paint".
