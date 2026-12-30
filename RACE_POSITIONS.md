@@ -6,14 +6,14 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 30, 02:10 local (eighth pass). @STATE@
+Written Dec 30, 02:50 local (eighth pass). **Monaco and Austria are finished: see "Stopping decision". Only Azerbaijan is still running.**
 
 - **To look at now:** in `/home/hermes/tmp/f1-lapview/`: `side_by_side_monaco_HAM.mp4`, `lap1_monaco.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`. The versions first watched are kept as `*_before.mp4`.
-- **Banked and committed:** `dataset/monaco_2026_street/` (J 0.6856), `dataset/austria_2026_street/` (J 0.6897), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
+- **Banked and committed:** `dataset/monaco_2026_street/` (J 0.6869), `dataset/austria_2026_street/` (J 0.6908), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **Running (detached; each can be started again with `setsid nohup`, finished stretches are skipped):**
   1. `work/films_last.sh` (`/tmp/films_last.log`): both races' films from the final tables; ends with `LASTDONE`.
-  2. `scripts/street.py track azerbaijan` (`/tmp/az2.log`): Azerbaijan's pictures, about 5 min for 100 s of race, at t 2,200 of 5,990 at 02:00; stops at 05:15.
-  3. `work/az3.sh` (`/tmp/az3.log`): second look at pictures not recognised (`street.py again`) in Austria, Monaco and Azerbaijan, each followed by its tables and a commit; Azerbaijan's detector and tables once 2 has ended. Prints `AZ3DONE`, at the latest about 06:10.
+  2. `scripts/street.py track azerbaijan` (`/tmp/az2.log`): Azerbaijan's pictures, about 5 min for 100 s of race, at t 3,100 of 5,990 at 02:44; stops at 05:15.
+  3. `work/az3.sh` (`/tmp/az3.log`): Azerbaijan's detector, second look (until 05:05), tables and commit (`AZBANKED`), then what the cars behind see, tables and commit again (`AZ3DONE`, about 06:00).
 - **Next:** put Azerbaijan's whole-race numbers (`dataset/azerbaijan_2026_street/score.json`) into its section and the hill-climb log.
 - **Do not repeat:** the rear-camera map (built, checked, not good enough); Assetto Corsa itself (blocked, see below); denser map points from the solved cameras (their distances were 25 % off).
 
@@ -402,7 +402,7 @@ Austria 1.44 -> **1.25 m**, Monaco 1.03 -> **0.90 m**; with gaps of only 1 s, 0.
 | Austria before this pass | 0.669 | 0.940 | 0.711 | 48.6 s |
 | Austria now | **0.6897** | 0.944 | 0.731 | **17.6 s** |
 
-The steadier path along the road costs Monaco 0.004 of J and halves the time cars spend in each other. I kept it: the judge hardly notices errors along the road, and solid cars are a fact.
+At first the steadier path along the road alone cost Monaco 0.004 of J while it halved the time cars spend in each other. I kept it: the judge hardly notices errors along the road, and solid cars are a fact.
 
 ### Pass 13: "The simulation car is slightly ahead at the Nouvelle Chicane"
 
@@ -427,7 +427,7 @@ The amateur model is up to 40 m off along the lap, by a different amount everywh
 | moments where a drawn car touches a wall of the model (not used either) | 4.9 % | **1.6 %** |
 
 Looked at side by side: chicane (52 to 58 s) and twelve places round the lap; the barriers, kerbs and bends come at the same time in both halves. Left over: a few metres at the hairpin and Portier, where the model's shape differs from the real road,
-and the tunnel, where the model's inside is another one. The film's real half now follows the wandering clock picture by picture (Austria's NOR: up to 0.106 s).
+and the tunnel, where the model's inside is another one. The film's real half now follows the wandering clock picture by picture (Austria's NOR: up to 0.11 s).
 
 **What it led to: Azerbaijan's clocks were wrong.** Checking clocks against the speed channel in all three races showed one that contradicted it. The start of each video had been tied to the start lights, and what was
 left was learned from cars seeing cars. In Monaco and Austria less than 0.1 s was left, and that works. In Azerbaijan up to 0.3 s was left (I had looked for the lights once, not in every video), up to 20 m at speed. So a car seen
@@ -461,11 +461,60 @@ Whole races with it:
 
 | | J before | J now | placed | within 0.5 m | in each other |
 |---|---|---|---|---|---|
-| Monaco | 0.6856 | @M2J@ | @M2P@ | @M2W@ | @M2O@ |
-| Austria | 0.6897 | @A2J@ | @A2P@ | @A2W@ | @A2O@ |
+| Monaco | 0.6856 | **0.6869** | 0.874 | 0.786 | 10.0 s |
+| Austria | 0.6897 | **0.6908** | 0.944 | 0.732 | **15.4 s** |
 | Azerbaijan | (trial 0.411) | @Z2J@ | @Z2P@ | @Z2W@ | @Z2O@ |
 
 Tried without gain: evening out the contrast before matching; more map points computed from the solved cameras (distances 25 % off).
+
+### Situations, whole races, final tables
+
+**Monaco:**
+
+| situation | car-seconds | measured | inferred | gap | checks | median | within 0.5 m |
+|---|---|---|---|---|---|---|---|
+| start (first 30 s) | 660 | 90 % | 3 % | 7 % | 4,397 | 0.16 m | 84 % |
+| standing restart | 560 | 90 % | 5 % | 4 % | 886 | 0.22 m | 78 % |
+| safety car | 13,641 | 84 % | 6 % | 10 % | 663 | 0.32 m | 64 % |
+| pit lane | 1,453 | 73 % | 7 % | 19 % | 0 |  |  |
+| standing on the track | 492 | 91 % | 8 % | 0 % | 0 |  |  |
+| side by side (under 5.3 m along) | 1,581 | 54 % | 6 % | 40 % | 625 | 0.31 m | 65 % |
+| close behind (under 15 m) | 6,853 | 84 % | 7 % | 9 % | 2,466 | 0.19 m | 78 % |
+| alone (nobody within 60 m) | 46,988 | 85 % | 6 % | 10 % | 0 |  |  |
+| other traffic | 46,886 | 76 % | 8 % | 16 % | 4,055 | 0.25 m | 78 % |
+
+
+**Austria:**
+
+| situation | car-seconds | measured | inferred | gap | checks | median | within 0.5 m |
+|---|---|---|---|---|---|---|---|
+| start (first 30 s) | 660 | 96 % | 3 % | 1 % | 6,665 | 0.26 m | 72 % |
+| virtual safety car | 4,063 | 90 % | 2 % | 7 % | 81 | 0.21 m | 73 % |
+| pit lane | 899 | 0 % | 0 % | 100 % | 0 |  |  |
+| standing on the track | 4 | 13 % | 0 % | 87 % | 0 |  |  |
+| side by side (under 5.3 m along) | 1,106 | 84 % | 5 % | 12 % | 1,113 | 0.34 m | 63 % |
+| close behind (under 15 m) | 2,165 | 91 % | 4 % | 5 % | 3,213 | 0.27 m | 70 % |
+| alone (nobody within 60 m) | 57,542 | 90 % | 4 % | 6 % | 0 |  |  |
+| other traffic | 33,541 | 89 % | 4 % | 7 % | 11,003 | 0.24 m | 76 % |
+
+Austria's pit lane is another route with places of its own (`route = pit`, from the paint method: 65 % measured, 6 % inferred, 29 % gap); it is not scored, so this table shows it as gap.
+Wheel-to-wheel **contact** stays out of reach: side by side the two cars'
+places agree to 0.3 to 0.35 m (median), and contact needs centimetres. Earlier, smaller tables of the same kind further down are from earlier passes.
+
+### Stopping decision
+
+| whole race | J at the start of the night's last two passes | after the clocks, smoother and pairs | after the second look | last step |
+|---|---|---|---|---|
+| Monaco | 0.6781 | 0.6856 | 0.6869 | **+0.0013** |
+| Austria | 0.669 | 0.6897 | 0.6908 | **+0.0011** |
+
+**Stop for Monaco and Austria.** A complete further look at every picture that was not recognised moved J by 0.001. That is less than what the judge can resolve (standard error on a whole race 0.022 in Monaco and 0.014 in Austria, from drawing its 100 s blocks again).
+What is left has reasons this method cannot remove:
+- *Not placed* (Monaco 13 %, Austria 6 %): 69 % and 78 % of that is another camera (graphics, looking back, helmet).
+- *Checks beyond 0.5 m* (21 %, 27 %): straight ahead at 6 to 22 m, where the judge itself is good, only 8 % and 13 % are. The rest is cars seen from the side, cut off or far away, where the judge is the weaker of the two.
+- *A lap's own repeatability* sideways is 1 cm (Monaco) and 5 cm (Austria), see Pass 12.
+
+Better would need something new: the original videos at higher quality, or a trained detector of car outlines as the judge.
 
 ## Which camera views the method has been checked against
 
