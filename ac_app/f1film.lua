@@ -30,8 +30,8 @@ function script.update(dt)
       if left <= 0 then
         state = 2; local name = string.format('%s%06d', job.out, k)
         if job.log then local r = { job.shots[k][1] }; for i = 0, sim.carsCount - 1 do local q = ac.getCar(i).position; r[#r + 1] = string.format('%.3f %.3f %.3f', q.x, q.y, q.z) end; places[#places + 1] = table.concat(r, ' ') end
-        ac.makeScreenshot(name .. '.part.jpg', { format = ac.ScreenshotFormat.JPG, accumulation = false }, function(err)
-          if err then say('picture ' .. k .. ': ' .. err) else io.move(name .. '.part.jpg', name .. '.jpg', true) end
+        ac.makeScreenshot(name .. '.part.bmp', { format = ac.ScreenshotFormat.BMP, accumulation = false }, function(err)
+          if err then say('picture ' .. k .. ': ' .. err) else io.move(name .. '.part.bmp', name .. '.bmp', true) end
           k = k + 1; left = job.wait or 2
           if k > #job.shots then state = 3; if job.log then io.save(job.out .. 'places.txt', table.concat(places, '\n')) end; say('done'); setTimeout(function() ac.shutdownAssettoCorsa() end, 1) else state = 1 end
         end)

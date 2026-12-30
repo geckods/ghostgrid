@@ -49,9 +49,12 @@ def settings(name, replay=None):
     put("race.ini", dict(RACE=dict(MODEL="ks_ferrari_sf15t", SKIN="00_default", TRACK=T["track"], CONFIG_TRACK=T["layout"], CARS=1), CAR_0=dict(SKIN="00_default", DRIVER_NAME="F1", MODEL="-"),
                          REPLAY=dict(ACTIVE=int(bool(replay)), FILENAME=replay or ""), TEMPERATURE=dict(AMBIENT=26, ROAD=38), WEATHER=dict(NAME="4_mid_clear"),
                          LIGHTING=dict(SUN_ANGLE=SUN, TIME_MULT=0, __CM_DATE=T["date"], __CM_WEATHER_TYPE=16, __TRACK_GEOTAG_LAT=T["lat"], __TRACK_GEOTAG_LONG=T["long"], __TRACK_TIMEZONE_OFFSET=7200, __TRACK_TIMEZONE_BASE_OFFSET=3600, __TRACK_TIMEZONE_DTS=3600)))
-    put("video.ini", dict(VIDEO=dict(FULLSCREEN=0, WIDTH=1920, HEIGHT=1080, VSYNC=0, AASAMPLES=4, ANISOTROPIC=16, SHADOW_MAP_SIZE=4096), POST_PROCESS=dict(FILTER="default", DOF=0, HEAT_SHIMMER=0), EFFECTS=dict(MOTION_BLUR=0)))
+    put("video.ini", dict(VIDEO=dict(FULLSCREEN=0, WIDTH=1920, HEIGHT=1080, VSYNC=0, AASAMPLES=4, ANISOTROPIC=16, SHADOW_MAP_SIZE=4096), POST_PROCESS=dict(FILTER="default", DOF=0, HEAT_SHIMMER=0), EFFECTS=dict(MOTION_BLUR=0, SMOKE=0, RENDER_SMOKE_IN_MIRROR=0)))
     put("assists.ini", dict(ASSISTS=dict(IDEAL_LINE=0)))
     put("replay.ini", dict(AUTOSAVE=dict(MIN_TIME_SECONDS=3)))
+    for f in ("particles_fx", "skidmarks_fx"):            # the game would invent smoke, sparks and rubber for cars it does not drive
+        p = DOCS / "cfg/extension" / f"{f}.ini"
+        subprocess.run(AS_STEAM + ["tee", str(p)], input=b"[BASIC]\nENABLED=0\n", stdout=subprocess.DEVNULL, check=True)
     put("extension/weather_fx.ini", dict(BASIC=dict(CONTROLLER="base", IMPLEMENTATION="base")))
 
 
@@ -74,7 +77,7 @@ def play(job, limit):
     last, k = time.time(), 1
     try:
         while True:
-            if job["mode"] == "film" and k <= len(job["shots"]) and (SHM / f"{k:06d}.jpg").exists():
+            if job["mode"] == "film" and k <= len(job["shots"]) and (SHM / f"{k:06d}.bmp").exists():
                 yield k
                 k, last = k + 1, time.time()
             elif "no camera" in state() or time.time() - last > limit:
@@ -153,7 +156,7 @@ def main():
                 k = next(done)
             if k % 500 < len(p):
                 print(k, "shots,", round(k / (time.time() - t0), 1), "a second", flush=True)
-            yield v, [SHM / f"{j:06d}.jpg" for j in p]
+            yield v, [SHM / f"{j:06d}.bmp" for j in p]
         for _ in done:
             pass
     if what != "stills":

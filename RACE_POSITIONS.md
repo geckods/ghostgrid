@@ -37,6 +37,7 @@ tables -> `scripts/scene.py` (places in the circuit model's world, as before) ->
 What it took, for whoever goes on:
 - The format was read off replays the game had written: header, one row of the circuit's moving things, then per car 276 bytes + 4 per wing and row (place, three angles, four hubs, four wheels with their turn, speed, revs, steering, gear).
 - The replay keeps running while a picture is drawn, which put the car 0.6 m ahead of its camera. A row is therefore declared 20 s long: it now moves by less than a thousandth of a row.
+- **Smoke, sparks and skid marks are off.** The game made tyre smoke for cars it does not drive, and at filming speed it piled up into fog (first version of the Monaco film). Nothing of the kind is in our data.
 - **See-through cars:** the game cannot draw them, so such a moment is filmed twice, with and without the cars whose place is not known, and the two are mixed.
 
 What is measured in it and what is not:
@@ -797,6 +798,11 @@ angle at standstill differs from the one at speed. The width does not have this 
 | Austria merged: mean if within 0.6 m, else the map | best of the variants tried on the same checks |
 | old Monaco stretches of five cars redone last, or not at all | gains about 0.05 m only |
 | clocks of the videos corrected from cars seeing cars | helps the half of the race it was not learned from |
+| the game runs from my own copy with a copy of its settings folder, not from the installation | nothing the user plays with is changed. One exception: the first start wrote one small shader file and two bookkeeping files into Steam's shader cache for this game; switched off since |
+| the game is started as the account whose Steam is logged in | it ends without a logged-in Steam. While filming, Steam shows the game as running |
+| names, order and clock are drawn on the finished picture, not by the game | so they come from the tables, too |
+| the road in Austria is the game's own | its lines are what the places were measured against, and it looks far better than the one laid from our pictures |
+| the ten edge-case films were left alone | the user: AC first, then those |
 | own copy of Assetto Corsa started, although an earlier brief said not to launch the game | the newer request asked for exactly that; the installation itself was not touched |
 | no Steam login borrowed and no stand-in for Steam used | not mine to use; so the film is three.js |
 | film: gaps drawn see-through, not left out | a car that vanishes confuses more than one that is marked |
