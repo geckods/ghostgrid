@@ -11,6 +11,6 @@ from f1ghost import ac_film, circuits, drawn_road, fetch  # noqa: E402
 name = sys.argv[1]
 c = circuits.Circuit(name)
 folder, tracks = fetch.DATA_ROOT / "scene" / name, ac_film.GAME / "content/tracks"
-drawn_road.scene(folder, float(np.load(c.work.parent / "surface" / "surface.npz")["cell"]))
+drawn_road.scene(folder, float(np.load(c.work.parent / "surface" / "surface.npz")["cell"]), c.facts["scene"].get("asphalt", 98))
 track = c.facts["scene"]["track"]
 print(track + "_drawn", drawn_road.track(tracks / (track + "_measured"), folder, tracks / (track + "_drawn")), "pieces of road")

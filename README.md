@@ -70,6 +70,7 @@ single moments are in [docs/log/RACE_POSITIONS.md](docs/log/RACE_POSITIONS.md).
 
 `scripts/scene.py` puts the cars into the model of a circuit, `scripts/ac_film.py` writes them as a replay of Assetto Corsa and films it. You need your own copy of the game.
 The game moves nothing: a replay is a list of places. Against our tables the cars in the films are off by less than 5 mm. A car drawn see-through is one whose place is not known at that moment.
+`scripts/draw_road.py` replaces the road surface, which is laid from the onboard pictures, by a drawing of it; `scripts/demo_films.sh` makes films that hold no broadcast picture.
 `web/` holds an older viewer with three.js.
 
 **Not real in the films:** the car model (a 2015 Ferrari of the game in plain team colours), steering, gears, hands, light and weather.

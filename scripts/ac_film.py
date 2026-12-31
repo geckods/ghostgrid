@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Films in Assetto Corsa from our tables (after scripts/scene.py has placed the cars in the circuit's model).
-ac_film.py <scene> liveries | template | film <out.mp4> [from to] | real <CAR> <out.mp4> [from to] | stills <folder> t:view:CAR ...   (<scene>: a race, or race_id of data/moments.json; --drawn: on the drawn road, for films without anything of the videos; --log: also what the game says about the cars' places)"""
+ac_film.py <scene> liveries | template | film <out.mp4> [from to] | real <CAR> <out.mp4> [from to] | above <CAR> <out.mp4> [from to] | stills <folder> t:view:CAR ...   (<scene>: a race, or race_id of data/moments.json; --drawn: on the drawn road, for films without anything of the videos; --log: also what the game says about the cars' places)"""
 import json
 import os
 import re
@@ -139,12 +139,12 @@ def main():
             t, kind, who = (q.split(":") + ["film", s.codes[0]])[:3] if ":" in q else (q, "film", s.codes[0])
             views.append(cams.film(float(t)) if kind == "film" else cams.view(kind, s.codes.index(who), float(t)))
     else:
-        who = rest.pop(0) if what == "real" else None
+        who = rest.pop(0) if what in ("real", "above") else None
         out = Path(rest[0])
         a, b = (float(v) for v in rest[1:3]) if len(rest) > 2 else (0, 80) if who else (s.t[0], max(s.info["end"]) + 3)
         T = a + np.arange(round((b - a) * ac_film.FPS)) / ac_film.FPS
-        views = [cams.view("real", s.codes.index(who), t) if who else cams.film(t) for t in T]
-    W = ac_film.Words(s, plain=what == "real", walls=TRACKS[where].get("walls", False))
+        views = [cams.view(what, s.codes.index(who), t) if who else cams.film(t) for t in T]
+    W = ac_film.Words(s, plain=what in ("real", "above"), walls=TRACKS[where].get("walls", False))
     shots, parts, fades = [], [], []
     wrong = s.impossible(views[0]["car"]) if what == "real" else np.zeros(s.known.shape)
     for v in views:

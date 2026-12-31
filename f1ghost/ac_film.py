@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.interpolate import CubicSpline
+from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
@@ -160,6 +161,7 @@ class Cameras:
 
     def __init__(self, scene, cuts=None, pitch=-19.5):
         self.s, self.pitch, self.cuts = scene, np.radians(pitch), cuts or json.loads((scene.folder / "cuts.json").read_text())
+        self.ways, self.trail = {}, {}
 
     def pos(self, c, t):
         return np.array([np.interp(t, self.s.t, self.s.F[c, :, k]) for k in range(3)]).T
@@ -174,6 +176,28 @@ class Cameras:
     def soft_head(self, c, t, w=.5):
         v = self.head(c, t + np.arange(-4, 5) * w / 4).mean(0)
         return v / np.linalg.norm(v)
+
+    def way(self, c, t):
+        """Where the car is going, not where it points: a car that spins does not turn the camera with it. Held while it stands or creeps."""
+        if c not in self.ways:
+            x, n = self.s.F[c, :, :3:2], int(.2 * FPS)
+            v = (np.roll(x, -n, 0) - np.roll(x, n, 0)) * FPS / (2 * n)
+            v[:n], v[-n:] = v[n], v[-n - 1]
+            k = np.flatnonzero(np.hypot(*v.T) > 6)
+            h = np.unwrap(np.arctan2(*v[k].T)) if len(k) else self.s.F[c, :1, 3]
+            self.ways[c] = gaussian_filter1d(np.interp(np.arange(len(x)), k if len(k) else [0], h), .8 * FPS, mode="nearest")
+        y = np.interp(t, self.s.t, self.ways[c])
+        return np.array([np.sin(y), 0, np.cos(y)])
+
+    def behind(self, c, t, back):
+        """The place ``back`` metres before the car on the way it came: over the road, not behind the wall of a hairpin."""
+        if c not in self.trail:
+            x = gaussian_filter1d(self.s.F[c, :, :3], .3 * FPS, axis=0, mode="nearest")
+            x = np.vstack([x[0] - self.way(c, self.s.t[0]) * 40, x])
+            self.trail[c] = np.r_[0, np.cumsum(np.linalg.norm(np.diff(x, axis=0), axis=1))] + 1e-6 * np.arange(len(x)), x
+        run, x = self.trail[c]
+        q = np.interp(t + np.arange(-4, 5) * .1, self.s.t, run[1:]) - back
+        return np.array([np.interp(q, run, x[:, k]).mean() for k in range(3)])
 
     def order(self, t):
         return np.argsort(-self.s.F[:, self.s.row(t), 7])
@@ -202,6 +226,9 @@ class Cameras:
             h = self.head(c, t)
             at = self.pos(c, t) - h * .15 + up * 1.035
             look, fov = at + h * 20 + up * 20 * np.tan(np.interp(t, self.s.t, self.s.F[c, :, 4]) + self.pitch), 2 * np.degrees(np.arctan(360 / 718))
+        elif kind == "above":                             # high behind the car, along its way: who is where around it
+            b = self.soft_pos(c, t, .4)
+            at, look, fov = self.behind(c, t, g("back", 12)) + up * g("up", 6.5), b + self.way(c, t) * 5, g("fov", 55)
         elif kind == "heli":
             b, f = self.soft_pos(c, t, 2.5), self.soft_head(c, t, 3)
             side = np.array([f[2], 0, -f[0]])

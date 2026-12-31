@@ -139,7 +139,9 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
     if getattr(place, "beyond", None):                     # nothing is moved for it: the model is an older year's street, our place may be wrong too
         print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average([x for x, _ in place.beyond], weights=[n for _, n in place.beyond])), flush=True)
     teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())
-    # the game counts a camera's stretch from its own start of the lap
-    first = float(np.argmin(np.hypot(*(line[:, [0, 2]] - at[0]).T))) / len(line)
-    scene.save_cars(out / "cars", C, -4.0, teams, name=name, lap=lap, tv=scene.tv(cams), first=first,
+    if f["placed_by"] == "own":                            # no trackside cameras of the game's
+        at, first, trackside = place(np.arange(0, lap, 2.0), np.zeros(int(np.ceil(lap / 2)))), 0.0, []
+    else:                                                  # the game counts a camera's stretch from its own start of the lap
+        first, trackside = float(np.argmin(np.hypot(*(line[:, [0, 2]] - at[0]).T))) / len(line), scene.tv(cams)
+    scene.save_cars(out / "cars", C, -4.0, teams, name=name, lap=lap, tv=trackside, first=first,
                     line=np.round(np.column_stack([at[:, 0], height(np.arange(0, lap, 2.0)), at[:, 1]]), 2).tolist())

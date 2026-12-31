@@ -20,6 +20,23 @@ Written Dec 31. Last work on the data: **pass 17, the camera that looks back as 
 - **If work goes on, in this order:** (0) what is found when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
 - **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); the backward camera in a drawing, or flat on the road, as the whole method (a fifth of the pictures, or none); learning the clocks again in Azerbaijan and Austria; denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
 
+## Release preparation (pass 18, Dec 31)
+
+The repository was made ready to be read by others. Nothing was published: no remote, no tag.
+
+**Changed**
+- **Places of this machine are out of the code.** `f1ghost/local.py` asks the environment, then `local.json` (ignored by git; `local.example.json` shows it), then a default inside the repository. That covers data, films, the game, the account and the screen it runs on. Videos in the session files are relative to the data folder.
+- **Documents:** a front page for readers, a guide to the tables (`dataset/README.md`), the working logs in `docs/log/`. The old front page is `docs/log/TIMELINE.md`. No other file needs `docs/log/` or `dataset/`: the tests also pass without both (three that need local data are skipped then).
+- **`.gitignore`** covers videos, pictures, the game's files, network weights and everything local.
+- **Films that may be shown:** `scripts/demo_films.sh`. In Monaco and Baku the road in the films was a mosaic of the onboard pictures, so even a film without the video beside it held broadcast pictures. `f1ghost/drawn_road.py` draws it afresh: plain asphalt, and lines and kerbs in flat colours where they were seen. No picture element is copied (a test checks it). In Austria the game's own road is used.
+- `scripts/film_list.py` writes for each film which tables (commit) and which code it was made from.
+
+**Checked:** every version of every text file in the history (567, tables left out) searched for keys, passwords, tokens, addresses of streams and internal hosts: none. No picture, video or game file was ever committed. Old versions do contain folder names of the machine the work was done on.
+
+**Not decided here:** the licence; whether the tables are published; whether the public history is this one or starts afresh.
+
+**To know before publishing films:** they show cars and scenery of Assetto Corsa and, in Monaco, a circuit by a community author, both with adverts of real companies on the walls. Baku's town needs the credit to OpenStreetMap, which the films carry.
+
 ## The camera that looks back, as a source of its own
 
 The question: can the camera that looks back become a free source, so that coverage and quality both rise?
@@ -1004,6 +1021,10 @@ angle at standstill differs from the one at speed. The width does not have this 
 | distances from the car behind move cars along the road only | sideways the car's own picture is the better witness |
 | the model's walls bent, its bends matched, the real road laid on top | scenery is moved to the measurements, never a car |
 | matching pictures to the white lines tried and not used | it locks onto kerbs |
+| public films use a drawn road, not the one laid from pictures | the pictures are the broadcast's; line and kerb positions are measurements |
+| the high view follows the way the car came, not where it points | a spinning car does not turn the camera, and it stays over the road in a hairpin |
+| logs kept in the repository, reworded where they quoted private messages | the reasons behind each number are in them; the folder can be left out in one step |
+| no licence, no tag, no remote | not decided yet |
 | Azerbaijan's clocks learned again, starting from the speed channel | the first ones contradicted the feed; the old file is kept as `clock_wrong_neighbours.json` |
 | both circuits filmed again after the last tables | the film must show the committed dataset |
 | decode most videos on the graphics card | four times cheaper; poses differ by 0.019 m (median), far below their own spread |
