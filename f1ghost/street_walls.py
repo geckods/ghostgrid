@@ -1,0 +1,150 @@
+"""The faces of the walls beside the road, unrolled: how far away they stand and what is written on them, from the cameras that look forward.
+A wall looks the same from nearby and from farther away only if its distance is right; that finds the distance, everywhere and without points on it."""
+import numpy as np
+
+from . import street, visual
+from .street_flat import project
+from .street_map import frame
+from .surface import choose
+
+EVERY = 4                                         # frames between pictures; the poses in between are interpolated
+STEP = .2                                         # m along the road
+HIGH = np.arange(.1, 1.21, .1)                    # m over the road
+AWAY = np.arange(1.6, 14.01, .1)                  # m from the reference line that are tried
+NEAR, FAR = (1.15, 2.0), (2.0, 3.6)               # views: distance ahead over distance beside
+
+
+class Line:
+    """The reference line at every step, on the card."""
+
+    def __init__(self, road, step=STEP):
+        import torch
+        s = np.arange(0, road.length - step / 2, step) + step / 2
+        at = np.arange(road.n + 1) * road.length / road.n
+        per = lambda v: np.interp(s, at, np.r_[v, v[0]])  # noqa: E731
+        q = np.roll(road.line, -2, 0) - np.roll(road.line, 2, 0)
+        q /= np.hypot(*q[:, :2].T)[:, None]
+        q = np.column_stack([per(q[:, k]) for k in range(2)])
+        q /= np.hypot(*q.T)[:, None]
+        self.s, self.n, self.step, self.origin, self.length = s, len(s), step, road.line.mean(0), road.length
+        put = lambda v: torch.from_numpy(np.asarray(v, np.float32)).cuda()  # noqa: E731
+        self.p, self.along, self.up = put(np.column_stack([per(road.line[:, k]) for k in range(3)]) - self.origin), put(q), put(per(road.up))
+
+    def places(self, j, away, high):
+        """3-D places of cells ``j`` along, ``away`` m to the left, ``high`` m over the road there (tensors that fit each other)."""
+        import torch
+        a, p = self.along[j], self.p[j]
+        return torch.stack(torch.broadcast_tensors(p[..., 0] - a[..., 1] * away, p[..., 1] + a[..., 0] * away, p[..., 2] + self.up[j] * away + high), -1)
+
+
+def sample(P, w, X, R, C, lens, mask):
+    """Brightness of the places ``X`` (n, ...) in the pictures ``P[w]`` (n), nan where hidden or outside; distance along the view."""
+    import torch
+    n, extra = len(w), [1] * (X.dim() - 2)
+    u, v, z = project(X - C.view(n, *extra, 3), R, lens)
+    ok = (z > 2) & (u > 1) & (u < visual.W - 2) & (v > 1) & (v < visual.H - 2)
+    u, v = u.clamp(0, visual.W - 2), v.clamp(0, visual.H - 2)
+    x, y = u.long(), v.long()
+    fu, fv = u - x, v - y
+    at = w.view(n, *extra) * (visual.W * visual.H) + y * visual.W + x
+    F = P.view(-1)
+    c = (F[at].float() * (1 - fu) + F[at + 1].float() * fu) * (1 - fv) + (F[at + visual.W].float() * (1 - fu) + F[at + visual.W + 1].float() * fu) * fv
+    return torch.where(ok & ~mask.view(-1)[y * visual.W + x], c, torch.nan), z
+
+
+def between(rows, frames):
+    """(centres, rotations) at ``frames`` from recognised pictures at most 0.25 s apart, and which frames have them."""
+    i = np.clip(np.searchsorted(rows[:, 1], frames), 1, len(rows) - 1)
+    a, b = rows[i - 1], rows[i]
+    u = (frames - a[:, 1]) / np.maximum(b[:, 1] - a[:, 1], 1)
+    ok = (u >= 0) & (u <= 1) & (b[:, 1] - a[:, 1] <= 12)
+    q = a[:, 2:14] * (1 - u[:, None]) + b[:, 2:14] * u[:, None]
+    x, _, y = np.linalg.svd(q[:, 3:].reshape(-1, 3, 3))
+    return q[:, :3], x @ y, ok
+
+
+def views(circuit, laps, batch=48):
+    """Pictures of recognised laps, in batches: number of the lap, pictures, place, metres to the left, R, centre, lens."""
+    import torch
+    road = frame(circuit.work)
+    put = lambda v: torch.from_numpy(v.astype(np.float32)).cuda()  # noqa: E731
+    for n, (code, (first, last), rows) in enumerate(laps):
+        lens, count = street.LENSES[circuit.top.get(code, 0)], (last - first) // EVERY + 1
+        C, R, ok = between(rows[np.argsort(rows[:, 1])], first + np.arange(count) * EVERY)
+        s, d, _ = road.project(C)
+        buf, who = [], []
+        for k, p in enumerate(visual.pictures(circuit.video / f"{code}.mp4", first, count, EVERY)):
+            if ok[k]:
+                buf.append(p)
+                who.append(k)
+            if len(buf) == batch or (buf and k == count - 1):
+                yield n, torch.from_numpy(np.array(buf)).cuda(), s[who], put(d[who]), put(R[who]), put(C[who] - road.line.mean(0)), lens
+                buf, who = [], []
+
+
+def _flat(x, n=11):
+    """Brightness along the wall against its surroundings: (..., along, height); (values, 1 where known)."""
+    import torch
+    k = torch.isfinite(x).float()
+    v = torch.nan_to_num(x)
+    box = lambda q: torch.nn.functional.avg_pool1d(q.transpose(-1, -2).flatten(0, -2)[:, None], n, 1, n // 2)[:, 0].view(*q.shape[:-2], q.shape[-1], q.shape[-2]).transpose(-1, -2)  # noqa: E731
+    return ((v - box(v) / box(k).clamp(min=.05)) * k).clamp(-60, 60), k
+
+
+def build(circuit, many=10, log=print):
+    """How far the walls stand from the line (m, left > 0) at every step, how clear that is, and their faces (step, height), brightness against the surroundings."""
+    import torch
+    from scipy.ndimage import median_filter
+    road = frame(circuit.work)
+    line, laps = Line(road), choose(circuit, many)[0]
+    mask = torch.from_numpy(visual.car_mask()).cuda()
+    high, away = (torch.from_numpy(v.astype(np.float32)).cuda() for v in (HIGH, AWAY))
+    A, H, n = len(AWAY), len(HIGH), line.n
+    total, count = (torch.zeros(2, 2, n, A, H, device="cuda") for _ in range(2))          # side, near or far view, along, distance, height
+    reach, last = torch.arange(int(3 / STEP), int(36 / STEP), device="cuda"), -1
+    for lap, P, s, d, R, C, lens in views(circuit, laps, 16):
+        if lap != last:
+            log(f"lap {lap + 1} of {len(laps)}", flush=True)
+            last = lap
+        i = torch.from_numpy(np.floor(s / STEP).astype(int)).cuda()
+        j = (i[:, None] + reach) % n                                          # (pictures, along)
+        for side in range(2):
+            w = away * (1 - 2 * side)
+            c, z = sample(P, torch.arange(len(P), device="cuda"), line.places(j[:, :, None, None], w[None, None, :, None], high), R, C, lens, mask)
+            ratio = z[..., :1] / (w[None] - d[:, None]).abs().clamp(min=1.0)[:, None, :, None]          # distance ahead over distance beside
+            for cls, (lo, hi) in enumerate((NEAR, FAR)):
+                v, k = _flat(torch.where((ratio > lo) & (ratio < hi), c, torch.nan).transpose(1, 2))
+                total[side, cls].index_add_(0, j.flatten(), v.transpose(1, 2).flatten(0, 1))
+                count[side, cls].index_add_(0, j.flatten(), k.transpose(1, 2).flatten(0, 1))
+    walls, clear, faces = np.full((2, n), np.nan), np.zeros((2, n)), []
+    pool = lambda q: torch.nn.functional.avg_pool1d(q.sum(-1).T[:, None], 31, 1, 15)[:, 0].T  # noqa: E731
+    for side in range(2):
+        a, b = (total[side, c] / count[side, c].clamp(min=1) for c in range(2))
+        k = ((count[side, 0] > 1) & (count[side, 1] > 1)).float()
+        S = pool(a * b * k) / (pool(a * a * k) * pool(b * b * k) + 1.0).sqrt() * (pool(k) > .3 * H)
+        S = S.cpu().numpy()[::5]                                               # every metre
+        # the way along the wall: its distance changes slowly, a gate or a corner costs
+        jump = np.minimum(np.abs(AWAY[:, None] - AWAY[None]) / .1 * .04, 1.2)
+        D, back = S[0].copy(), []
+        for t in range(1, len(S)):
+            e = D[None] - jump
+            q = e.argmax(1)
+            back.append(q)
+            D = S[t] + e[np.arange(A), q]
+        x = [int(D.argmax())]
+        for q in back[::-1]:
+            x.append(int(q[x[-1]]))
+        x = np.array(x[::-1])
+        l, m, r = (S[np.arange(len(S)), np.clip(x + o, 0, A - 1)] for o in (-1, 0, 1))
+        w = AWAY[x] + np.where(l - 2 * m + r < -1e-3, .05 * np.clip((l - r) / np.minimum(l - 2 * m + r, -1e-3), -1, 1), 0)
+        w = median_filter(w, 5, mode="wrap")
+        at = np.arange(len(w)) * 5
+        walls[side], clear[side] = np.interp(np.arange(n), at, w) * (1 - 2 * side), np.interp(np.arange(n), at, m)
+        i = torch.from_numpy(np.clip(np.round((np.abs(walls[side]) - AWAY[0]) / .1), 0, A - 1).astype(int)).cuda()[:, None, None].expand(-1, 1, H)
+        t, c = (torch.gather(q[side].sum(0), 1, i)[:, 0] for q in (total, count))
+        faces.append(torch.where(c > 1, t / c.clamp(min=1), torch.nan).cpu().numpy())
+    log(f"walls clear (> .3) at {np.mean(clear[0] > .3):.0%} left, {np.mean(clear[1] > .3):.0%} right", flush=True)
+    return dict(s=line.s, away=walls.T, clear=clear.T, left=faces[0], right=faces[1], step=STEP, high=HIGH)
+
+
+__all__ = ["build", "Line", "sample"]
