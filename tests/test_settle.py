@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from f1ghost import street_settle as S
+from ghostgrid import street_settle as S
 
 
 class Settle(unittest.TestCase):

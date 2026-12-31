@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost.lateral import (CAR_LENGTH, SEPARATION, close_breaks, find_episodes,  # noqa: E402
+from ghostgrid.lateral import (CAR_LENGTH, SEPARATION, close_breaks, find_episodes,  # noqa: E402
                              make_consistent, runs, solve_offsets, taper, wrap)
 
 

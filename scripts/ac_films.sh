@@ -1,6 +1,6 @@
 #!/bin/bash
 # All films in Assetto Corsa. ac_films.sh side:<scene>:<CAR> | lap:<scene> | moment:<race>_<id> (data/moments.json) ...   Films are not kept in the repository (the game's models, F1 TV's pictures: private use).
-R=$(cd "$(dirname "$0")/.." && pwd); cd $R; S=$(python3 -m f1ghost.local data)/scene; O=${FILMS:-$(python3 -m f1ghost.local films)}; export OMP_NUM_THREADS=1
+R=$(cd "$(dirname "$0")/.." && pwd); cd $R; S=$(python3 -m ghostgrid.local data)/scene; O=${FILMS:-$(python3 -m ghostgrid.local films)}; export OMP_NUM_THREADS=1
 keep() { [ -s $2 ] && [ ! -e ${2%.mp4}_threejs.mp4 ] && mv $2 ${2%.mp4}_threejs.mp4; mv $1 $2; }      # the last film of the old renderer stays beside the new one
 for x in "$@"; do IFS=: read what n k <<<"$x"
   if [ $what = lap ]; then python3 scripts/ac_film.py $n film $S/ac_lap1_$n.mp4 --log && keep $S/ac_lap1_$n.mp4 $O/lap1_$n.mp4 && echo DONE $x; continue; fi
@@ -17,7 +17,7 @@ print(m['car'],m['t_s'][0],m['t_s'][1],m['race'],'%02d_%s_%s'%(i+1,m['race'],m['
   read a e v <<<$(python3 -c "
 import sys; sys.path.insert(0,'$R')
 import numpy as np
-from f1ghost.circuits import Circuit
+from ghostgrid.circuits import Circuit
 c=Circuit('$n'); t0=float($t0); T=np.arange(0,$t1-t0+5,1.); L=[float(c.late('$k',max(t0+t,0))) for t in T]
 a=(round(float(c.frame('$k',t0-L[0])))+.5)/50
 y=[l-L[0] for l in L]

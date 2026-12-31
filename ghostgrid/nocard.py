@@ -1,10 +1,10 @@
 """Import this first and the code written for a graphics card runs on the processor: the same answers, some thirty times slower. For what is left over when the card is
-needed elsewhere. ``F1GHOST_JOBS`` = threads."""
+needed elsewhere. ``GHOSTGRID_JOBS`` = threads."""
 import os
 
 import torch
 
-torch.set_num_threads(int(os.environ.get("F1GHOST_JOBS", 8)))
+torch.set_num_threads(int(os.environ.get("GHOSTGRID_JOBS", 8)))
 
 
 def _same(x, *a, **k):

@@ -590,7 +590,7 @@ def onto(road, walls_of, line, models, log=print):
 
 
 def surface(image, cell, half, road, walls_of, place, height, ground, out, tile=4096, log=print):
-    """The measured road surface (``f1ghost/surface.py``) as a mesh in the model's world: ``road.json``, ``road.bin``, ``tex_road``. Returns level(xz):
+    """The measured road surface (``ghostgrid/surface.py``) as a mesh in the model's world: ``road.json``, ``road.bin``, ``tex_road``. Returns level(xz):
     height of that surface, and how deep below it things of the model have to go."""
     from PIL import Image
     from scipy.ndimage import uniform_filter

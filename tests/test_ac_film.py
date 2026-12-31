@@ -10,7 +10,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import ac_film, kn5  # noqa: E402
+from ghostgrid import ac_film, kn5  # noqa: E402
 
 
 def scene_files(folder, n=100):

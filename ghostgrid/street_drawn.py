@@ -20,7 +20,7 @@ def pictures(path, first, count, every):
     """Grey strips (H, W) of the pictures ``first, first + every, ...`` at full size."""
     if count * every > 400:
         visual.ahead(path, first, count * every)
-    card = os.environ.get("F1GHOST_DECODE", "card") == "card"
+    card = os.environ.get("GHOSTGRID_DECODE", "card") == "card"
     vf = f"select='not(mod(n,{every}))',{'hwdownload,format=nv12,' if card else ''}crop={W}:{H}:0:{TOP}{'' if card else ',format=gray'}"
     cmd = ["ffmpeg", "-v", "error", "-threads", *(["1", "-hwaccel", "cuda", "-hwaccel_output_format", "cuda"] if card else ["5"]), "-ss", f"{(first + .5) / 50:.4f}", "-i", str(path),
            "-frames:v", str(count), "-vf", vf, "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"]

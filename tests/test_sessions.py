@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import circuits, rough_place, start_lights, street, street_regimes  # noqa: E402
+from ghostgrid import circuits, rough_place, start_lights, street, street_regimes  # noqa: E402
 
 
 class Sessions(unittest.TestCase):
@@ -25,7 +25,7 @@ class Sessions(unittest.TestCase):
 
     def test_no_circuit_is_named_in_the_code_of_the_picture_map(self):
         root = Path(__file__).resolve().parents[1]
-        for p in [*root.glob("f1ghost/street*.py"), root / "f1ghost/circuits.py", root / "f1ghost/rough_place.py", *root.glob("scripts/street*.py"), root / "scripts/scene.py", root / "scripts/session.py"]:
+        for p in [*root.glob("ghostgrid/street*.py"), root / "ghostgrid/circuits.py", root / "ghostgrid/rough_place.py", *root.glob("scripts/street*.py"), root / "scripts/scene.py", root / "scripts/session.py"]:
             text = p.read_text()
             for word in ('"monaco"', '"austria"', "11299", "11315", "11377"):
                 self.assertNotIn(word, text, p.name)
@@ -51,7 +51,7 @@ class Sessions(unittest.TestCase):
         import tempfile
         from types import SimpleNamespace
 
-        from f1ghost import street_export
+        from ghostgrid import street_export
         with tempfile.TemporaryDirectory() as d:
             c = SimpleNamespace(work=Path(d))
             left, ahead, _ = street_export.offsets(c, "OCO")

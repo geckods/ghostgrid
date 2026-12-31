@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import ac_film, circuits, drawn_road, fetch  # noqa: E402
+from ghostgrid import ac_film, circuits, drawn_road, fetch  # noqa: E402
 
 name = sys.argv[1]
 c = circuits.Circuit(name)

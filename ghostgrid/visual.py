@@ -112,7 +112,7 @@ class Points:
 class Matcher:
     """LightGlue on batches of pairs that all have the same number of points."""
 
-    def __init__(self, layers=int(os.environ.get("F1GHOST_LAYERS", 9)), threshold=.1, size=(ROWS, W)):
+    def __init__(self, layers=int(os.environ.get("GHOSTGRID_LAYERS", 9)), threshold=.1, size=(ROWS, W)):
         import torch
         from transformers import LightGlueForKeypointMatching
         from transformers.models.lightglue.modeling_lightglue import normalize_keypoints

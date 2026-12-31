@@ -37,7 +37,7 @@ def get(request, cache_dir=CACHE):
         _last_request = time.monotonic()
         try:
             req = urllib.request.Request(BASE + request,
-                                         headers={"User-Agent": "f1ghost/0.1"})
+                                         headers={"User-Agent": "ghostgrid/0.1"})
             with urllib.request.urlopen(req, timeout=180) as resp:
                 body = resp.read()
             break

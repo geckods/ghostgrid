@@ -30,7 +30,7 @@ def main():
     for stage in (CORE if args.stage == "all" else [args.stage]):
         print(f"== {stage} ==", flush=True)
         module, func = STAGES[stage]
-        result = getattr(importlib.import_module(f"f1ghost.{module}"), func)(args.session)
+        result = getattr(importlib.import_module(f"ghostgrid.{module}"), func)(args.session)
         ok = ok and result is not False
     sys.exit(0 if ok else 1)
 

@@ -7,8 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
 
-from f1ghost import street_walls  # noqa: E402
-from f1ghost.circuits import Circuit  # noqa: E402
+from ghostgrid import street_walls  # noqa: E402
+from ghostgrid.circuits import Circuit  # noqa: E402
 
 c = Circuit(sys.argv[1])
 many = int(sys.argv[2]) if len(sys.argv) > 2 else 10

@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost.centerline import Track  # noqa: E402
-from f1ghost.onboard import H, W, Camera, LineMap, fit_frame, pose_axes, project  # noqa: E402
-from f1ghost.onboard_check import chord, flat_ground  # noqa: E402
-from f1ghost.onboard_merge import fill  # noqa: E402
+from ghostgrid.centerline import Track  # noqa: E402
+from ghostgrid.onboard import H, W, Camera, LineMap, fit_frame, pose_axes, project  # noqa: E402
+from ghostgrid.onboard_check import chord, flat_ground  # noqa: E402
+from ghostgrid.onboard_merge import fill  # noqa: E402
 
 
 def oval():

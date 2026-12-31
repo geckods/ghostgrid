@@ -3,8 +3,8 @@ import unittest
 
 import numpy as np
 
-from f1ghost.centerline import Track
-from f1ghost.onboard import Camera, H, LineMap, W, car_mask, fit_frame, pose_axes, project
+from ghostgrid.centerline import Track
+from ghostgrid.onboard import Camera, H, LineMap, W, car_mask, fit_frame, pose_axes, project
 
 
 def scene():
@@ -34,7 +34,7 @@ def picture(lmap, cam, x):
 
 class FastFit(unittest.TestCase):
     def test_same_answer_as_python(self):
-        from f1ghost.fast import PARTS, Fitter
+        from ghostgrid.fast import PARTS, Fitter
         lmap, cam, mask = scene(), Camera(926, .0043, 1.04, .355, .006), car_mask()
         fit = Fitter(lmap, cam, mask)
         sigma = np.array([4.0, 1.5, .06, .009, .009])

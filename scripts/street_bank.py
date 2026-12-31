@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
 
-from f1ghost import circuits, overlap, street_check, street_clock, street_export, street_map, street_merge, street_regimes, street_tie  # noqa: E402
+from ghostgrid import circuits, overlap, street_check, street_clock, street_export, street_map, street_merge, street_regimes, street_tie  # noqa: E402
 
 WORKERS = 8
 BASES = ("measured", "inferred", "gap")
@@ -64,7 +64,7 @@ def merged(c, home, inside):
     """Map and paint as one: writes each alone and the merge as tables in the map's frame. {car: what the final table needs}, their agreement."""
     old = circuits.data(c.facts["paint_tables"])
     R = street_tie.pairs(home / "street", old, c.late)
-    from f1ghost.pipeline import load_track
+    from ghostgrid.pipeline import load_track
     road, track = street_map.Road.load(c.work / "road.npz"), load_track(c.key)
     tie = street_tie.fit(R, road.length, c.length, road.line[:, :2], track.point_at)
     np.savez(home / "street" / "tie.npz", **tie)

@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from f1ghost import drawn_road as D
+from ghostgrid import drawn_road as D
 
 
 class Drawing(unittest.TestCase):

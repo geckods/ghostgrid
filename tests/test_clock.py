@@ -6,7 +6,7 @@ import numpy as np
 
 class Clock(unittest.TestCase):
     def test_slow_clock_from_sightings_and_feed(self):
-        from f1ghost import street_clock as K
+        from ghostgrid import street_clock as K
         rng, names = np.random.default_rng(2), ["AAA", "BBB", "CCC"]
         true = lambda i, t: np.array([0, .06, 0])[i] * np.sin(2 * np.pi * t / 1500)  # noqa: E731    s to add to the car's times
         t = np.sort(rng.uniform(0, 1500, 900))
@@ -26,7 +26,7 @@ class Clock(unittest.TestCase):
 
     def test_solid_cars_push_the_clocks_apart(self):
         """BBB follows AAA at 50 m/s, truly 7 m behind, but its video's clock is 0.1 s early: the tables put them into each other."""
-        from f1ghost import street_clock as K
+        from ghostgrid import street_clock as K
         t = np.arange(6000) / 10
         one = lambda s: dict(t_s=t, dist_m=s, lateral_offset_m=0 * t, heading_rad=0 * t, basis=np.full(len(t), "measured"))  # noqa: E731
         apart = np.where((t > 200) & (t < 220), 20, 7)   # clearly apart for a moment: who is ahead is known
@@ -37,7 +37,7 @@ class Clock(unittest.TestCase):
         self.assertGreater(np.median(K.room(C, K.solve(W))), 5)
 
     def test_tables_on_a_corrected_clock(self):
-        from f1ghost import street_tie
+        from ghostgrid import street_tie
         n = 40
         t = np.arange(n) / 10
         q = dict(t_s=t, x=50 * t, basis=np.array(["measured"] * 20 + ["gap"] + ["measured"] * 19))
@@ -55,7 +55,7 @@ class Overlap(unittest.TestCase):
         return dict(AAA=one(980.0, 0.0), BBB=one(980.0 + along, side))
 
     def test_two_cars_in_one_place(self):
-        from f1ghost import overlap
+        from ghostgrid import overlap
         r = overlap.report(self.tabs(3.0, 1.0), 1000.0)
         self.assertEqual((r["overlapping_s"], r["side_by_side_s"], r["cases"]), (5.0, 5.0, 1))
         self.assertAlmostEqual(r["longest"][0][4], .9)
@@ -65,7 +65,7 @@ class Overlap(unittest.TestCase):
         self.assertEqual(overlap.report(self.tabs(3.0, 1.0), 1000.0, dict(AAA=np.ones(50, bool), BBB=np.zeros(50, bool)))["overlapping_s"], 0)
 
     def test_turned_car_needs_more_room(self):
-        from f1ghost import overlap
+        from ghostgrid import overlap
         self.assertLess(overlap.depth(0.0, 2.2, 0.0, 0.0), 0)
         self.assertGreater(overlap.depth(0.0, 2.2, 0.0, .3), 0)
 
@@ -73,7 +73,7 @@ class Overlap(unittest.TestCase):
 class Steady(unittest.TestCase):
     def test_a_slip_on_the_straight_is_undone(self):
         """Pictures of 2 s that are all 12 m too far forward agree with each other, but not with the distance driven."""
-        from f1ghost import street_steady as Y
+        from ghostgrid import street_steady as Y
         rng = np.random.default_rng(3)
         q = np.arange(0, 200, .25)
         v = 50 + 25 * np.sin(q / 6)
@@ -96,7 +96,7 @@ class Steady(unittest.TestCase):
 class OffTheRoad(unittest.TestCase):
     def test_run_off_is_not_thrown_away(self):
         """The road's surface is only known on the road: a car ten metres beside it may seem half a metre too high, one on the road may not."""
-        from f1ghost import street_export
+        from ghostgrid import street_export
 
         class Road:
             def project(self, p):
@@ -117,7 +117,7 @@ class OffTheRoad(unittest.TestCase):
     def test_the_grid_is_a_ruler(self):
         import tempfile
         from pathlib import Path
-        from f1ghost import street_check
+        from ghostgrid import street_check
         rng = np.random.default_rng(1)
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "start.csv"
@@ -129,7 +129,7 @@ class OffTheRoad(unittest.TestCase):
             self.assertIsNone(street_check.ladder(p, -30.0))
 
     def test_a_car_on_the_grid_has_one_place(self):
-        from f1ghost import street_export
+        from ghostgrid import street_export
         t = np.arange(-7, 3, .2)
         rng = np.random.default_rng(0)
         A = np.column_stack([t, np.where(t > 0, 25 * t ** 2 / 5, 0) - 100 + rng.normal(0, 1, len(t)), 0 * t + 3, 0 * t, 0 * t + 90, 0 * t + 1, 0 * t])

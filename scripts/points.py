@@ -9,14 +9,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
 
-if os.environ.get("F1GHOST_CARD") == "0":
-    from f1ghost import nocard  # noqa: E402, F401
+if os.environ.get("GHOSTGRID_CARD") == "0":
+    from ghostgrid import nocard  # noqa: E402, F401
 
-from f1ghost import street_album as A  # noqa: E402
-from f1ghost import street_drawn as D  # noqa: E402
-from f1ghost import street_flat as F  # noqa: E402
-from f1ghost import visual  # noqa: E402
-from f1ghost.circuits import Circuit  # noqa: E402
+from ghostgrid import street_album as A  # noqa: E402
+from ghostgrid import street_drawn as D  # noqa: E402
+from ghostgrid import street_flat as F  # noqa: E402
+from ghostgrid import visual  # noqa: E402
+from ghostgrid.circuits import Circuit  # noqa: E402
 
 STEP, ROUND = 20, 40                              # frames between pictures; the first is a multiple of ROUND, as in street_drawn.stretch
 

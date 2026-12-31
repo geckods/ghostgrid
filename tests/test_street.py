@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import street_export, street_map, street_sfm, street_tie  # noqa: E402
+from ghostgrid import street_export, street_map, street_sfm, street_tie  # noqa: E402
 
 
 def ring(r=200.0):
@@ -58,7 +58,7 @@ class Street(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from f1ghost import street_check, street_tie
+        from ghostgrid import street_check, street_tie
         with tempfile.TemporaryDirectory() as d:
             net, table = Path(d) / "net.json", Path(d) / "ALB.csv"
             net.write_text(json.dumps([["ALB", "ALO", 1619.0, 29.0, 15.6, -1.5, 50.7, 1472.0, 1603.0, 240.1]]))
@@ -69,7 +69,7 @@ class Street(unittest.TestCase):
             self.assertAlmostEqual(got["lateral_offset_m"][0], -5.38)
 
     def test_merge_says_where_each_value_comes_from(self):
-        from f1ghost import street_merge
+        from ghostgrid import street_merge
         grid = np.arange(0, 1000, 5.0)
         tie = dict(grid=grid, side=0 * grid + .5, along=0 * grid, length=1000.0, feed=1000.0)
         a = lambda t, b, d: dict(t_s=str(t), dist_m="1100.0", lateral_offset_m=d, heading_rad="0.01" if d else "", sigma_m="0.1" if d else "", basis=b, gap_reason="", camera="top")  # noqa: E731

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import scene, street_export, street_map, street_spin  # noqa: E402
+from ghostgrid import scene, street_export, street_map, street_spin  # noqa: E402
 
 
 def ring(radius=200.0):
@@ -122,7 +122,7 @@ class Smooth(unittest.TestCase):
         self.assertEqual(json.loads(text)["map_joints"], [[1229, 1252]])
 
     def test_white_lines_say_how_far_away_they_are(self):
-        from f1ghost import street_lines
+        from ghostgrid import street_lines
         high, horizon, f = 1.0, 350.0, 900.0                                       # any lens must do
         for right, left in ((3.0, 7.5), (5.5, 5.5)):                               # m from the camera to the lines
             I = np.full((720, 1280, 3), 120.0)

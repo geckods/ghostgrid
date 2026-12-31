@@ -138,5 +138,5 @@ python3 scripts/multi.py all                            # cross, errors, photo, 
 python3 -m unittest discover -s tests
 ```
 
-Code: `f1ghost/channels.py`, `cross.py`, `refine_map.py`, `ortho.py`, `road_shape.py`, `multi_merge.py`, `multi_plot.py`.
+Code: `ghostgrid/channels.py`, `cross.py`, `refine_map.py`, `ortho.py`, `road_shape.py`, `multi_merge.py`, `multi_plot.py`.
 `photo` downloads about 1 MB of map tiles once and sends only tile numbers.

@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from f1ghost import street_drawn as D
+from ghostgrid import street_drawn as D
 
 LENS = (1080.0, 640.5, 359.7, -.083)
 R0 = np.array([[0, 1.0, 0], [0, 0, -1.0], [-1.0, 0, 0]])                     # looks back along -x, right in the picture is left of the car (+y)

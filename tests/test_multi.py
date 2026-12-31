@@ -10,8 +10,8 @@ from unittest import mock
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
-from f1ghost import channels, cross, multi_merge, onboard_track, ortho, refine_map  # noqa: E402
-from f1ghost.onboard import Camera, pose_axes, project  # noqa: E402
+from ghostgrid import channels, cross, multi_merge, onboard_track, ortho, refine_map  # noqa: E402
+from ghostgrid.onboard import Camera, pose_axes, project  # noqa: E402
 from test_onboard import oval  # noqa: E402
 
 

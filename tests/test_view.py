@@ -6,7 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import view  # noqa: E402
+from ghostgrid import view  # noqa: E402
 
 
 class Views(unittest.TestCase):

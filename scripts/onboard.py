@@ -24,5 +24,5 @@ if __name__ == "__main__":
         t0 = time.time()
         print(f"== {st} ==", flush=True)
         module, func = STAGES[st]
-        getattr(importlib.import_module(f"f1ghost.{module}"), func)(a.session)
+        getattr(importlib.import_module(f"ghostgrid.{module}"), func)(a.session)
         print(f"   {time.time() - t0:.0f} s", flush=True)

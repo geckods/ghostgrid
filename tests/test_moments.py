@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import own_track, scene, street_export, street_map, street_steady  # noqa: E402
+from ghostgrid import own_track, scene, street_export, street_map, street_steady  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 COLUMNS = "t_s lap s_m dist_m lateral_offset_m basis sigma_m heading_rad speed_mps situation".split()
@@ -84,7 +84,7 @@ class Carried(unittest.TestCase):
 
     def test_the_error_that_comes_back_every_lap_is_taken_off(self):
         import numpy as np
-        from f1ghost.street_export import carried
+        from ghostgrid.street_export import carried
         L, t = 5000.0, np.arange(0, 600, .1)
         true = 60 * t
         feed = true - 40 * np.sin(2 * np.pi * true / L) + 7
@@ -96,7 +96,7 @@ class Carried(unittest.TestCase):
 
     def test_with_few_laps_the_last_error_is_kept(self):
         import numpy as np
-        from f1ghost.street_export import carried
+        from ghostgrid.street_export import carried
         t = np.arange(0, 100, .1)
         x = carried(t, 60 * t - 5, np.column_stack([t[:600], 60 * t[:600]]), 60 * t[:600] - 5, 5000.0)
         self.assertLess(np.abs(x - 60 * t).max(), 1e-6)

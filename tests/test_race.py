@@ -3,8 +3,8 @@ import unittest
 
 import numpy as np
 
-from f1ghost import fetch, race_export, race_solve as rs
-from f1ghost.fast import OUT
+from ghostgrid import fetch, race_export, race_solve as rs
+from ghostgrid.fast import OUT
 
 
 def made_up(n=120, rival=False):
@@ -48,8 +48,8 @@ class Solver(unittest.TestCase):
 
 class Detector(unittest.TestCase):
     def test_finds_a_drawn_car(self):
-        from f1ghost import sightings as S
-        from f1ghost.onboard import CX, CY, H, W, Camera
+        from ghostgrid import sightings as S
+        from ghostgrid.onboard import CX, CY, H, W, Camera
         cam = Camera(926, .0043, 1.04, .35, 0)
         img = np.full((H, W), 120, np.uint8)
         Z, left = 12.0, 1.0
@@ -62,8 +62,8 @@ class Detector(unittest.TestCase):
         self.assertAlmostEqual(y, left, delta=.06)
 
     def test_empty_road(self):
-        from f1ghost import sightings as S
-        from f1ghost.onboard import W, Camera
+        from ghostgrid import sightings as S
+        from ghostgrid.onboard import W, Camera
         self.assertIsNone(S.detect(np.full((S.ROWS[1] - S.ROWS[0], W), 120, np.uint8), Camera(926, .0043, 1.04, .35, 0)))
 
 
@@ -95,8 +95,8 @@ class Table(unittest.TestCase):
 class RearView(unittest.TestCase):
     @unittest.skipUnless((fetch.DATA_ROOT / "out/11315/centerline.json").exists(), "needs the fitted line of session 11315 (scripts/run.py)")
     def test_reversed_map_is_the_same_road(self):
-        from f1ghost import race_rear
-        from f1ghost import race
+        from ghostgrid import race_rear
+        from ghostgrid import race
         lmap = race.race_map(11315)
         rev = race_rear.reverse(lmap)
         for s in (300.0, 1500.0, 2700.0, 3900.0):
@@ -106,7 +106,7 @@ class RearView(unittest.TestCase):
             self.assertAlmostEqual(float(rev.at(-1, back[0], 2)), float(p[2]), delta=.05)
 
     def test_spans_ignore_short_losses(self):
-        from f1ghost import race_rear
+        from ghostgrid import race_rear
         t = np.arange(1000) * .08
         lost = np.zeros(1000, bool)
         lost[100:110] = True

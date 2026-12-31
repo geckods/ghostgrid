@@ -17,12 +17,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 warnings.filterwarnings("ignore")
 
-from f1ghost import fetch  # noqa: E402
-from f1ghost.ac_files import grid_slots, track_edges  # noqa: E402
-from f1ghost.pipeline import load_track  # noqa: E402
-from f1ghost.session import Session, epoch  # noqa: E402
-from f1ghost.timeline import unwrap  # noqa: E402
-from f1ghost.transform import fit_loops, fit_similarity  # noqa: E402
+from ghostgrid import fetch  # noqa: E402
+from ghostgrid.ac_files import grid_slots, track_edges  # noqa: E402
+from ghostgrid.pipeline import load_track  # noqa: E402
+from ghostgrid.session import Session, epoch  # noqa: E402
+from ghostgrid.timeline import unwrap  # noqa: E402
+from ghostgrid.transform import fit_loops, fit_similarity  # noqa: E402
 
 KEY = 11315
 RAW = "https://raw.githubusercontent.com/"
@@ -37,7 +37,7 @@ def external(name):
     path = fetch.DATA_ROOT / "external" / name
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        req = urllib.request.Request(SOURCES[name], headers={"User-Agent": "f1ghost/0.1"})
+        req = urllib.request.Request(SOURCES[name], headers={"User-Agent": "ghostgrid/0.1"})
         path.write_bytes(urllib.request.urlopen(req, timeout=60).read())
     return path
 

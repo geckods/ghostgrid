@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import scene, street_merge, street_pairs, street_seen, street_tie, surface  # noqa: E402
+from ghostgrid import scene, street_merge, street_pairs, street_seen, street_tie, surface  # noqa: E402
 
 
 class Surface(unittest.TestCase):

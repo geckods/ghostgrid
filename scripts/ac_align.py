@@ -10,10 +10,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost.ac_files import AC_TRACK, read_spline  # noqa: E402
-from f1ghost.pipeline import load_timeline, load_track  # noqa: E402
-from f1ghost.session import Session, output_dir  # noqa: E402
-from f1ghost.transform import fit_loops, fit_similarity  # noqa: E402
+from ghostgrid.ac_files import AC_TRACK, read_spline  # noqa: E402
+from ghostgrid.pipeline import load_timeline, load_track  # noqa: E402
+from ghostgrid.session import Session, output_dir  # noqa: E402
+from ghostgrid.transform import fit_loops, fit_similarity  # noqa: E402
 
 def nearest(points, line):
     return np.array([np.min(np.hypot(*(line - p).T)) for p in points])

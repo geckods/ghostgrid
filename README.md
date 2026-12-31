@@ -1,4 +1,4 @@
-# f1ghost: where every car was, metre by metre
+# ghostgrid: where every car was, metre by metre
 
 Public timing data says how far along the lap a Formula 1 car is, but not where it is **across** the road. This project measures that
 from the cars' own onboard cameras: for all 22 cars, over a whole race, ten times a second. The result is a table per car that can be
@@ -92,7 +92,7 @@ The game moves nothing: a replay is a list of places. Against our tables the car
 | `dataset/` | the tables, with `manifest.json` (shares per car) and `score.json` (all checks) |
 | `sessions/` | facts of each race: cars, spans, laps for the map, lenses |
 | `data/` | small measured inputs: readings by hand, white-line corrections, the list of filmed moments |
-| `f1ghost/`, `scripts/` | the code, and the commands that run it |
+| `ghostgrid/`, `scripts/` | the code, and the commands that run it |
 | `ac_app/` | the small app that films inside Assetto Corsa |
 | `tests/` | tests that need neither data nor network |
 | `docs/log/` | the working log: every pass, what was tried, what failed, all decisions |

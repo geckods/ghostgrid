@@ -2,8 +2,8 @@ import unittest
 
 import numpy as np
 
-from f1ghost import netcars
-from f1ghost.onboard import CX, CY, Camera
+from ghostgrid import netcars
+from ghostgrid.onboard import CX, CY, Camera
 
 
 class TestMeasure(unittest.TestCase):

@@ -12,7 +12,7 @@ from .street_drawn import H, HOLD, TOP, W, WIDE, follow, solve
 
 LEAST = 40                                        # points a picture needs to enter the album
 PAIRS = 4                                         # pages of the album per picture
-MOST = int(os.environ.get("F1GHOST_POINTS", 1024))      # points per picture that are compared (the clearest first); half of them cost a quarter of the time
+MOST = int(os.environ.get("GHOSTGRID_POINTS", 1024))      # points per picture that are compared (the clearest first); half of them cost a quarter of the time
 
 
 def points(path, frames, step, finder, name=None, part=40, workers=6):

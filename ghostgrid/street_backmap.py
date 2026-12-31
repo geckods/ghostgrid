@@ -14,7 +14,7 @@ USUAL_MOUNT = (.005, .005, 1.10)                  # tilt, roll, height of the ca
 BENT = -.18                                       # distortion of the usual camera as six laps of Baku found it; the drawing gets by with less
 ROWS = 624                                        # of a 1280 x 720 picture; below is the car itself
 N = 1400
-THREADS = int(os.environ.get("F1GHOST_JOBS", 11))
+THREADS = int(os.environ.get("GHOSTGRID_JOBS", 11))
 
 
 class BackMap(street_sfm.Laps):

@@ -1,4 +1,4 @@
-"""The measured road drawn afresh: plain asphalt, white lines and kerbs where the pictures from above (``f1ghost/surface.py``) had them. What is taken over
+"""The measured road drawn afresh: plain asphalt, white lines and kerbs where the pictures from above (``ghostgrid/surface.py``) had them. What is taken over
 is where a line or a kerb runs, not one picture element: films with this road hold nothing of the television pictures."""
 import json
 import os

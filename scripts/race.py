@@ -10,7 +10,7 @@ from pathlib import Path
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import pitlane, race, race_cameras, race_export, race_other, race_rear, race_refine, race_score, sightings  # noqa: E402
+from ghostgrid import pitlane, race, race_cameras, race_export, race_other, race_rear, race_refine, race_score, sightings  # noqa: E402
 
 
 def export(key, tag):
@@ -35,7 +35,7 @@ def export(key, tag):
 
 def others(key):
     """Ten pictures a second from cars that follow a car without a position (after ``export``). Needs the GPU environment."""
-    from f1ghost import channels, netcars
+    from ghostgrid import channels, netcars
     tabs = pickle.loads((race_export.output_dir(key) / "positions" / "tables.pkl").read_bytes())
     jobs = race_other.wanted(key, tabs)
     print(len(jobs), "parts of 20 s", flush=True)

@@ -9,8 +9,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost import ac_files, kn5, scene  # noqa: E402
-from f1ghost.circuits import Circuit  # noqa: E402
+from ghostgrid import ac_files, kn5, scene  # noqa: E402
+from ghostgrid.circuits import Circuit  # noqa: E402
 
 name, tables, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
 only = sys.argv[4:]                                       # track, car, cars: only these parts
@@ -37,8 +37,8 @@ f = c.facts["scene"]
 T = scene.AC / "tracks" / f["track"]
 files, spline, cams = f["files"], T / f.get("spline", ""), T / f.get("cameras", "")
 if f["placed_by"] == "transform":                          # the model fits the feed's frame everywhere: one shift, turn and scale (scripts/ac_align.py)
-    from f1ghost.pipeline import load_track
-    from f1ghost.session import output_dir
+    from ghostgrid.pipeline import load_track
+    from ghostgrid.session import output_dir
     track = load_track(c.key)
     q = json.loads((output_dir(c.key) / "ac_transform.json").read_text())
     k, R, off = q["scale"], np.array(q["rotation"]), np.array(q["translation"])
@@ -59,8 +59,8 @@ if not only or "car" in only:
 back = cars_by = None
 if not only or {"cars", "track", "game", "moments"} & set(only):
     if f["placed_by"] == "own":                            # the game has no such circuit: ours is built from the map itself
-        from f1ghost import own_track
-        from f1ghost.street_map import Road
+        from ghostgrid import own_track
+        from ghostgrid.street_map import Road
         road = Road.load(c.work / "road.npz")
         lap, place = road.length, own_track.Own(road)
         height, ground = place.height, place
@@ -68,12 +68,12 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
         print("cars drawn along a smooth line of the lap; off the map by %.2f m (median), most %.2f" % (np.median(ease.moved), ease.moved.max()), flush=True)
         cars_by, back = ease, ease.smooth
         if "game" in only:
-            from f1ghost import ac_film
+            from ghostgrid import ac_film
             edge = own_track.limits(place, tables, c.codes, np.load(c.work.parent / "street" / "walls.npz"),
                                     drove=[(m["car"], *m["t_s"]) for m in json.loads((Path(__file__).resolve().parents[1] / "data" / "moments.json").read_text())["moments"] if m["race"] == name])
             print("walls measured: left %.0f %%, right %.0f %% of the lap" % (100 * edge[3].mean(), 100 * edge[4].mean()), flush=True)
             z = np.load(c.work.parent / "surface" / "surface.npz")
-            from f1ghost import street_unfold
+            from ghostgrid import street_unfold
             whole = street_unfold.load(c.work)
             image = z["image"] if whole is None else whole.rows(z["image"], float(z["cell"]))
             scene.surface(image, float(z["cell"]), float(z["half"]), road, edge[:3], place, height, ground, out)
@@ -82,7 +82,7 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
     else:
         line = ac_files.read_spline(spline)[1]
         if f["placed_by"] == "walls":                          # the model is metres off in places: between its own walls as between the measured ones
-            from f1ghost.street_map import Road
+            from ghostgrid.street_map import Road
             road, w = Road.load(c.work / "road.npz"), np.load(next(p for p in (tables / "walls.npz", c.work.parent / "street" / "walls.npz") if p.exists()))
             lap = road.length
             walls = (w["s"], w["left"], w["right"])
@@ -97,10 +97,10 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
         ground = scene.Ground(models, at)
         top = c.work.parent / "surface" / "surface.npz"         # the real road from above (scripts/surface.py): lines and kerbs where they were seen
         if top.exists():
-            from f1ghost.street_map import Road
+            from ghostgrid.street_map import Road
             z, road, on, high = np.load(top), Road.load(c.work / "road.npz"), place, height
             if f["placed_by"] == "transform":                  # these tables are in the feed's frame, the surface in the map's
-                from f1ghost import street_tie
+                from ghostgrid import street_tie
                 tie, w = dict(np.load(c.work.parent / "street" / "tie.npz")), np.load(c.work.parent / "street" / "walls.npz")
                 on = lambda s, d, place=place: place(*street_tie.apply(tie, np.minimum(s, road.length - 1e-6), np.asarray(d, float)))  # noqa: E731
                 high = lambda s, height=height: height(street_tie.apply(tie, np.minimum(s, road.length - 1e-6), 0 * np.asarray(s, float))[0])  # noqa: E731
@@ -118,7 +118,7 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
         if not only or "track" in only:
             track_file()
         if "game" in only:                                     # the same circuit for the game itself (scripts/ac_film.py)
-            from f1ghost import ac_film
+            from ghostgrid import ac_film
             ac_film.track(T, files, models, out, ac_film.GAME / "content/tracks" / (f["track"] + "_measured"))
     if only[:1] == ["moments"]:
         teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())

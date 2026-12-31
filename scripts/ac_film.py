@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import ac_film, local  # noqa: E402
+from ghostgrid import ac_film, local  # noqa: E402
 
 DATA, AC, APP = local.path("data"), local.path("game"), Path(__file__).resolve().parents[1] / "ac_app"
 GAME, HERE = ac_film.GAME, ac_film.GAME / "apps/lua/f1film"

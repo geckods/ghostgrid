@@ -1,4 +1,4 @@
-"""The reconstruction in Assetto Corsa itself: a replay file (.acreplay, version 16) written from the scene's cars (``f1ghost/scene.py``, i.e. our tables),
+"""The reconstruction in Assetto Corsa itself: a replay file (.acreplay, version 16) written from the scene's cars (``ghostgrid/scene.py``, i.e. our tables),
 and the cameras of the films. One picture is one row of the replay (50 a second): the game moves no car and interpolates nothing.
 The layout of the file was read off replays the game had written itself; ``template`` is a short one of the same car and circuit."""
 import json

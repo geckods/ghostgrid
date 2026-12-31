@@ -8,10 +8,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
 
-from f1ghost import street_backmap as B  # noqa: E402
-from f1ghost import street_drawn as D  # noqa: E402
-from f1ghost import street_flat as F  # noqa: E402
-from f1ghost.circuits import Circuit  # noqa: E402
+from ghostgrid import street_backmap as B  # noqa: E402
+from ghostgrid import street_drawn as D  # noqa: E402
+from ghostgrid import street_flat as F  # noqa: E402
+from ghostgrid.circuits import Circuit  # noqa: E402
 
 
 def placed(folders):

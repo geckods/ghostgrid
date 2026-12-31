@@ -7,10 +7,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from f1ghost.centerline import Track, fit_centerline  # noqa: E402
-from f1ghost.timeline import (backward_events, clean_samples, crossing_time,  # noqa: E402
+from ghostgrid.centerline import Track, fit_centerline  # noqa: E402
+from ghostgrid.timeline import (backward_events, clean_samples, crossing_time,  # noqa: E402
                               find_holes, resample, retirement_time, unwrap)
-from f1ghost.transform import Similarity, fit_loops, fit_similarity  # noqa: E402
+from ghostgrid.transform import Similarity, fit_loops, fit_similarity  # noqa: E402
 
 
 def circle(n=400, r=200.0):

@@ -24,7 +24,7 @@ LEAST = 8                                        # pictures in a chain
 
 def frames(path, first, count, every=EVERY):
     h = sg.ROWS[1] - sg.ROWS[0]
-    gpu = int(os.environ.get("F1GHOST_GPU", 0))
+    gpu = int(os.environ.get("GHOSTGRID_GPU", 0))
     scale = "scale_cuda=1812:1017:interp_algo=bicubic,hwdownload,format=nv12" if gpu else "scale=1812:1017"
     vf = f"select='not(mod(n,{every}))',{scale},crop=1812:791:0:0,pad={W}:{H}:6:9,crop={W}:{h}:0:{sg.ROWS[0]}"
     cmd = ["ffmpeg", "-v", "error", "-threads", "1", *(("-hwaccel", "cuda", "-hwaccel_output_format", "cuda") if gpu else ()), "-ss", f"{(first + .5) / ch.FPS:.4f}",

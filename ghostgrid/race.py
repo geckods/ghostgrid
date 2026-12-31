@@ -29,9 +29,9 @@ FEED_LATE = 0.25                # s: the feed shows where a car was this long ag
 PIT_LINE_WRONG = (3480, 3566)   # m: the game's pit-entry line does not follow the 2026 paint here
 KEEP = 8                        # candidates kept per picture
 SIGMA = np.array([4.0, 1.5, .06, .009, .009])
-# what a run may vary (environment variable F1GHOST_OPT, json): brightness paint needs, extra along-track starts in bends (m)
-GPU = int(os.environ.get("F1GHOST_GPU", 0))      # so many of the workers decode and scale on an NVIDIA card (four times less CPU; it manages about 700 pictures/s in all)
-OPT = dict(white=165.0, along=[], **{}) | json.loads(os.environ.get("F1GHOST_OPT", "{}"))
+# what a run may vary (environment variable GHOSTGRID_OPT, json): brightness paint needs, extra along-track starts in bends (m)
+GPU = int(os.environ.get("GHOSTGRID_GPU", 0))      # so many of the workers decode and scale on an NVIDIA card (four times less CPU; it manages about 700 pictures/s in all)
+OPT = dict(white=165.0, along=[], **{}) | json.loads(os.environ.get("GHOSTGRID_OPT", "{}"))
 X, SC, EX = PARTS["x"], PARTS["score"], PARTS["explained"]
 
 
@@ -59,7 +59,7 @@ class Feed:
 def race_map(key, fix=None):
     """The game's line map, with the corrections learned from the videos (``bundle.py``) if ``fix`` names a file of them."""
     lmap = line_map.load(key)
-    fix = fix or os.environ.get("F1GHOST_MAP", "data")          # "data": the corrections in the repository; "none": the game's map
+    fix = fix or os.environ.get("GHOSTGRID_MAP", "data")          # "data": the corrections in the repository; "none": the game's map
     if fix != "none":
         from .bundle import corrected
         with np.load(LINE_FIX if fix == "data" else RACE / f"{fix}.npz") as z:

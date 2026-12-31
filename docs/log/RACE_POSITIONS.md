@@ -17,7 +17,7 @@ Written Dec 31. Last work on the data: **pass 17, the camera that looks back as 
   - *Comparison, private:* `<films>/`: fifteen moments and two whole laps beside the real video, lap 1 of Austria and Monaco. They hold broadcast pictures. Files ending in `_before` or `_threejs` are older.
   - *Public:* `<films>/public/`: the same fifteen moments from high behind the car with the driver's view inset, lap 1 of all three races, a short reel. No broadcast picture; Monaco and Baku on the drawn road.
 - **Banked:** `dataset/monaco_2026_street/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_street/` (J 0.7010, placed 95.6 %), `dataset/azerbaijan_2026_street/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
-- **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`f1ghost/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
+- **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`ghostgrid/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
 - **If work goes on, in this order:** (0) what is found when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
 - **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); the backward camera in a drawing, or flat on the road, as the whole method (a fifth of the pictures, or none); learning the clocks again in Azerbaijan and Austria; denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
@@ -27,10 +27,10 @@ Written Dec 31. Last work on the data: **pass 17, the camera that looks back as 
 The repository was made ready to be read by others. Nothing was published: no remote, no tag.
 
 **Changed**
-- **Places of this machine are out of the code.** `f1ghost/local.py` asks the environment, then `local.json` (ignored by git; `local.example.json` shows it), then a default inside the repository. That covers data, films, the game, the account and the screen it runs on. Videos in the session files are relative to the data folder.
+- **Places of this machine are out of the code.** `ghostgrid/local.py` asks the environment, then `local.json` (ignored by git; `local.example.json` shows it), then a default inside the repository. That covers data, films, the game, the account and the screen it runs on. Videos in the session files are relative to the data folder.
 - **Documents:** a front page for readers, a guide to the tables (`dataset/README.md`), the working logs in `docs/log/`. The old front page is `docs/log/TIMELINE.md`. No other file needs `docs/log/` or `dataset/`: the tests also pass without both (three that need local data are skipped then).
 - **`.gitignore`** covers videos, pictures, the game's files, network weights and everything local.
-- **Films that may be shown:** `scripts/demo_films.sh`. In Monaco and Baku the road in the films was a mosaic of the onboard pictures, so even a film without the video beside it held broadcast pictures. `f1ghost/drawn_road.py` draws it afresh: plain asphalt, and lines and kerbs in flat colours where they were seen. No picture element is copied (a test checks it). In Austria the game's own road is used.
+- **Films that may be shown:** `scripts/demo_films.sh`. In Monaco and Baku the road in the films was a mosaic of the onboard pictures, so even a film without the video beside it held broadcast pictures. `ghostgrid/drawn_road.py` draws it afresh: plain asphalt, and lines and kerbs in flat colours where they were seen. No picture element is copied (a test checks it). In Austria the game's own road is used.
 - `scripts/film_list.py` writes for each film which tables (commit) and which code it was made from.
 
 **Checked:** every version of every text file in the history (567, tables left out) searched for keys, passwords, tokens, addresses of streams and internal hosts: none. No picture, video or game file was ever committed. Old versions do contain folder names of the machine the work was done on.
@@ -110,7 +110,7 @@ of the lap lies in the 30 joints of the forward map, where no camera gets a plac
 
 ```
 python scripts/backmap.py <name> backmap <laps> <drawn folders>          # graphics card: the map
-F1GHOST_EVERY=10 python scripts/backplace.py <name> backmap <back> <drawn folders,comma> <car:from:to> ...      # graphics card
+GHOSTGRID_EVERY=10 python scripts/backplace.py <name> backmap <back> <drawn folders,comma> <car:from:to> ...      # graphics card
 python scripts/album_poses.py <name> <drawn folders,comma> <back> <poses>
 python scripts/settle.py <name> <poses> <settled> <drawn folders ...>
 python scripts/rear_poses.py <name> <settled> && python scripts/street_bank.py <name> '[[-5,99999]]'           # without the brackets the clocks are learned again
@@ -158,7 +158,7 @@ Looked at and left out:
 
 Every one had a cause that could be found. Every affected film was made again and compared with the real video at 6 to 14 moments each.
 
-**The common cause of 05, 08, 10, 11, 12, 13 and 14: a car's own camera places it only where the picture map knows the view.** The map was made from cars driving forward along the road. A car that spins, drives into an escape road, or whose camera looks back sees what the map does not know, so its place was a bridge made from speed alone. New is `f1ghost/street_spin.py`: such a car is followed through its own pictures, 50 a second. Points on the ground and on walls are found again from picture to picture, and one solution for the whole stretch says how the car moved and turned. It starts and ends at places the map does know. These places say `inferred`, camera `own_motion`.
+**The common cause of 05, 08, 10, 11, 12, 13 and 14: a car's own camera places it only where the picture map knows the view.** The map was made from cars driving forward along the road. A car that spins, drives into an escape road, or whose camera looks back sees what the map does not know, so its place was a bridge made from speed alone. New is `ghostgrid/street_spin.py`: such a car is followed through its own pictures, 50 a second. Points on the ground and on walls are found again from picture to picture, and one solution for the whole stretch says how the car moved and turned. It starts and ends at places the map does know. These places say `inferred`, camera `own_motion`.
 
 | report | what was behind it | what was done | before -> after |
 |---|---|---|---|
@@ -171,7 +171,7 @@ Every one had a cause that could be found. Every affected film was made again an
 | **10**: LEC goes through the orange car (the orange car is PIA) | LEC's camera looked back from 2699 to 2714 s, exactly during the fight. The place was a bridge | LEC followed through the pictures looking back, held by LEC's tyres in 13 of HAM's pictures and by the white lines beside the road | LEC through PIA 3.4 s, up to 2.0 m deep -> 0.9 s, 0.6 m, at 2702 s, where the two really touch. LEC and HAM 3.1 s, 2.0 m -> 0. Guessed share 14 -> 1 %. LEC's way lies within 0.1 to 1.1 m of the tyres and lines from 2701.4 s on, and 1.6 to 2.1 m off at three of the 20 readings (2700.0, 2700.6, 2706.0) |
 | **08**: HAM goes through VER | The same: HAM's camera looked back from 1562 to 1576 s, exactly while VER dives past | HAM followed in the same way, held by VER's wheels in HAM's pictures (1562.9 to 1563.3 s) and by the white lines (1570.4 to 1574.4 s) | HAM through VER 2.2 s, up to 2.0 m deep -> 0.1 s, 0.4 m. At the dive the two are 4 to 5 m apart sideways. Neither car's picture shows the other between 1564.4 and 1566.4 s, and with the new places neither should |
 
-**White lines without a lens and without a map** (`f1ghost/street_lines.py`). The slope of a line beside the car depends only on how far away it is sideways and how high the camera is. Both lines, and the known width of the road, give the place across the road; the height of the camera must come out right (it did: 0.97 to 1.12 m). This caught a mistake of mine: the first version of HAM's way was up to 6.6 m wrong sideways between 1570 and 1574 s while its own calculation said 1.6 m. LEC's way, told nothing of the lines, agreed with them within 0.6 m between 2705.2 and 2708.4 s, and was 1.3 m off at 2709.2 s; it is told of them now. HAM is within 0.4 m of the lines from 1571 s on (1.1 m at 1570.4) and within 0.6 m of VER's wheels.
+**White lines without a lens and without a map** (`ghostgrid/street_lines.py`). The slope of a line beside the car depends only on how far away it is sideways and how high the camera is. Both lines, and the known width of the road, give the place across the road; the height of the camera must come out right (it did: 0.97 to 1.12 m). This caught a mistake of mine: the first version of HAM's way was up to 6.6 m wrong sideways between 1570 and 1574 s while its own calculation said 1.6 m. LEC's way, told nothing of the lines, agreed with them within 0.6 m between 2705.2 and 2708.4 s, and was 1.3 m off at 2709.2 s; it is told of them now. HAM is within 0.4 m of the lines from 1571 s on (1.1 m at 1570.4) and within 0.6 m of VER's wheels.
 
 **What this cannot do**
 - A followed way is only as good as its two ends. Its own uncertainty is a calculation and was too small in HAM's case; where no line, tyre or lamp confirms the place, expect 1 to 3 m.
@@ -187,7 +187,7 @@ The first films were hardly watchable: inaccurate, wrong cars, odd collisions, j
 
 | what was seen | what was behind it | what was done | before -> after |
 |---|---|---|---|
-| **jerky movements** | The picture map of Baku consists of pieces joined with sideways steps of up to 6 m. Every car made the same jump at the same spot, and the lap came out 6,136 m long | The pieces are laid along the timing feed's own smooth line (`f1ghost/street_unfold.py`). The 30 joints, 19 % of the lap, count as "place not known" | in the Baku scenes: braking and accelerating up to 341 -> 22-34 m/s²; sideways 478 -> 22-59 m/s²; turning 882 -> under 95 degrees/s; lap 5,947 m (feed 5,955, official 6,003) |
+| **jerky movements** | The picture map of Baku consists of pieces joined with sideways steps of up to 6 m. Every car made the same jump at the same spot, and the lap came out 6,136 m long | The pieces are laid along the timing feed's own smooth line (`ghostgrid/street_unfold.py`). The 30 joints, 19 % of the lap, count as "place not known" | in the Baku scenes: braking and accelerating up to 341 -> 22-34 m/s²; sideways 478 -> 22-59 m/s²; turning 882 -> under 95 degrees/s; lap 5,947 m (feed 5,955, official 6,003) |
 | **jerky**, second cause | The videos' clocks were allowed to step, by up to 0.24 s | A clock may only drift | 131 steps -> 0. Price: 1.60 instead of 1.57 m on distances held back for the test |
 | **inaccurate, wrong cars** | A car that no picture places was carried on with the last error it had. ALB was some 70 m from where it was, so a different car was in the picture | The feed's error repeats at the same place every lap; it is learned from the other laps and taken off. Distances between cars were read from all cars' pictures around the fifteen moments | place of a car hidden on purpose for 60 s: Baku 4.7 -> 2.2 m, Monaco 10.9 -> 2.2 m, Austria 3.6 -> 2.6 m (median) |
 | **weird collisions** | (1) GAS's clock jumped just before the pile-up, because a rule pushed apart cars that really did touch. (2) The two directions of one street share a barrier, and each had its own: OCO drove through a wall | (1) The rule leaves out cars that are turned or about to retire. (2) One shared barrier | cars inside each other at the restart 12-13 -> 8.1 car-seconds in film 12. 1.5 of these with both places known, mostly LAW and LIN, who did touch. In the rest one car is a spun one whose place nobody measured (see-through). GAS against NOR: +13, +3, 0 m at 4058, 4059, 4060 s, as in the video |
@@ -212,7 +212,7 @@ Found while checking the new films, and corrected in the tables of all three rac
 
 ### Baku's circuit
 
-The game has no Baku. The road is laid from our own map (`f1ghost/own_track.py`); the houses and trees are © OpenStreetMap contributors (ODbL), and OpenStreetMap's road runs 2.1 m from ours in the median (95 % within 6.1 m). **Only 23 % of the left and 31 % of the right walls are measured;** the rest continue between the measured ones. Houses have invented facades.
+The game has no Baku. The road is laid from our own map (`ghostgrid/own_track.py`); the houses and trees are © OpenStreetMap contributors (ODbL), and OpenStreetMap's road runs 2.1 m from ours in the median (95 % within 6.1 m). **Only 23 % of the left and 31 % of the right walls are measured;** the rest continue between the measured ones. Houses have invented facades.
 
 ### What to distrust when watching
 
@@ -248,7 +248,7 @@ scripts/ac_films.sh moment:azerbaijan_1_alb_crash ...                          #
 
 ### How the places get into the game
 
-tables -> `scripts/scene.py` (places in the circuit model's world, as before) -> `f1ghost/ac_film.py` writes a **replay file** (`.acreplay`) -> the game plays it, `ac_app/f1film.lua` films it.
+tables -> `scripts/scene.py` (places in the circuit model's world, as before) -> `ghostgrid/ac_film.py` writes a **replay file** (`.acreplay`) -> the game plays it, `ac_app/f1film.lua` films it.
 
 - **The game moves nothing.** There is no physics and no driver: a replay is a list of places. One picture of the film (50 a second) is one row of the replay, so the game does not interpolate either.
 - **Checked against the game's own word:** for every picture filmed the app writes down where the game has all 22 cars. Distance to our places:
@@ -563,7 +563,7 @@ and was believed. **So every excursion off the road was being deleted, in every 
 | the paint method believed where nothing confirmed it | alone, it must fit the map's path before and after; where both agree the map counts three times | Austria J 0.631 -> 0.653 on the same checks |
 | **the videos' clocks wander** | a slowly changing correction for each car, see below | far fewer cars in each other |
 
-**Two cars in one place, counted.** Bodies are 5.3 x 1.9 m; more than 0.3 m into each other counts. It needs no camera and works at every moment (`f1ghost/overlap.py`, in every `score.json`).
+**Two cars in one place, counted.** Bodies are 5.3 x 1.9 m; more than 0.3 m into each other counts. It needs no camera and works at every moment (`ghostgrid/overlap.py`, in every `score.json`).
 
 | | in each other before | after | longest case |
 |---|---|---|---|
@@ -574,7 +574,7 @@ What is left is marked: column `conflict` names the other car. One of the two pl
 
 **Why cars were in each other: the clocks.** Most overlaps were cars in line, not side by side, and the gap shrank with speed: 8 m at 28 m/s, 0.5 m at 54 m/s. That is a time error. All files have the same number of
 pictures at an even rate (read from their index), so the files are fine; the delay between car and file changes during the race. It wanders by 0.03 to 0.04 s (typical), up to 0.2 s, i.e. 2 to 10 m at speed.
-Until now each car had one constant. `f1ghost/street_clock.py` now lets it move slowly and weighs five witnesses: cars seeing cars, the feed's speed channel, the feed's positions, official lap times, and the
+Until now each car had one constant. `ghostgrid/street_clock.py` now lets it move slowly and weighs five witnesses: cars seeing cars, the feed's speed channel, the feed's positions, official lap times, and the
 idea itself: **cars in line cannot be nearer than a car's length.**
 
 | scatter along the road, on sightings the fit had not seen | constant clock | wandering clock |
@@ -606,9 +606,9 @@ Two different causes. **The start was a fault in the data. The kerb was not: the
 
 **The start.** Until now nothing had measured where HAM stood on the grid. The first pictures after t = 0 were bad (-50, -61, -64, -36 m), so the table began with the speed channel's guess, about 27 m too far
 back, and the first good picture pulled the car forward. That was the snap. Now the seconds before the start are measured as well: HAM stood at **-41.7 m**. The path along the road is now one curve
-through pictures and speed channel together (`f1ghost/street_steady.py`), and nobody moves before the lights go out: -41.7, -41.3 (0.5 s), -39.3 (1.0 s) ...
+through pictures and speed channel together (`ghostgrid/street_steady.py`), and nobody moves before the lights go out: -41.7, -41.3 (0.5 s), -39.3 (1.0 s) ...
 
-**The kerb.** To settle it I built a picture of the real road from above (`f1ghost/surface.py`, `scripts/surface.py`): 16 race laps, every picture laid flat on the road by the pose it was recognised with, in cells
+**The kerb.** To settle it I built a picture of the real road from above (`ghostgrid/surface.py`, `scripts/surface.py`): 16 race laps, every picture laid flat on the road by the pose it was recognised with, in cells
 of 5 cm. It shows white lines, kerbs, grid boxes, even tyre marks. HAM's lap 1 from the table, drawn on it, is `<films>/hamilton_lap1_on_the_real_road_monaco.png`:
 **at Ste Devote his right wheels run over the red and white kerb, as in the video.** What was wrong is the circuit model from the game, an amateur's copy of the 2020 street. Between the walls it is
 0.54 m wider than the real road (median; 10 % of the places more than 1.7 m), so a car at the right distance from the middle looked too far from the edge.
@@ -635,11 +635,11 @@ The white lines the tables imply lie on the painted lines of the road picture to
 **A wrong sentence in the Austria tables, corrected:** `lateral_offset_m` was described as "left of the middle between the white lines". It is left of the feed's own line of the lap, which is up to 6 m from the middle.
 For the place between the lines use `to_left_line_m` and `to_right_line_m`; these were right.
 
-**Cars without a camera of their own, seen by the car behind** (`f1ghost/street_seen.py`, basis `inferred`, camera `other_car`). In Monaco's lap 1 ANT has only a rear-facing camera, but HAM has ANT in view. Tested on cars whose
+**Cars without a camera of their own, seen by the car behind** (`ghostgrid/street_seen.py`, basis `inferred`, camera `other_car`). In Monaco's lap 1 ANT has only a rear-facing camera, but HAM has ANT in view. Tested on cars whose
 place is known, each taken away in turn (1,009 s, Monaco): **0.17 m sideways (median), 91 % within 0.5 m, never more than 3 m; along the road 0.8 m (95 %: 3.6 m)**. In Austria 0.21 m, 84 %, and along the road 1.4 m, there with 25 % beyond 3 m. These places never count in the judge's accuracy, only in the share placed.
 It adds 1,396 s of car-time in Monaco (GAS 718, SAI 346, ALB 125, ANT 90) and 367 s in Austria.
 
-**Distances between cars, seen by the car behind** (`f1ghost/street_pairs.py`). Your idea once more: where the tables have two cars in one place, look at the pair. A picture tells the distance to a car 10 m ahead to a few decimetres,
+**Distances between cars, seen by the car behind** (`ghostgrid/street_pairs.py`). Your idea once more: where the tables have two cars in one place, look at the pair. A picture tells the distance to a car 10 m ahead to a few decimetres,
 while the two cars' own places, each on its own clock, differ by a metre or more. Both cars are now moved a little along the road, never sideways, until the distances fit. Tried on distances it had not seen (every other 4 s left out):
 Austria 1.44 -> **1.25 m**, Monaco 1.03 -> **0.90 m**; with gaps of only 1 s, 0.95 and 0.72 m. The detector had looked at 40 s of every 500; it now also looks at every moment where two cars were in one place (`street.py pairs`).
 

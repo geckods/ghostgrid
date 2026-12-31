@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
 
-from f1ghost import circuits, fetch  # noqa: E402
+from ghostgrid import circuits, fetch  # noqa: E402
 
 FEED = ("sessions", "drivers", "laps", "session_result", "pit", "race_control")
 MARK = {True: "ok     ", False: "MISSING", None: "note   "}
@@ -38,7 +38,7 @@ def seconds(path):
 
 def feed(key, name="position"):
     """(share of the race, last time) with a usable position of the cars; for choosing ``rough_place``."""
-    from f1ghost.session import Session
+    from ghostgrid.session import Session
     s, last = Session(key), []
     for d in s.drivers:
         if cached(f"location?session_key={key}&driver_number={d['driver_number']}"):
@@ -114,7 +114,7 @@ def check(name):
     else:
         say(None, "paint method: not used here (needs white lines all round and the game's line map)")
     if f.get("scene"):
-        from f1ghost import scene
+        from ghostgrid import scene
         say(True if (scene.AC / "tracks" / f["scene"]["track"]).exists() else None, f"circuit model {f['scene']['track']} (only for the 3-D film)")
     return bad
 
@@ -125,8 +125,8 @@ def new(name, key, video):
         sys.exit(f"{p} is already there")
     for e in ("sessions", "drivers", "laps", "session_result", "race_control", "pit"):
         fetch.load(key, e)
-    from f1ghost.session import Session
-    from f1ghost.street_regimes import from_feed
+    from ghostgrid.session import Session
+    from ghostgrid.street_regimes import from_feed
     s, info = Session(key), fetch.session_info(key)
     cars, race = [d["name_acronym"] for d in s.drivers], info.get("session_type") == "Race"
     end = max(s.nominal_end(d["driver_number"]) for d in s.drivers) + 60
@@ -164,7 +164,7 @@ def choose(s, count=5, each=1):
 
 def camera(c, name, views, n=12):
     """Share of a lap's pictures (n looks) from the forward camera above the driver. Any other camera spoils the map."""
-    from f1ghost import view
+    from ghostgrid import view
     code, (a, b) = name[:3], c.lap(name[:3], int(name[3:]))
     t = [float(c.frame(code, a + (i + .5) / n * (b - a))) / c.fps for i in range(n)]
     return float(np.mean([views.kind(view.thumb(c.video / f"{code}.mp4", x)[0])[0] == "front" for x in t]))
@@ -172,8 +172,8 @@ def camera(c, name, views, n=12):
 
 def laps(name):
     """Looks at the laps of the session file; one that shows another camera is replaced by the nearest good one from the same fifth of the race."""
-    from f1ghost import view
-    from f1ghost.session import Session
+    from ghostgrid import view
+    from ghostgrid.session import Session
     p, c, views = circuits.SESSIONS / f"{name}.json", circuits.Circuit(name), view.default()
     f, own, good = json.loads(p.read_text()), list(c.laps), []
     pools = choose(Session(c.key), each=12)
@@ -208,5 +208,5 @@ if __name__ == "__main__":
     elif a.what == "laps":
         laps(a.name)
     else:
-        from f1ghost import start_lights
+        from ghostgrid import start_lights
         start_lights.run(circuits.Circuit(a.name))

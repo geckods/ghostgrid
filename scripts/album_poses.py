@@ -12,9 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
 
-from f1ghost import street_album as A  # noqa: E402
-from f1ghost import street_map  # noqa: E402
-from f1ghost.circuits import Circuit  # noqa: E402
+from ghostgrid import street_album as A  # noqa: E402
+from ghostgrid import street_map  # noqa: E402
+from ghostgrid.circuits import Circuit  # noqa: E402
 
 
 
@@ -22,7 +22,7 @@ def main():
     c, drawn, src, out = Circuit(sys.argv[1]), [Path(p) for p in sys.argv[2].split(",")], Path(sys.argv[3]), Path(sys.argv[4])
     out.mkdir(parents=True, exist_ok=True)
     road = street_map.frame(c.work)
-    with ProcessPoolExecutor(int(os.environ.get("F1GHOST_JOBS", 8))) as pool:
+    with ProcessPoolExecutor(int(os.environ.get("GHOSTGRID_JOBS", 8))) as pool:
         for p in sorted(src.glob("*.npz")):
             if p.stem == "pages" or sys.argv[5:] and p.stem not in sys.argv[5:]:
                 continue

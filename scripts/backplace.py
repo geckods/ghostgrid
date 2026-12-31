@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """Every picture of the cameras that look back against their map (backmap.py): backplace.py <session> <map folder> <folder for album_poses.py> <placed pictures[,...]> <car:from:to> ...
-F1GHOST_EVERY = frames between two pictures. Only the matching; album_poses.py makes places of it. Needs a graphics card."""
+GHOSTGRID_EVERY = frames between two pictures. Only the matching; album_poses.py makes places of it. Needs a graphics card."""
 import os
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-os.environ.setdefault("F1GHOST_POINTS", "1400")
+os.environ.setdefault("GHOSTGRID_POINTS", "1400")
 
 import numpy as np  # noqa: E402
 
 from backmap import placed  # noqa: E402
-from f1ghost import street_album as A  # noqa: E402
-from f1ghost import street_backmap as B  # noqa: E402
-from f1ghost import street_drawn as D  # noqa: E402
-from f1ghost import street_flat as F  # noqa: E402
-from f1ghost import visual  # noqa: E402
-from f1ghost.circuits import Circuit  # noqa: E402
+from ghostgrid import street_album as A  # noqa: E402
+from ghostgrid import street_backmap as B  # noqa: E402
+from ghostgrid import street_drawn as D  # noqa: E402
+from ghostgrid import street_flat as F  # noqa: E402
+from ghostgrid import visual  # noqa: E402
+from ghostgrid.circuits import Circuit  # noqa: E402
 
 
 def points(c, code, f, step, eye, name):
@@ -27,7 +27,7 @@ def points(c, code, f, step, eye, name):
         if len(z["frames"]) == len(f) and (z["frames"] == f).all():
             return z["xy"], z["des"], z["score"]
     out = []
-    for P in D.blocks(visual.pictures(c.video / f"{code}.mp4", int(f[0]), len(f), step, card=os.environ.get("F1GHOST_DECODE", "card") == "card"), 64):
+    for P in D.blocks(visual.pictures(c.video / f"{code}.mp4", int(f[0]), len(f), step, card=os.environ.get("GHOSTGRID_DECODE", "card") == "card"), 64):
         out.append([v.cpu().numpy().astype(q) for v, q in zip(eye.look(np.array(P)), (np.uint16, np.float16, np.float16))])
     v = [np.concatenate(x) for x in zip(*out)]
     name.parent.mkdir(parents=True, exist_ok=True)
@@ -37,7 +37,7 @@ def points(c, code, f, step, eye, name):
 
 def ahead():
     """``backplace.py <session> points <car:from:to> ...``: only reads the pictures."""
-    c, eyes, step = Circuit(sys.argv[1]), {}, int(os.environ.get("F1GHOST_EVERY", 20))
+    c, eyes, step = Circuit(sys.argv[1]), {}, int(os.environ.get("GHOSTGRID_EVERY", 20))
     for job in sys.argv[3:]:
         code, a, b = job.split(":")
         T, lens = time.time(), F.lens_of(c.name, code)
@@ -58,7 +58,7 @@ def main():
         return ahead()
     c, out, T0 = Circuit(sys.argv[1]), Path(sys.argv[3]), time.time()
     out.mkdir(parents=True, exist_ok=True)
-    q, step = B.BackMap(c, [], c.work.parent / sys.argv[2]), int(os.environ.get("F1GHOST_EVERY", 20))
+    q, step = B.BackMap(c, [], c.work.parent / sys.argv[2]), int(os.environ.get("GHOSTGRID_EVERY", 20))
     ground = F.Ground(c, 1)
     near, usual, eyes, album = F.rough(c, ground.road), D.line(c, ground.road), {}, B.album(q, ground)
     rows, mounts = placed(sys.argv[4].split(","))

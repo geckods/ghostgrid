@@ -17,7 +17,7 @@ N = 1024                          # points per picture
 BATCH = 16
 NEARBY = (0.0, -8.0, 9.0, -20.0, 21.0, -34.0, 35.0)              # m: where else to look when the car was recognised just before ...
 ANYWHERE = (0.0, -25.0, 25.0, -12.0, 12.0, -40.0, 40.0, -55.0, 55.0)     # ... and when not
-REFS = tuple(json.loads(os.environ.get("F1GHOST_REFS", "[-3.0, 4.0]")))            # m: map pictures compared with, relative to where the car should be
+REFS = tuple(json.loads(os.environ.get("GHOSTGRID_REFS", "[-3.0, 4.0]")))            # m: map pictures compared with, relative to where the car should be
 
 
 class PictureMap:

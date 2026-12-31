@@ -14,7 +14,7 @@ from pathlib import Path
 for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(name, "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import channels as ch, cross, multi_merge, multi_plot, ortho, refine_map  # noqa: E402
+from ghostgrid import channels as ch, cross, multi_merge, multi_plot, ortho, refine_map  # noqa: E402
 
 CARS = ("NOR", "VER", "HAD", "ANT", "BOR")
 CLEAN = 32

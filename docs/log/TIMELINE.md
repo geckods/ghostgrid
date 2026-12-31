@@ -1,4 +1,4 @@
-# f1ghost: replay a real Grand Prix as a position timeline
+# ghostgrid: replay a real Grand Prix as a position timeline
 
 Takes a finished race from [OpenF1](https://openf1.org), reconstructs where every car was on the
 track, checks the result against the official lap times, and draws it.
@@ -31,7 +31,7 @@ python3 scripts/street.py pairs <name> --dataset dataset/<name>_2026_street   # 
 python3 scripts/surface.py <name>                                             # the road from above, 5 cm cells: lines and kerbs as an independent check, and for the film
 ```
 
-If the lap of the new map comes out longer than the feed's, or all cars jump at the same places, the map is broken into pieces (Azerbaijan was): `python3 -c "from f1ghost import circuits, street_unfold; street_unfold.run(circuits.Circuit('<name>'))"` lays the pieces along the feed's line, the joints become gaps.
+If the lap of the new map comes out longer than the feed's, or all cars jump at the same places, the map is broken into pieces (Azerbaijan was): `python3 -c "from ghostgrid import circuits, street_unfold; street_unfold.run(circuits.Circuit('<name>'))"` lays the pieces along the feed's line, the joints become gaps.
 
 **Single moments of a race**, real video and Assetto Corsa side by side ([data/moments.json](../../data/moments.json): car, seconds, what, why, source; add a line to add a film):
 
@@ -51,7 +51,7 @@ Needs Python 3.10+, numpy, scipy, matplotlib and `ffmpeg` (tested: Python 3.10.1
 scipy 1.8.0, matplotlib 3.5.1). No API key.
 
 ```sh
-export F1GHOST_DATA=/path/to/data             # default: work/ in the repository; ~300 MB
+export GHOSTGRID_DATA=/path/to/data             # default: work/ in the repository; ~300 MB
 python3 scripts/run.py all                    # fetch centerline timeline verify render
 python3 scripts/ac_align.py                   # optional, needs Assetto Corsa installed
 python3 scripts/lateral_evidence.py           # tests behind LATERAL.md; downloads small public files
@@ -68,7 +68,7 @@ run; the VSC shading in the race trace and the animated lap are chosen for it).
 Fetching is one request at a time, 2.1 s apart, cached on disk under the request's name and never
 repeated.
 
-## Outputs (under `$F1GHOST_DATA`, nothing large in the repo)
+## Outputs (under `$GHOSTGRID_DATA`, nothing large in the repo)
 
 | Path | Contents |
 |---|---|
@@ -130,7 +130,7 @@ to the right on the straight) is distinct. Do not use this data for overtaking l
 
 ## Acceptance test
 
-Tolerance, written into `f1ghost/verify.py` before the first run: **per driver, median error
+Tolerance, written into `ghostgrid/verify.py` before the first run: **per driver, median error
 ≤ 0.5 % and maximum ≤ 2 %.**
 
 **Result: 0 of 22 drivers pass. FAIL.** 1289 of 1342 official laps compared; median 0.055 s
@@ -215,7 +215,7 @@ It checks one point per lap. Two further checks, also printed by `verify`:
 
 ## Code
 
-`f1ghost/`: `fetch`, `session`, `centerline`, `timeline`, `pipeline`, `verify`, `render`,
+`ghostgrid/`: `fetch`, `session`, `centerline`, `timeline`, `pipeline`, `verify`, `render`,
 `transform`, `ac_files`, `lateral`, `battle`, `line_map`, `onboard*`. Tests cover the transform fit, projection, centreline outlier rejection, distance
 interpolation, gap handling and the start/finish wrap. They do not cover `fetch`, `render` or the
 verify report.
