@@ -6,19 +6,90 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 31, 04:50, **pass 17, running: the camera that looks back as a source of its own** (his question: *"can we ask claude to make rear camera a free source in the next pass, so that we can increase both coverage and quality?"*). His seven reports on the films are finished (twelfth pass; answers in the next section).
+Written Dec 31, 07:40, **pass 17, finished: the camera that looks back as a source of its own** (next section). His seven reports on the films were finished in the twelfth pass.
 
-- **Works so far, backward camera:** a picture is compared with a *drawing* of the road and its walls as that camera would see them (`f1ghost/street_drawn.py`, reference made from forward laps: `street_walls.py`), nothing from another camera of the same car is needed. Placed pictures then serve as an *album* for other laps (`street_album.py`). Checked: along the road the places fit the timing data to about 0.03 s in every quarter of every stretch in Azerbaijan; sideways 0.15 m (12 sightings) and in Monaco 0.26 m, 0.18 m where the sighting is a good one (259 sightings).
-- **First tables with it (Azerbaijan, about 21 % of its backward pictures placed):** measured 41.8 -> 42.2 %, J 0.4592 -> 0.4612, placed 65.5 -> 66.1 %.
-- **Running:** a picture map of backward laps held by those places (`street_backmap.py`, `scripts/backmap.py`), then every backward picture placed in it (`scripts/backplace.py`, `scripts/album_poses.py`, `scripts/rear_poses.py`, `scripts/street_bank.py`).
+- **Result:** measured share Azerbaijan 41.9 -> 45.3 %, Monaco 60.9 -> 63.9 %, Austria 90.0 -> 91.2 %; J 0.4592 -> 0.4831, 0.6818 -> 0.7100, 0.6899 -> 0.7010; accuracy unchanged.
+- **Open from this pass:** cars in each other in Monaco, 8.0 -> 38.7 s, mostly followers a metre too close in slow corners. The backward picture shows the follower: its distance would settle this.
+- **Open, seen while checking film 07 (older than this pass):** at 757 to 760 s in Austria HAM is 5 to 8 m too far back beside VER, about 0.08 s; the real picture has HAM ahead on the left at 757 s, the game picture shows HAM almost a second later. Both are forward cameras; cause not looked for yet.
 - **A bug that cost two hours, do not repeat:** `zip(pictures, range(n))` takes one picture more than it gives; everything after the first block of a stretch was one step late.
 
-- **To look at:** `/home/hermes/tmp/f1-lapview/moment_01_…mp4` to `moment_15_…mp4`. New in this pass: 05 to 14. Unchanged: 01 to 04 and 15. `lap1_austria.mp4` and `side_by_side_austria_NOR.mp4` are new too, because turn 3 jerked there as well.
-- **Banked:** `dataset/monaco_2026_street/` (J 0.6818, placed 85.7 %), `dataset/austria_2026_street/` (J 0.6899, placed 94.4 %), `dataset/azerbaijan_2026_street/` (J 0.4592, placed 65.5 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
+- **To look at:** `/home/hermes/tmp/f1-lapview/moment_01_…mp4` to `moment_15_…mp4`. Filmed again in pass 17 with the new tables: 01, 05, 07, 09, 14, 15 (in 05, 14 and 15 nothing visible changed); the others still show the tables of the twelfth pass. `lap1_austria.mp4` and `side_by_side_austria_NOR.mp4` are new too, because turn 3 jerked there as well.
+- **Banked:** `dataset/monaco_2026_street/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_street/` (J 0.7010, placed 95.6 %), `dataset/azerbaijan_2026_street/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`f1ghost/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
-- **If work goes on, in this order:** (0) what the user finds when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) white lines (`f1ghost/street_lines.py`) as a place across the road for every camera that looks back, whole race: they need no map and no lens; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
+- **If work goes on, in this order:** (0) what the user finds when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
 - **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); the backward camera in a drawing, or flat on the road, as the whole method (a fifth of the pictures, or none); learning the clocks again in Azerbaijan and Austria; denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
+
+## The camera that looks back, as a source of its own
+
+Asked: *"can we ask claude to make rear camera a free source in the next pass, so that we can increase both coverage and quality?"*
+
+**Yes. Coverage went up in all three races, accuracy stayed as it was, and the score rose because of the coverage.** A backward picture now gets its place from a picture map of its own, without any place from another camera of the same car at that moment.
+
+| | Azerbaijan | Monaco | Austria |
+|---|---|---|---|
+| J | 0.4592 -> **0.4831** | 0.6818 -> **0.7100** | 0.6899 -> **0.7010** |
+| measured | 41.9 -> **45.3 %** | 60.9 -> **63.9 %** | 90.0 -> **91.2 %** |
+| inferred | 23.6 -> 24.1 % | 4.6 -> 4.4 % | 4.1 -> 4.1 % |
+| gap | 34.5 -> **30.6 %** | 34.6 -> **31.7 %** (23.6 of it: cars parked during the red flag) | 6.0 -> **4.7 %** |
+| checks | 4,137 -> 4,329 | 12,779 -> 13,864 | 22,132 -> 22,553 |
+| their median error | 0.276 -> 0.277 m | 0.205 -> 0.210 m | 0.253 -> 0.253 m |
+| farther off than 1 m | 13.0 -> 13.2 % | 7.6 -> 7.3 % | 10.8 -> 10.7 % |
+
+The cars that gain most, measured share of the whole race: Azerbaijan PIA 23.9 -> 42.2 %, RUS 37.6 -> 46.9, OCO 40.2 -> 48.8, LAW 40.4 -> 47.7; Monaco GAS 28.9 -> 47.1, SAI 42.9 -> 54.6, HAD 45.9 -> 55.7; Austria LEC 83.9 -> 92.7, RUS 87.5 -> 93.4.
+
+J = share of car-time placed x share of checks within half a metre. "Before" = the tables as they were at the start of this pass. The checks are cars seen by the car behind.
+
+**Why it is not more.** The backward stretches are 6,200 s of car-time in Azerbaijan, 7,200 s in Monaco and 3,200 s in Austria: 3 to 5 % of each race. About 94 % of their pictures are placed. In Baku a fifth
+of the lap lies in the 30 joints of the forward map, where no camera gets a place; that is most of what is still missing there, and the backward camera cannot repair it.
+
+### How good are the new places?
+
+| test | Azerbaijan | Monaco | Austria |
+|---|---|---|---|
+| pictures placed | 94 % (COL: 2 % of 35 s, unknown why) | 83 to 95 % (ANT, with the field close behind hiding the walls: 40 to 81 %) | 93 % |
+| sideways, against cars that follow, median | 0.41 m (187 sightings, only ten encounters: says little) | **0.27 m** (1,217) | **0.35 m** (691) |
+| the same if one simply assumed the usual line | 0.41 m | 0.35 m | 0.48 m |
+| the same at 6 to 22 m, straight ahead | 0.26 m | **0.23 m**, 86 % within half a metre | **0.30 m**, 79 % |
+| scatter about the usual line, backward / forward cameras | 0.36 / 0.38 m | 0.36 / 0.27 m | 0.39 / 0.44 m |
+| along the road, against cars that follow, middle / scatter | +0.2 / 2.0 m | -0.1 / 1.2 m | -0.1 / 2.1 m |
+
+(Judged on pictures 0.4 s apart. The tables use pictures 0.2 s apart, solved the same way: with 0.4 s a quarter of the samples only count as inferred.) In the tables: `camera` = `rear`, 0.3 m added to the stated error. Points of the forward map drawn into backward pictures lie on the walls and barriers they belong to (looked at in four pictures).
+
+### How it works
+
+1. **A first few places.** The backward picture is compared with a *drawing* of road and walls as that camera would see them, made from forward laps (`street_walls.py`, `street_drawn.py`). With a second look (`street_album.py`) it places a fifth of the pictures in Baku and about half in Monaco; in Austria none, there are no walls.
+2. **A picture map of backward laps** (`street_backmap.py`, `scripts/backmap.py`), started from the rough place of the timing data, the forward cameras' height and tilt, and held by the places of step 1. The lens is solved with it: 1,088 to 1,104 px for most cars, 887 px for Alpine in Monaco, 973 to 992 px for PIA and HAM in Austria.
+3. **Every backward picture placed in it** (`scripts/backplace.py` on the card, `scripts/album_poses.py` on the processor): usually 600 to 900 points agree.
+4. **The map laid on the forward map** (`street_settle.py`, `scripts/settle.py`). Inside, the backward map is good to a decimetre or two; as a whole it lay up to 2.5 m beside the forward one, differently from place to place. The correction at a place is the middle of what *the other cars'* backward places differ from the forward cars' usual line there. Sideways error in Monaco 0.43 -> 0.27 m, in Austria 0.42 -> 0.35 m, by sightings that had no part in it.
+5. `scripts/rear_poses.py`, `scripts/street_bank.py`.
+
+**What to know about step 4.** It uses the assumption that cars drive the same line on average whichever way their camera looks. A car's own places never enter its own correction, so what it did differently from the others is measured. What *all* backward cars did differently from the forward cars at one place would be lost.
+
+### What did not work
+
+- **Laying the picture flat on the road seen from above:** Baku's asphalt shows nothing to hold on to (likeness 0.08).
+- **The drawing's places as reference for step 4:** they made the sightings worse (0.33 -> 0.41 to 0.50 m); its walls are approximations, off by some decimetres for a whole wall.
+- **The walls of both maps against each other** (the first attempt's way): clear on both sides at 16 % of Baku's lap only, and left and right then disagree by 0.9 m.
+- **Along the road, the timing feed or the turning-in at corners as reference:** they agree with the drawn places only weakly (correlation 0.2 and 0.0 to 0.5). So Baku and Monaco use the drawn places along the road, and Austria one constant (1.4 m, learned from the cars following LEC; the others' error went from 1.55 to 0.15 m).
+- **Learning the videos' clocks again** with the new places: worse than the existing clocks in Azerbaijan (J 0.4794 against 0.4836, before the denser pictures) and Austria (0.6997 against 0.7015), so those stay. In Monaco GAS had no clock of its own before; there the new ones are better (0.7100 against 0.7046).
+
+### What to distrust
+
+- **Along the road the new places are less sure than sideways:** up to 0.8 m off for a whole car (ALB +0.8, SAI +0.7, GAS -0.6 m, by the cars behind), more for single pictures.
+- **Cars in each other, Monaco: 8.0 -> 38.7 s** (Austria 14.5 -> 17.2, Azerbaijan 23.5 -> 24.6). This got worse and is not solved. Mostly it is one car close behind another in slow corners, drawn about a metre too close: HUL behind ALB and LIN (12 s), RUS behind NOR (6 s), cars behind GAS and SAI (6 s). HUL's side-pod camera seems to put HUL 0.8 m too far ahead (42 sightings, too few to change its number). The column `conflict` marks all of them. Leaving the backward places out of the clocks did not help.
+- **LAW at 700 s in Baku:** the car behind saw LAW 3 to 4 m farther right than its own picture says; at 702.4 s the two agree to 0.25 m. ALB was just leaving a corner, where 5 degrees of heading are 3 m at that distance, but which of the two is wrong is not proven.
+- **Not used yet:** the backward picture shows the car behind. Its distance would settle exactly these conflicts.
+
+### Commands
+
+```
+python scripts/backmap.py <name> backmap <laps> <drawn folders>          # graphics card: the map
+F1GHOST_EVERY=10 python scripts/backplace.py <name> backmap <back> <drawn folders,comma> <car:from:to> ...      # graphics card
+python scripts/album_poses.py <name> <drawn folders,comma> <back> <poses>
+python scripts/settle.py <name> <poses> <settled> <drawn folders ...>
+python scripts/rear_poses.py <name> <settled> && python scripts/street_bank.py <name> '[[-5,99999]]'           # without the brackets the clocks are learned again
+```
 
 <!-- moments -->
 ## Fifteen moments, filmed in both worlds
