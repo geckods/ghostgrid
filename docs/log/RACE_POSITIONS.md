@@ -49,12 +49,12 @@ Public film `<films>/public/lap1_austria_broadcast.mp4`, 90 s, 50 pictures a sec
 | 14 | 76.8 | main straight, turn 1 | 9 |
 | 15 | 82.0 | exit of turn 1 | 11 to 67 |
 
-**The check it gives.** 842 sightings of cars, matched between feed and render: our cars pass 0.04 s after the real ones (median; quarter points 0.00 and 0.12 s) and 0.07 to 0.3 m beside them, by shot. This is not independent: the same cars helped to place the cameras, so read it as "nothing contradicts". In the last 2 s ANT and LEC (their second lap by then) are about 0.2 s late.
+**The check it gives.** 842 sightings of cars, matched between feed and render: our cars pass 0.04 s after the real ones (median; quarter points 0.00 and 0.12 s) and 0.07 to 0.3 m beside them, by shot. This is not independent: the same cars helped to place the cameras, so read it as "nothing contradicts". All 14 cuts fall on the feed's own picture (compared picture by picture; in the first version of the film the first cut came one picture late). In the last 2 s ANT and LEC (their second lap by then) are 0.2 to 0.3 s late: 12 to 18 m at their speed there; LEC comes into the picture after the pan 0.3 s after the real one.
 
 **Faults**
 - In the blur of the fast pans (11.5 to 12.2 s, 18 to 18.6 s, 32 to 33.6 s, 52.5 to 54.6 s, 84 to 85.3 s) nothing of the circuit can be recognised. There the aim follows the cars of our tables, so these moments prove nothing about the cars' places.
 - The feed's first 0.4 s of the first shot were not solved; the camera stands still there.
-- Where the game has a wire fence, barrier or tyre wall right in front of the lens, that piece is left out (shots 2, 4, 12, 14; names in the file). It is then missing in the whole shot, also further away.
+- Where the game has a wire fence, barrier or tyre wall right in front of the lens, that piece is left out (shots 2, 4, 12, 14, 15; names in the file). It is then missing in the whole shot, also further away.
 - The game's circuit is older: kerbs, painted run-off, bridges and boards differ, and so do trees and light.
 - The game draws no bent lines; the lenses bend them by 1 to 6 % (the cable camera about 11 %). The zoom is the best compromise, up to about 30 px off at the edge.
 - Cars are a 2015 model in team colours. No blur, no crowd noise, no tower, no names. A small box shows the lap and our clock where the feed shows its lap.

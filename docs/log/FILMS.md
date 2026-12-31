@@ -1,4 +1,4 @@
-# Films of passes 18 and 19: what each was made from
+# Films of passes 18 to 20: what each was made from
 
 The films are not in the repository. Written by `scripts/film_list.py`; checksums are in `films.json` beside the films.
 
@@ -6,8 +6,9 @@ The films are not in the repository. Written by `scripts/film_list.py`; checksum
 
 | film | what | tables | tables from commit | filmed with commit | broadcast pictures | s |
 |---|---|---|---|---|---|---|
-| lap1_austria.mp4 | lap 1 | dataset/austria_2026_race_pointmap | e8f6346 | e05adcc | no | 92.5 |
-| lap1_austria_trackside.mp4 | lap 1, from the circuit's own trackside cameras | dataset/austria_2026_race_pointmap | e8f6346 | 4ab2f81 | no | 91.5 |
+| lap1_austria.mp4 | lap 1 | dataset/austria_2026_race_pointmap | e79b2e3 | f57ee4e | no | 92.5 |
+| lap1_austria_broadcast.mp4 | lap 1, on the cameras of the official broadcast | dataset/austria_2026_race_pointmap | e79b2e3 | 86a32e5 | no | 90.0 |
+| lap1_austria_trackside.mp4 | lap 1, from the circuit's own trackside cameras | dataset/austria_2026_race_pointmap | e79b2e3 | f57ee4e | no | 91.5 |
 | lap1_azerbaijan.mp4 | lap 1 | dataset/azerbaijan_2026_race_pointmap | bc8c94e | e05adcc | no | 135.1 |
 | lap1_monaco.mp4 | lap 1 | dataset/monaco_2026_race_pointmap | 785d1f8 | e05adcc | no | 131.3 |
 | moment_01_monaco_ver_start.mp4 | VER, second on the grid, does not get away; the whole field goes past | dataset/monaco_2026_race_pointmap | 785d1f8 | e05adcc | no | 23.0 |
@@ -31,6 +32,8 @@ The lap films got their credit line afterwards (`credit` in `scripts/demo_films.
 
 `lap1_austria_trackside.mp4` is from pass 19 (`scripts/demo_films.sh feed:austria`, cut list `web/feed_austria.json`). It says "ghostgrid" in its credit line; the films of pass 18 carry the project's former name.
 
+`lap1_austria_broadcast.mp4` is from pass 20 (`scripts/demo_films.sh broadcast:austria`, cameras `web/broadcast_austria.json`). The two other lap films of Austria were made again in the same pass, because the tables had LEC in front of HAM at turn 6. The five Austrian moments (06 to 10) and the reel were not: cars moved there by at most 5.6 m, for 1 to 4 s.
+
 ## Comparison set: private, with broadcast pictures
 
 | film | what | tables | tables from commit | filmed with commit | broadcast pictures | s |
@@ -53,6 +56,9 @@ The lap films got their credit line afterwards (`credit` in `scripts/demo_films.
 | moment_14_azerbaijan_pia_lockup.mp4 | PIA, third, locks up at turn 1 defending from HAD and ends in the escape road | dataset/azerbaijan_2026_race_pointmap | bc8c94e | 750f4a7 | yes | 32.0 |
 | moment_15_azerbaijan_bot_crash.mp4 | BOT goes straight into the barrier at turn 15 on the last lap | dataset/azerbaijan_2026_race_pointmap | bc8c94e | 750f4a7 | yes | 26.0 |
 | side_by_side_austria_NOR.mp4 | lap 1 | dataset/austria_2026_race_pointmap | e8f6346 | 750f4a7 | yes | 80.0 |
+| side_by_side_austria_broadcast.mp4 | lap 1: the official feed on the left, `lap1_austria_broadcast.mp4` on the right | dataset/austria_2026_race_pointmap | e79b2e3 | 86a32e5 | yes | 90.0 |
 | side_by_side_monaco_HAM.mp4 | lap 1 | dataset/monaco_2026_race_pointmap | 785d1f8 | 750f4a7 | yes | 80.0 |
 
 Older than this code, so not made from it: lap1_austria_before.mp4, lap1_austria_threejs.mp4, lap1_monaco_before.mp4, lap1_monaco_threejs.mp4, side_by_side_austria_NOR_before.mp4, side_by_side_austria_NOR_threejs.mp4, side_by_side_monaco_HAM_before.mp4, side_by_side_monaco_HAM_threejs.mp4
+
+`lap1_austria.mp4` and `side_by_side_austria_NOR.mp4` of this private set still show the tables from before pass 20, with LEC in front of HAM at turn 6.
