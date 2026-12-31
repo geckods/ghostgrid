@@ -15,7 +15,20 @@ LEAST = .15                         # m
 ROLL = .1                           # m: usual error of the distance driven in one step of 0.1 s ...
 ANCHOR = 4.0                        # m: error of a place of the feed (3.7 a second, neighbours share theirs)
 LATE = .08                          # s: ... and of the speed channel's clock, which matters when braking
+HELD, JUMP = .6, 2.0                # s, m/s: a speed repeated for so long that then changes by so much at once was not read, only repeated
 STEP = 25.0                         # m: spacing of the places where the length of the map's line is compared with the distance driven
+
+
+def frozen(t, v, throttle):
+    """Readings that only repeat an old one. When telemetry drops out the feed goes on sending the last speed with new times (LEC, lap 1 in Austria: 186 km/h for 2 s of
+    braking from 186 to 141, then 141 for 3 s). To be told from a car that really keeps its speed: it lasts, and ends with a jump. Flat out at the top end of a straight
+    and behind the pit limiter a car does keep its speed until it brakes."""
+    e = np.r_[0, np.flatnonzero(np.diff(v)) + 1, len(v)]
+    out = np.zeros(len(v), bool)
+    for i, j in zip(e, e[1:-1]):
+        if j - i > 1 and t[j] - t[i] >= HELD and abs(v[j] - v[i]) > JUMP and v[i] > 25 and not (v[i] > 69 and np.median(throttle[i:j]) >= 95):
+            out[i + 1:j] = True
+    return out
 
 
 def channel(key, number, dies=None):
@@ -24,8 +37,9 @@ def channel(key, number, dies=None):
     r = fetch.get(f"car_data?session_key={key}&driver_number={number}")
     t, v = np.array([epoch(a["date"]) for a in r]) - Session(key).t0, np.array([a["speed"] for a in r], float) / 3.6
     o = np.argsort(t, kind="stable")
-    t, v = t[o], v[o]
-    k = np.r_[True, np.diff(t) > .01]
+    k = np.r_[True, np.diff(t[o]) > .01]
+    t, v, full = t[o][k], v[o][k], np.array([a.get("throttle") or 0 for a in r], float)[o][k]
+    k = ~frozen(t, v, full)                             # what is left out here is a silence like any other
     t, v = t[k], v[k]
     if dies:
         q = np.array(dies, float) + [.35, 0]            # on the feed's clock, which is that much behind the pictures
@@ -110,9 +124,12 @@ def path(A, feed, late, line, length, rough, rounds=6, error=None, anchors=None,
     v = np.interp(m + late, *feed)
     a = np.gradient(np.interp(t + late, *feed), t)
     go = v / RATE * np.interp(rough(m) % length, *line, period=length)
-    known = np.interp(m + late, feed[0], np.r_[np.diff(feed[0]), 0]) < 1.5
+    i = np.clip(np.searchsorted(feed[0], m + late) - 1, 0, len(feed[0]) - 2)
+    wait, jump = np.diff(feed[0])[i], np.abs(np.diff(feed[1]))[i]
+    known = wait < 1.5
     w = 1 / (ROLL ** 2 + (np.abs(a[1:] + a[:-1]) / 2 * LATE / RATE) ** 2)
-    w = np.where(known, w, 1.0)                        # the feed is silent: 1 m a step
+    w = np.where(wait > HELD, 1 / (1 / w + (jump / 2 / RATE) ** 2), w)      # a short silence: the speed was somewhere between the two readings
+    w = np.where(known, w, np.minimum(w, 1.0))         # a long one: 1 m a step
     for a, b in free:
         k = (m > a) & (m < b)
         w[k], go[k] = 1.0, 0.0

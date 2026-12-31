@@ -93,6 +93,34 @@ class Steady(unittest.TestCase):
         self.assertLess(np.median(np.abs(e)), .3)
 
 
+class Frozen(unittest.TestCase):
+    """The feed repeats an old speed with new times when telemetry drops out: LEC beside HAM in turn 6 of the first lap in Austria."""
+    def test_a_repeated_reading_is_told_from_a_kept_speed(self):
+        from ghostgrid import street_steady as Y
+        t = np.arange(10) * .3
+        braking = np.array([64, 62, 52, 52, 52, 52, 52, 39, 38, 38.])
+        self.assertEqual(np.flatnonzero(Y.frozen(t, braking, 0 * t)).tolist(), [3, 4, 5, 6])
+        self.assertFalse(Y.frozen(t, np.array([84, 85, 86, 86, 86, 86, 86, 75, 60, 50.]), 0 * t + 100).any())      # flat out, then the brakes
+        self.assertFalse(Y.frozen(t, np.array([30, 22, 22, 22, 22, 22, 22, 26, 30, 34.]), 0 * t + 40).any())        # behind the pit limiter
+        self.assertFalse(Y.frozen(t, np.array([64, 62, 60, 60, 60, 60, 60, 59, 58, 57.]), 0 * t + 50).any())        # ends without a jump
+
+    def test_the_pictures_win_over_a_frozen_speed(self):
+        from ghostgrid import street_steady as Y
+        rng, T = np.random.default_rng(3), np.arange(0, 20, .01)
+        v = np.interp(T, [0, 6, 8, 11, 14, 20], [64, 64, 40, 38, 55, 60])
+        s = np.cumsum(v) * .01
+        t = np.arange(0, 20, .27)
+        q = np.interp(t, T, v)
+        q[(t > 6.6) & (t < 9)] = np.interp(6.6, T, v)      # held, then a jump of some 15 m/s
+        k = ~Y.frozen(t, q, 0 * t)
+        self.assertLess(k.sum(), len(k))
+        at = np.arange(.1, 19.8, .2)
+        A = np.column_stack([at, np.interp(at, T, s) + rng.normal(0, .5, len(at))])
+        far = [np.abs(x - np.interp(g, T, s)).max() for g, x in (Y.path(A, (t[w], q[w]), 0.0, (np.array([0, 9e3]), np.ones(2)), 9e3, lambda m: 0 * m) for w in (k | True, k))]
+        self.assertGreater(far[0], 5)
+        self.assertLess(far[1], 1.6)
+
+
 class OffTheRoad(unittest.TestCase):
     def test_run_off_is_not_thrown_away(self):
         """The road's surface is only known on the road: a car ten metres beside it may seem half a metre too high, one on the road may not."""
