@@ -187,8 +187,9 @@ def rough(circuit, code, f, rows, near, road):
     return t, near(code, t), np.interp(t, old[:, 0], off) if len(old) else 0 * t
 
 
-def way(t, f, s0, res, road, least=25, share=.4, slow=3.0):
-    """Rows as in ``street_drawn.stretch`` (17 = pages that agree) of the poses ``res`` that lie on one way."""
+def way(t, f, s0, res, road, least=25, share=.4, slow=3.0, sure=None):
+    """Rows as in ``street_drawn.stretch`` (17 = pages that agree) of the poses ``res`` that lie on one way. ``sure`` = (points, share):
+    with so many points that agree a picture stands by itself."""
     L = road.length
 
     def told(i):
@@ -196,6 +197,8 @@ def way(t, f, s0, res, road, least=25, share=.4, slow=3.0):
         return i, (s[0] - s0[i] + L / 2) % L - L / 2, d[0], res[i][2]
     keep = [told(i) for i in sorted(res) if res[i][2] >= least and res[i][2] > share * res[i][3]]
     on, out = {int(keep[i][0]) for i in follow(t, s0, keep, slow=slow)}, []
+    if sure:
+        on |= {i for i, x in res.items() if x[2] >= sure[0] and x[2] > sure[1] * x[3]}
     for i in range(len(f)):
         x = res.get(i)
         out.append(np.r_[t[i], f[i], x[1], x[0].ravel(), x[2], x[3], s0[i], x[6], x[4], x[5][:3]] if i in on else

@@ -168,7 +168,7 @@ def album(q, ground):
     import torch
 
     from . import street_album
-    z = np.load(q.work / "pages.npz")
+    z = dict(np.load(q.work / "pages.npz"))                                       # all at once: an npz reads an array anew every time it is asked
     A = street_album.Album(ground)
     for i, name in enumerate(z["name"]):
         good = np.isfinite(z["xyz"][i][:, 0]) & (z["sc"][i] > 0)
@@ -194,7 +194,7 @@ def flat(q, ground, n, z, most=22.0, batch=32):
     lap = np.flatnonzero([str(x).startswith(n + "/") for x in z["name"]])
     frame = np.array([int(str(z["name"][i]).rsplit("_", 1)[1]) for i in lap])
     lap, frame = lap[np.argsort(frame)], np.sort(frame)
-    s, L = lens(q, n[:3]), len(ground.D)
+    s, L = lens(q, n[:3]), ground.side.shape[1]
     mask = torch.from_numpy(street_flat.covered(s)).cuda()
     out, far = (torch.full((ground.n, L), v, device="cuda") for v in (float("nan"), 1e9))
     want = {int(f): i for f, i in zip(frame, lap)}
