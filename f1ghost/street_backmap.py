@@ -5,9 +5,11 @@ are compared: each piece is a map of its own."""
 from types import SimpleNamespace
 
 import numpy as np
+from scipy.spatial.transform import Rotation, Slerp
 
 from . import street_flat, street_map, street_patch, street_sfm, street_unfold, visual
 
+USUAL_MOUNT = (.005, .005, 1.10)                  # tilt, roll, height of the camera where nothing is known about it
 ROWS = 624                                        # of a 1280 x 720 picture; below is the car itself
 N = 1400
 
@@ -77,12 +79,20 @@ def begin(q, ground, usual, mounts, placed, log=print):
             sp = q.road.project(near[:, 2:5])[0]
             sr = np.interp(near[:, 1], frames, np.unwrap(s, period=q.L))
             s = s + np.interp(frames, near[:, 1], np.clip((sp - sr + q.L / 2) % q.L - q.L / 2, -8, 8))
-        m = mounts[n[:3]]
+        m = mounts.get(n[:3], USUAL_MOUNT)
         p = np.column_stack([s % q.L, usual(s), 0 * s, *(np.full(len(s), v) for v in m[:3])])
         R, C = ground.pose(torch.from_numpy(p).cuda())
         R, C = R.double().cpu().numpy(), C.double().cpu().numpy() + ground.origin
         for i, x in enumerate(names):
             r = at.get(int(frames[i]))
+            if r is None:                               # between two placed pictures at most .3 s apart
+                j = int(np.searchsorted(rows[:, 1], frames[i])) if len(rows) else 0
+                if 0 < j < len(rows) and rows[j, 1] - rows[j - 1, 1] <= 15:
+                    a, b = rows[j - 1], rows[j]
+                    w = (frames[i] - a[1]) / (b[1] - a[1])
+                    r = a.copy()
+                    r[2:5] = a[2:5] * (1 - w) + b[2:5] * w
+                    r[5:14] = Slerp([0, 1], Rotation.from_matrix([a[5:14].reshape(3, 3), b[5:14].reshape(3, 3)]))(w).as_matrix().ravel()
             if r is None:
                 q.start[x], q.near[x] = (R[i], C[i]), q.trust[:3]
             else:

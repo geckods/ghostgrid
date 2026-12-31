@@ -29,9 +29,10 @@ def main():
                 continue
             T, z = time.time(), np.load(p)
             z = {k: z[k] for k in z.files}
-            rows = [np.load(f / p.name)["rows"] for f in drawn if (f / p.name).exists()]
+            rows = [np.load(x)["rows"] for f in drawn for x in sorted(f.glob(p.stem[:3] + "_?????.npz"))]        # all of this car: a constant step beyond them
             old = np.vstack([r[r[:, 14] >= 40] for r in rows]) if rows else np.zeros((0, 27))
             old = old[np.argsort(old[:, 0])]
+            old = old[(old[:, 0] >= z["t"][0] - 5) & (old[:, 0] <= z["t"][-1] + 5)]
             off, limit = 0 * z["t"], LIMIT.get(sys.argv[1], 8.0)
             if len(old):                                                           # how far the rough place is off, from the pictures the drawing placed
                 o = (road.project(old[:, 2:5])[0] - np.interp(old[:, 0], z["t"], z["s0"]) + road.length / 2) % road.length - road.length / 2

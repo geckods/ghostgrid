@@ -34,7 +34,7 @@ def main():
         if not np.isfinite(m[0]):
             print(code, int(a), int(b), "nothing recognised", flush=True)
             continue
-        r = D.stretch(c, code, a, b, finders[lens], near, m[0], usual, m[1], m[2], reach, step=int(os.environ.get("F1GHOST_EVERY", 20)), keep_points=(out.parent / "points" / f"{name.stem}_20.npz", 20))
+        r = D.stretch(c, code, a, b, finders[lens], near, m[0], usual, m[1], m[2], reach, step=int(os.environ.get("F1GHOST_EVERY", 20)), keep_points=(out.parent / "points" / f"{name.stem}_20.npz", 20) if int(os.environ.get("F1GHOST_EVERY", 20)) % 20 == 0 else None)
         np.savez(name, rows=r, mounting=m, lens=lens)
         k = r[:, 14] > 0
         print(code, int(a), int(b), json.dumps(dict(mounting=np.round(m, 4).tolist(), placed=round(float(k.mean()), 3), points=np.percentile(r[k, 14], [10, 50, 90]).tolist() if k.any() else None,

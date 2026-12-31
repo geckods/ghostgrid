@@ -35,22 +35,41 @@ def points(c, code, f, step, eye, name):
     return v
 
 
+def ahead():
+    """``backplace.py <session> points <car:from:to> ...``: only reads the pictures."""
+    c, eyes, step = Circuit(sys.argv[1]), {}, int(os.environ.get("F1GHOST_EVERY", 20))
+    for job in sys.argv[3:]:
+        code, a, b = job.split(":")
+        T, lens = time.time(), F.lens_of(c.name, code)
+        if lens not in eyes:
+            eyes[lens] = B.Eye(lens)
+        f = frames(c, code, float(a), float(b), step)
+        points(c, code, f, step, eyes[lens], c.work.parent / "points720" / f"{code}_{int(float(a)):05d}_{step}.npz")
+        print(code, a, b, len(f), "pictures", round(time.time() - T), "s", flush=True)
+
+
+def frames(c, code, a, b, step):
+    first, last = (int(c.frame(code, t - float(c.late(code, t)))) for t in (a, b))
+    return np.arange(first + -first % 40, last + 1, step)
+
+
 def main():
+    if sys.argv[2] == "points":
+        return ahead()
     c, out, T0 = Circuit(sys.argv[1]), Path(sys.argv[3]), time.time()
     out.mkdir(parents=True, exist_ok=True)
     q, step = B.BackMap(c, [], c.work.parent / sys.argv[2]), int(os.environ.get("F1GHOST_EVERY", 20))
     ground = F.Ground(c, 1)
     near, usual, eyes, album = F.rough(c, ground.road), D.line(c, ground.road), {}, B.album(q, ground)
     rows, mounts = placed(sys.argv[4].split(","))
-    all_ = np.median(list(mounts.values()), 0)
+    all_ = np.median(list(mounts.values()), 0) if mounts else B.USUAL_MOUNT
     print(len(album.pages), "pages", round(time.time() - T0), "s", flush=True)
     for job in sys.argv[5:]:
         code, a, b = job.split(":")
         T, lens, name = time.time(), F.lens_of(c.name, code), f"{code}_{int(float(a)):05d}"
         if (out / f"{name}.npz").exists():
             continue
-        first, last = (int(c.frame(code, t - float(c.late(code, t)))) for t in (float(a), float(b)))
-        f = np.arange(first + -first % 40, last + 1, step)
+        f = frames(c, code, float(a), float(b), step)
         if lens not in eyes:
             eyes[lens] = B.Eye(lens)
         v = points(c, code, f, step, eyes[lens], c.work.parent / "points720" / f"{name}_{step}.npz")
