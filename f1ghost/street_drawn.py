@@ -316,7 +316,14 @@ def stretch(circuit, code, a, b, finder, near, tilt, usual, roll=0.0, high=1.11,
     first += -first % step
     dense = keep_points[1] if keep_points else step
     times, count, kept = step // dense, (last - first) // step + 1, []
-    G, road, L = pictures(circuit.video / f"{code}.mp4", first, count * times, dense), finder.draw.G.road, finder.draw.G.length
+    ready = None
+    if keep_points and keep_points[0].exists():                                    # the points were read before (``scripts/points.py``): no pictures needed
+        z = np.load(keep_points[0])
+        if z["frames"][0] == first and z["frames"][-1] >= first + (count - 1) * step:
+            n = (count - 1) * times + 1
+            ready = z["xy"][:n], z["des"][:n], z["score"][:n]
+    G = pictures(circuit.video / f"{code}.mp4", first, count * times, dense) if ready is None else range(len(ready[0]))
+    road, L = finder.draw.G.road, finder.draw.G.length
     out, done, before = [], first, None
 
     def ask(seen, which, q):
@@ -344,8 +351,11 @@ def stretch(circuit, code, a, b, finder, near, tilt, usual, roll=0.0, high=1.11,
             t = t + circuit.late(code, t)
             s0, g = near(code, t), np.arange(n)
             import torch
-            seen = finder.look(P)
-            if keep_points:
+            if ready is not None:
+                seen = tuple(torch.from_numpy(v[P].astype(q)).cuda() for v, q in zip(ready, (np.float32, np.float16, np.float32)))
+            else:
+                seen = finder.look(P)
+            if keep_points and ready is None:
                 kept.append((done - n * step + np.arange(len(P)) * dense, *(v.cpu().numpy().astype(q) for v, q in zip(seen, (np.uint16, np.float16, np.float16)))))
             seen = tuple(v[::times] for v in seen)
             base = lambda w, off, d, yaw: np.column_stack([s0[w] + off, d, yaw, np.full(len(w), tilt), np.full(len(w), roll), np.full(len(w), high)])  # noqa: E731
@@ -385,7 +395,7 @@ def stretch(circuit, code, a, b, finder, near, tilt, usual, roll=0.0, high=1.11,
                 else:
                     out.append(np.r_[t[i], f[i], x[1], x[0].ravel(), x[2].sum(), x[3], s0[i], (x[2] & x[6]).sum(), x[4], x[5][:3]])
     out = np.array(out)
-    if keep_points and len(out):
+    if keep_points and ready is None and len(out):
         k = [np.concatenate(v) for v in zip(*kept)]
         on = k[0] <= out[-1, 1]
         keep_points[0].parent.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """The second look of the cameras that look back: album.py <session> <folder of drawn.py> <out folder> [CAR_00000 ...] -> <out>/<CAR>_<from>.npz (needs a graphics card)
-All placed pictures of the first folder are the album; every stretch (or the named ones) is then placed from it. F1GHOST_EVERY = frames between two pictures."""
-import json
+This only finds what the pictures have in common; album_poses.py makes places of it. All placed pictures of the first folder are the album; every stretch (or the named ones) is then placed from it. F1GHOST_EVERY = frames between two pictures."""
 import os
 import sys
 import time
@@ -39,18 +38,19 @@ def main():
         if len(r):
             album.add(finders[lens], p.stem.split("_")[0], tuple(x[k] for x in v), r)
         print(p.stem, len(f), "pictures,", len(r), "for the album,", round(time.time() - T), "s", flush=True)
-    album.ready()
+    album.ready().save(out / "pages")                                             # pages.npz
     for name in sys.argv[4:] or data:
         if (out / f"{name}.npz").exists() or name not in data:
             continue
         T = time.time()
         rows, m, lens = data[name]
+        code = name.split("_")[0]
         f, v = seen(name)
-        r = A.stretch(c, name.split("_")[0], f, rows, v, m, album, finders[lens], near, usual)
-        np.savez(out / f"{name}.npz", rows=r, mounting=m, lens=lens)
-        k = r[:, 14] > 0
-        print(name, json.dumps(dict(drawn=round(float((rows[:, 14] > 0).mean()), 3), placed=round(float(k.mean()), 3), points=np.percentile(r[k, 14], [10, 50, 90]).tolist() if k.any() else None,
-                                    seconds=round(time.time() - T))), flush=True)
+        t, s0, off = A.rough(c, code, f, rows, near, ground.road)
+        z = A.matches(album, finders[lens], code, t, s0 + off, usual(s0 + off), v, m)
+        if z is not None:
+            np.savez(out / f"{name}.npz", t=t, f=f, s0=s0, lens=lens, mounting=m, table=album.table, **z)
+            print(name, len(f), "pictures,", len(np.unique(z["picture"])), "with pages,", round(time.time() - T), "s", flush=True)
 
 
 if __name__ == "__main__":
