@@ -35,6 +35,8 @@ The repository was made ready to be read by others. Nothing was published: no re
 
 **Not decided here:** the licence; whether the tables are published; whether the public history is this one or starts afresh.
 
+**To know before choosing a licence:** OpenF1, whose positions, speeds and lap times are in the tables, is under CC BY-NC-SA 4.0 (non-commercial, share alike). The places across the road are read from F1 TV pictures, and `LATERAL.md` quotes the terms of that service, which forbid data mining. SuperPoint's weights are for non-commercial research.
+
 **To know before publishing films:** they show cars and scenery of Assetto Corsa and, in Monaco, a circuit by a community author, both with adverts of real companies on the walls. Baku's town needs the credit to OpenStreetMap, which the films carry.
 
 ## The camera that looks back, as a source of its own

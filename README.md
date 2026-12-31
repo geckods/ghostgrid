@@ -99,10 +99,10 @@ The game moves nothing: a replay is a list of places. Against our tables the car
 
 ## Sources and credits
 
-- Timing data: [OpenF1](https://openf1.org).
+- Timing data: [OpenF1](https://openf1.org), an unofficial project under CC BY-NC-SA 4.0. The tables use its positions, speeds and lap times.
 - Buildings, trees and coast in the Baku model: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. A film that shows them has to say so.
-- Outlines of circuits: [MultiViewer](https://multiviewer.app); racing-line study: [TUMFTM racetrack database](https://github.com/TUMFTM/racetrack-database); aerial picture for one test: basemap.at.
-- Networks, not included: SuperPoint (its published weights are for **non-commercial research only**), [LightGlue](https://github.com/cvg/LightGlue), Faster R-CNN of torchvision.
+- Outlines of circuits: [MultiViewer](https://multiviewer.app); racing-line study: [TUMFTM racetrack database](https://github.com/TUMFTM/racetrack-database) (LGPL 3.0); aerial picture for one test: basemap.at.
+- Networks, not included: SuperPoint (its [published weights](https://github.com/magicleap/SuperPointPretrainedNetwork) are for **non-commercial research only**), [LightGlue](https://github.com/cvg/LightGlue) (Apache 2.0), Faster R-CNN of torchvision.
 - Assetto Corsa is a product of Kunos Simulazioni. No file of the game or of a circuit made for it is in this repository.
 
 This is an unofficial project. It is not associated in any way with the Formula 1 companies, the FIA, any team or driver, or Kunos Simulazioni.
