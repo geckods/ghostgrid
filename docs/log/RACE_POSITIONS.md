@@ -6,14 +6,14 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** (next section). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); the tables are the ones of pass 17.
+Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** ("The camera that looks back" below). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); the tables are the ones of pass 17.
 
 - **Result:** measured share Azerbaijan 41.9 -> 45.3 %, Monaco 60.9 -> 63.9 %, Austria 90.0 -> 91.2 %; J 0.4592 -> 0.4831, 0.6818 -> 0.7100, 0.6899 -> 0.7010; accuracy unchanged.
 - **Open from this pass:** cars in each other in Monaco, 8.0 -> 38.7 s, mostly followers a metre too close in slow corners. The backward picture shows the follower: its distance would settle this.
 - **Open, seen while checking film 07 (older than this pass):** at 757 to 760 s in Austria HAM is 5 to 8 m too far back beside VER, about 0.08 s; the real picture has HAM ahead on the left at 757 s, the game picture shows HAM almost a second later. Both are forward cameras; cause not looked for yet.
 - **A bug that cost two hours, do not repeat:** `zip(pictures, range(n))` takes one picture more than it gives; everything after the first block of a stretch was one step late.
 
-- **To look at:** two sets, both filmed in pass 18 from the tables of pass 17 (nothing in the tables changed since). `films.md` in each folder names the tables' commit and the code's commit for every film.
+- **To look at:** two sets, both filmed in pass 18 from the tables of pass 17 (nothing in the tables changed since). [FILMS.md](FILMS.md) names the tables' commit and the code's commit for every film.
   - *Comparison, private:* `<films>/`: fifteen moments and two whole laps beside the real video, lap 1 of Austria and Monaco. They hold broadcast pictures. Files ending in `_before` or `_threejs` are older.
   - *Public:* `<films>/public/`: the same fifteen moments from high behind the car with the driver's view inset, lap 1 of all three races, a short reel. No broadcast picture; Monaco and Baku on the drawn road.
 - **Banked:** `dataset/monaco_2026_street/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_street/` (J 0.7010, placed 95.6 %), `dataset/azerbaijan_2026_street/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
@@ -34,6 +34,10 @@ The repository was made ready to be read by others. Nothing was published: no re
 - `scripts/film_list.py` writes for each film which tables (commit) and which code it was made from.
 
 **Checked:** every version of every text file in the history (567, tables left out) searched for keys, passwords, tokens, addresses of streams and internal hosts: none. No picture, video or game file was ever committed. Old versions do contain folder names of the machine the work was done on.
+
+**Films:** 19 public ones and 19 for comparison. In all of them the game had every car within 3.1 mm of the tables. Looked at by eye: four pictures of each moment, twelve to sixteen of the lap films. What the public films cannot show: BOT's impact in film 15 and the last metre of STR's and LEC's crashes (02, 03); the place is not measured there and the car is drawn see-through. HAM is still 5 to 8 m too far back at the start of film 07.
+
+**Size:** 72 MB of files, nearly all tables; the history packs to 626 MB, because every version of the compressed tables is in it.
 
 **Not decided here:** the licence; whether the tables are published; whether the public history is this one or starts afresh.
 

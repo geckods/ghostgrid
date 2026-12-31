@@ -28,7 +28,7 @@ for p in sorted(folder.glob("*.mp4")):
         continue
     race = next((r for r in CIRCUIT if f"_{r}" in p.stem), None)
     if race is None:
-        out.append(dict(film=p.name, races=list(CIRCUIT)))
+        out.append(dict(film=p.name, races=list(CIRCUIT), what='cut from the other films in this folder'))
     else:
         m = moments[int(p.stem.split("_")[1]) - 1] if p.stem.startswith("moment_") else None
         out.append(dict(film=p.name, race=race, **(dict(car=m["car"], t_s=m["t_s"], what=m["what"]) if m else dict(what="lap 1")), **data[race], circuit=CIRCUIT[race], road=ROAD[race]))
