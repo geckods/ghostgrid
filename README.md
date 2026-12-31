@@ -110,4 +110,18 @@ F1, FORMULA 1 and related marks are trade marks of Formula One Licensing B.V. No
 
 ## Licence
 
-None has been chosen yet. Until there is one, all rights are reserved.
+The code is **MIT** — see [LICENSE](LICENSE).
+
+The tables in `dataset/` ship with it, with one exception that is not ours to license: the parts taken from the
+timing data belong to [OpenF1](https://openf1.org), which is CC BY-NC-SA 4.0 — attribution, **non-commercial**,
+share-alike. That covers the clock (`t_s`), `lap`, the speeds and anything read off race control such as
+`situation`. What this project measures itself is MIT: `lateral_offset_m`, `heading_rad`, `s_m`, `dist_m`,
+`to_left_wall_m`, `to_right_wall_m`, `to_left_line_m`, `to_right_line_m`, `basis`, `sigma_m`, `gap_reason`,
+`camera`, `points`, `conflict`, `nearest_car`, `nearest_along_m`.
+
+Where the positions come from: they were measured from F1 TV onboard pictures. F1 TV's terms restrict data
+mining, so anyone using the tables commercially should take their own view of that; no picture or video of
+the broadcast is in this repository or was ever committed to it.
+
+The networks this project uses but does not ship are named above; SuperPoint's published weights are for
+non-commercial research only.
