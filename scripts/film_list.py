@@ -21,8 +21,11 @@ for race in CIRCUIT:
     commit = git("log", "-1", "--format=%H", code, "--", d).decode().strip()
     tree = git("rev-parse", f"{code}:{d}").decode().strip()
     data[race] = dict(tables=d, tables_commit=commit, tables_tree=tree)
-out = []
+since, old, out = float(git("log", "-1", "--format=%ct", code)), [], []
 for p in sorted(folder.glob("*.mp4")):
+    if p.stat().st_mtime < since:                        # made before this code: not from it
+        old.append(p.name)
+        continue
     race = next((r for r in CIRCUIT if f"_{r}" in p.stem), None)
     if race is None:
         out.append(dict(film=p.name, races=list(CIRCUIT)))
@@ -34,6 +37,6 @@ for p in sorted(folder.glob("*.mp4")):
     out[-1].update(code_commit=code, broadcast_pictures=broadcast or kind == "comparison" and race in ("monaco", "azerbaijan") and "in the road surface", seconds=round(float(length), 1),
                    made=time.strftime("%Y-%m-%d %H:%M", time.localtime(p.stat().st_mtime)), sha256=hashlib.sha256(p.read_bytes()).hexdigest())
 (folder / "films.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
-rows = [f"| {q['film']} | {q.get('what', '')} | {q.get('tables', 'see the single films')} | {q.get('tables_commit', '')[:7]} | {q['code_commit'][:7]} | {q['broadcast_pictures'] or 'no'} | {q['seconds']} |" for q in out]
-(folder / "films.md").write_text("| film | what | tables | tables from commit | filmed with commit | broadcast pictures | s |\n|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n")
-print(len(out), "films")
+rows = [f"| {q['film']} | {q.get('what', '')} | {q.get('tables', 'see the single films')} | {q.get('tables_commit', '')[:7]} | {q['code_commit'][:7]} | {dict([(True, 'yes'), (False, 'no')]).get(q['broadcast_pictures'], q['broadcast_pictures'])} | {q['seconds']} |" for q in out]
+(folder / "films.md").write_text("| film | what | tables | tables from commit | filmed with commit | broadcast pictures | s |\n|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n" + (f"\nOlder than this code, so not made from it: {', '.join(old)}\n" if old else ""))
+print(len(out), "films,", len(old), "older ones left out")
