@@ -44,6 +44,8 @@ if f["placed_by"] == "transform":                          # the model fits the 
     k, R, off = q["scale"], np.array(q["rotation"]), np.array(q["translation"])
     place = lambda s, d: k * track.point_at(np.asarray(s) % track.length, d) @ R.T + off  # noqa: E731
     lap = track.length
+    place = scene.Rounded(place, lap)
+    print("the feed's line without its corners: moved by %.2f m at most, its sideways direction turned by %.1f degrees at most" % (place.moved.max(), np.degrees(place.turned.max())), flush=True)
 models = [kn5.load(T / f) for f in files] if files and (not only or {"track", "cars", "game", "moments"} & set(only)) else []
 
 
@@ -108,15 +110,9 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
                 r = np.abs(np.gradient(tie["along"], tie["grid"])) + np.abs(np.gradient(tie["side"], tie["grid"]))
                 bad = scene.maximum_filter1d((~tie["used"] & (r > .2)).astype(float), 7, mode="wrap")
                 image[np.interp(np.arange(len(image)) * float(z["cell"]), tie["grid"], bad) > .5] = 0
-                ease = scene.Eased(road, on)                   # one smooth way from the map to the game's road: for the surface and for the cars
-                print("map laid on the game's road: off the point-by-point tie by %.2f m (median), 95 %% %.2f, most %.2f" % (np.median(ease.moved), np.percentile(ease.moved, 95), ease.moved.max()), flush=True)
-                on = lambda s, d: ease(*ease.smooth(s, d))  # noqa: E731
             level = scene.surface(image, float(z["cell"]), float(z["half"]), road, walls, on, high, ground, out)
             ground = scene.Laid(level, ground)
             scene.under(models, level)
-            if f["placed_by"] == "transform":
-                back = lambda s, d, h=None: ease.smooth(*street_tie.undo(tie, s, d, h))  # noqa: E731
-                place, height, lap = ease, high, road.length
         if getattr(place, "beyond", None):
             place.beyond.clear()
         if not only or "track" in only:

@@ -50,7 +50,7 @@ def line(picture, left):
             ok = np.abs(P[:, 1] - P[i, 1] - m * (P[:, 0] - P[i, 0])) < 2
             if best is None or ok.sum() > best.sum():
                 best = ok
-    if best is None or best.sum() < 10:
+    if best is None or best.sum() < 7:
         return None
     return *np.polyfit(P[best, 0], P[best, 1], 1), int(best.sum())
 

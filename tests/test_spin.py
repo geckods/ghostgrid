@@ -99,6 +99,23 @@ class Smooth(unittest.TestCase):
         self.assertLess(jerk(b), .1 * jerk(a))
         np.testing.assert_allclose(b, place(s, 0 * s) + 8 * (place(s, 0 * s) / -200.0), atol=.6)
 
+    def test_a_line_in_pieces_is_driven_without_jolts(self):
+        way = np.r_[np.linspace(0, 1, 160, endpoint=False), 1] * 2 * np.pi          # a circle of 40 m drawn in straight pieces of 1.6 m
+        P = 40 * np.column_stack([np.cos(way), np.sin(way)])
+        lap = np.hypot(*np.diff(P, axis=0).T).sum()
+
+        def place(s, d):
+            u = np.asarray(s, float) % lap / lap * 160
+            i, f = np.minimum(u.astype(int), 159), (u % 1)[:, None]
+            e = P[i + 1] - P[i]
+            e /= np.hypot(*e.T)[:, None]
+            return P[i] * (1 - f) + P[i + 1] * f + np.asarray(d)[:, None] * np.column_stack([-e[:, 1], e[:, 0]])
+        r, s = scene.Rounded(place, lap), np.arange(0, 2 * lap, .5)
+        jerk = lambda p: np.abs(np.diff(p, 3, axis=0)).max()  # noqa: E731
+        self.assertLess(jerk(r(s, 0 * s + 5)), .05 * jerk(place(s, 0 * s + 5)))
+        self.assertLess(r.moved.max(), .1)
+        np.testing.assert_allclose(np.hypot(*r(s, 0 * s + 5).T), 35, atol=.15)
+
     def test_joint_of_a_single_map(self):
         text = (Path(__file__).resolve().parents[1] / "sessions" / "monaco.json").read_text()
         import json

@@ -516,6 +516,7 @@ def wheels(circuit, road, own, seen, log=print):
     import csv
     from scipy.optimize import least_squares
     from .sightings import REAR
+    down = np.radians(seen.get("down", 20))                                   # how far the watcher's camera looks down
     f, cx, cy, _ = street.LENSES[circuit.top.get(seen["car"], 0)]
     with open(circuit.work.parent / "street" / f"{seen['car']}.csv") as g:
         T = np.array([[float(r[k]) for k in ("t_s", "dist_m", "lateral_offset_m", "heading_rad")] for r in csv.DictReader(g) if seen["marks"][0][0] - 1 < float(r["t_s"]) < seen["marks"][-1][0] + 1 and r["basis"] != "gap"])
@@ -532,11 +533,12 @@ def wheels(circuit, road, own, seen, log=print):
             e, l, res = np.array([np.cos(v[2]), np.sin(v[2])]), np.array([-np.sin(v[2]), np.cos(v[2])]), []
             z = np.array([np.cos(look) * np.cos(v[3]), np.sin(look) * np.cos(v[3]), -np.sin(v[3])])
             r = np.array([np.sin(look), -np.cos(look), 0])
-            for along, side, x, y_ in tyres:
-                w = np.vstack([r, np.cross(z, r), z]) @ np.r_[v[:2] + e * ((TYRES[0] if along > 0 else 0) - REAR) + l * side * TYRES[1] - me, TYRES[2] - street_sfm.HEIGHT]
+            for along, side, x, y_, *point in tyres:
+                up, out_ = point or (TYRES[2], TYRES[1])                              # the top of the tyre, or a point given by its height and distance from the middle of the car
+                w = np.vstack([r, np.cross(z, r), z]) @ np.r_[v[:2] + e * ((TYRES[0] if along > 0 else 0) - REAR) + l * side * out_ - me, up - street_sfm.HEIGHT]
                 res += [(f * w[0] / max(w[2], .3) + cx - x) / 8, (f * w[1] / max(w[2], .3) + cy - y_) / 8]
-            return np.r_[res, (v[3] - np.radians(20)) / np.radians(1.5), (v[2] - h) / .06]
-        x = least_squares(off, [*a, h, np.radians(20)], loss="soft_l1")
+            return np.r_[res, (v[3] - down) / np.radians(1.5), (v[2] - h) / .06]
+        x = least_squares(off, [*a, h, down], loss="soft_l1")
         log("%.1f: seen by %s, %.1f m from its own chain, heading %.0f degrees off, camera %.1f down, %.1f px" % (t, seen["car"], np.hypot(*(x.x[:2] - a)), np.degrees(x.x[2] - h), np.degrees(x.x[3]), 8 * np.sqrt(np.mean(off(x.x)[:-2] ** 2))), flush=True)
         out.append((t, x.x[0], x.x[1]))
     return out

@@ -6,7 +6,7 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 31, night, end of the twelfth pass: **his reports on the fifteen films** (05, 08, 10, 11, 12, 13, 14 and turn 3 of Austria). Each one was traced to its cause; the answers stand in "His reports on the fifteen films" in the next section. @RUNNING@
+Written Dec 31, night, end of the twelfth pass: **his reports on the fifteen films** (05, 08, 10, 11, 12, 13, 14 and turn 3 of Austria). Each one was traced to its cause; the answers stand in "His reports on the fifteen films" in the next section. Finished, nothing is running.
 
 - **To look at:** `/home/hermes/tmp/f1-lapview/moment_01_…mp4` to `moment_15_…mp4`. New in this pass: 05 to 14. Unchanged: 01 to 04 and 15. `lap1_austria.mp4` and `side_by_side_austria_NOR.mp4` are older than the cure for the jerks in turn 3 and still have them.
 - **Banked:** `dataset/monaco_2026_street/` (J 0.6818, placed 85.7 %), `dataset/austria_2026_street/` (@AUSTRIA@), `dataset/azerbaijan_2026_street/` (J 0.4592, placed 65.5 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.

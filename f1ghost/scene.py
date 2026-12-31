@@ -219,6 +219,35 @@ class Eased:
         return (self._on(s, self.at) + np.broadcast_to(np.asarray(d, float), np.shape(s))[:, None] * self._on(s, self.left)) * [1, -1]
 
 
+class Rounded:
+    """``place(s, d)`` along a line drawn in pieces, without its corners. The timing feed's line is a chain of straight pieces, and at each corner its sideways direction jumps (up to 6 degrees in Austria's
+    hairpins): a car 5 m beside it jumps by half a metre. Here line and direction change gradually (``line``, ``side``: m). The smoothing keeps bends as they are (third order: a plain one would cut the
+    hairpins short): the line moves by 0.03 m at most, the direction turns by 3.3 degrees at most."""
+
+    def __init__(self, place, lap, line=5.0, side=8.0, step=.5):
+        n = int(round(lap / step))
+        self.lap, self.s = lap, np.arange(n) * lap / n
+        p = place(self.s, 0 * self.s)
+        q = place(self.s, 0 * self.s + 1) - p
+        turn = np.unwrap(np.arctan2(q[:, 1], q[:, 0]))
+        self.round = 2 * np.pi * np.round((turn[-1] - turn[0]) / 2 / np.pi)
+        even = self.round * np.arange(n) / n
+        g = lambda v, m: gaussian_filter1d(v, m * n / lap, axis=0, mode="wrap")  # noqa: E731
+
+        def smooth(v, m):
+            a = g(v, m)
+            b = g(a, m)
+            return 3 * a - 3 * b + g(b, m)
+        self.p, self.turn, self.unit = smooth(p, line), smooth(turn - even, side) + even, np.hypot(*q.T).mean()
+        self.moved, self.turned = np.hypot(*(self.p - p).T), np.abs(self.turn - turn)
+
+    def __call__(self, s, d):
+        s = np.asarray(s, float) % self.lap
+        d = np.broadcast_to(np.asarray(d, float), s.shape)
+        h = np.interp(s, np.r_[self.s, self.lap], np.r_[self.turn, self.turn[0] + self.round])
+        return np.column_stack([np.interp(s, self.s, self.p[:, k], period=self.lap) for k in range(2)]) + (d * self.unit)[:, None] * np.column_stack([np.cos(h), np.sin(h)])
+
+
 def _usual(folder, codes, lap, step=10.0, until=400.0, to_line=None):
     """Function of the place along: sideways place of the middle car there, from the first laps of all cars."""
     S, D = [], []
