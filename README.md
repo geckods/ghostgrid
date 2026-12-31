@@ -110,14 +110,19 @@ F1, FORMULA 1 and related marks are trade marks of Formula One Licensing B.V. No
 
 ## Licence
 
-The code is **MIT** — see [LICENSE](LICENSE).
+**The whole repository — code, tables and documentation — is [CC BY-NC-SA 4.0](LICENSE):** attribution,
+non-commercial, share-alike. Read it, run it, change it, publish what you make with it, as long as you credit
+it, do not sell it, and license your version the same way. That is already the licence the timing data
+carried, so one licence now covers everything here.
 
-The tables in `dataset/` ship with it, with one exception that is not ours to license: the parts taken from the
-timing data belong to [OpenF1](https://openf1.org), which is CC BY-NC-SA 4.0 — attribution, **non-commercial**,
-share-alike. That covers the clock (`t_s`), `lap`, the speeds and anything read off race control such as
-`situation`. What this project measures itself is MIT: `lateral_offset_m`, `heading_rad`, `s_m`, `dist_m`,
-`to_left_wall_m`, `to_right_wall_m`, `to_left_line_m`, `to_right_line_m`, `basis`, `sigma_m`, `gap_reason`,
-`camera`, `points`, `conflict`, `nearest_car`, `nearest_along_m`.
+Please credit: this project, and for the fields taken from the timing data — the clock (`t_s`), `lap`, the
+speeds and anything read off race control such as `situation` — [OpenF1](https://openf1.org). Everything else
+in the tables, namely `lateral_offset_m`, `heading_rad`, `s_m`, `dist_m`, `to_left_wall_m`, `to_right_wall_m`,
+`to_left_line_m`, `to_right_line_m`, `basis`, `sigma_m`, `gap_reason`, `camera`, `points`, `conflict`,
+`nearest_car`, `nearest_along_m`, was measured by this project.
+
+Creative Commons advises against its licences for software, having no patent grant; it was chosen here so that
+code and data carry the same terms.
 
 Where the positions come from: they were measured from F1 TV onboard pictures. F1 TV's terms restrict data
 mining, so anyone using the tables commercially should take their own view of that; no picture or video of
