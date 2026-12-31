@@ -63,7 +63,8 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
         height, ground = place.height, place
         if "game" in only:
             from f1ghost import ac_film
-            edge = own_track.limits(place, tables, c.codes, np.load(c.work.parent / "street" / "walls.npz"))
+            edge = own_track.limits(place, tables, c.codes, np.load(c.work.parent / "street" / "walls.npz"),
+                                    drove=[(m["car"], *m["t_s"]) for m in json.loads((Path(__file__).resolve().parents[1] / "data" / "moments.json").read_text())["moments"] if m["race"] == name])
             print("walls measured: left %.0f %%, right %.0f %% of the lap" % (100 * edge[3].mean(), 100 * edge[4].mean()), flush=True)
             z = np.load(c.work.parent / "surface" / "surface.npz")
             from f1ghost import street_unfold

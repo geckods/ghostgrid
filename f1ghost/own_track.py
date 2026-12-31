@@ -53,16 +53,26 @@ class Own:
         return self.level[i] + self.up[i] * np.clip(d, -10, 10)
 
 
-def limits(own, tables, codes, walls, step=2.0):
-    """(s, left, right, measured left, measured right): walls all round. Unmeasured: between the measured ones, and at least 1.4 m beside every car's middle."""
+def limits(own, tables, codes, walls, step=2.0, drove=()):
+    """(s, left, right, measured left, measured right): walls all round. Unmeasured: between the measured ones, and at least 1.4 m beside every car's middle.
+    ``drove``: (car, from, to) s in which a single car was off the usual road (the filmed moments): no wall where it was measured, 4 m beside it."""
     import csv
     import lzma
     L = own.road.length
     n = int(L / step)
     hi, lo = np.full(n, 3.0), np.full(n, -3.0)
+    off = {1: np.zeros(n), -1: np.zeros(n)}
     for c in codes:
         with lzma.open(Path(tables) / f"{c}.csv.xz", "rt") as f:
-            q = np.array([(float(r["s_m"]), float(r["lateral_offset_m"])) for r in csv.DictReader(f) if r["basis"] == "measured" and r["situation"] != "pit_lane"])
+            rows = [r for r in csv.DictReader(f) if r["basis"] == "measured" and r["situation"] != "pit_lane"]
+        q = np.array([(float(r["s_m"]), float(r["lateral_offset_m"])) for r in rows])
+        t = np.array([float(r["t_s"]) for r in rows])
+        for car, a, b in drove:
+            for (at, d) in q[(t >= a) & (t <= b)] if car == c else ():
+                j = (int(at / step) + np.arange(-6, 7)) % n
+                for k in (1, -1):
+                    if d * k > 5:
+                        off[k][j] = np.maximum(off[k][j], d * k + 4)
         i = (q[:, 0] / step).astype(int) % n
         for k, better in ((1, hi), (-1, lo)):              # the third widest of each car: one false picture does not move a wall
             o = np.lexsort((-k * q[:, 1], i))
@@ -77,6 +87,7 @@ def limits(own, tables, codes, walls, step=2.0):
         w = np.interp(s, walls["s"][g], v[g], period=L) * k
         near = np.min([np.interp(s, walls["s"], np.where(g, 0., 1.), period=L)], 0) < .5
         need = maximum_filter1d(np.minimum(used * k, 16), 9, mode="wrap") + 1.4
+        need = np.maximum(need, maximum_filter1d(off[k], 5, mode="wrap"))
         w = np.maximum(w, need)
         w = np.where(near, w, gaussian_filter1d(w, 5, mode="wrap"))
         out.append(gaussian_filter1d(np.maximum(w, need), 1.5, mode="wrap") * k)
