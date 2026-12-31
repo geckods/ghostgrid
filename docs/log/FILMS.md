@@ -1,4 +1,4 @@
-# Films of pass 18: what each was made from
+# Films of passes 18 and 19: what each was made from
 
 The films are not in the repository. Written by `scripts/film_list.py`; checksums are in `films.json` beside the films.
 
@@ -7,6 +7,7 @@ The films are not in the repository. Written by `scripts/film_list.py`; checksum
 | film | what | tables | tables from commit | filmed with commit | broadcast pictures | s |
 |---|---|---|---|---|---|---|
 | lap1_austria.mp4 | lap 1 | dataset/austria_2026_street | e8f6346 | e05adcc | no | 92.5 |
+| lap1_austria_trackside.mp4 | lap 1, from the circuit's own trackside cameras | dataset/austria_2026_street | e8f6346 | 4ab2f81 | no | 91.5 |
 | lap1_azerbaijan.mp4 | lap 1 | dataset/azerbaijan_2026_street | bc8c94e | e05adcc | no | 135.1 |
 | lap1_monaco.mp4 | lap 1 | dataset/monaco_2026_street | 785d1f8 | e05adcc | no | 131.3 |
 | moment_01_monaco_ver_start.mp4 | VER, second on the grid, does not get away; the whole field goes past | dataset/monaco_2026_street | 785d1f8 | e05adcc | no | 23.0 |
@@ -27,6 +28,8 @@ The films are not in the repository. Written by `scripts/film_list.py`; checksum
 | reel.mp4 | cut from the other films in this folder | see the single films |  | e05adcc | no | 91.0 |
 
 The lap films got their credit line afterwards (`credit` in `scripts/demo_films.sh`, a later commit); the reel is `scripts/demo_reel.sh`.
+
+`lap1_austria_trackside.mp4` is from pass 19 (`scripts/demo_films.sh feed:austria`, cut list `web/feed_austria.json`). It says "ghostgrid" in its credit line; the films of pass 18 carry the project's former name.
 
 ## Comparison set: private, with broadcast pictures
 

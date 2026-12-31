@@ -6,7 +6,7 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** ("The camera that looks back" below). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); the tables are the ones of pass 17.
+Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** ("The camera that looks back" below). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); pass 19 added one film ("Lap 1 through the trackside cameras"); the tables are the ones of pass 17.
 
 - **Result:** measured share Azerbaijan 41.9 -> 45.3 %, Monaco 60.9 -> 63.9 %, Austria 90.0 -> 91.2 %; J 0.4592 -> 0.4831, 0.6818 -> 0.7100, 0.6899 -> 0.7010; accuracy unchanged.
 - **Open from this pass:** cars in each other in Monaco, 8.0 -> 38.7 s, mostly followers a metre too close in slow corners. The backward picture shows the follower: its distance would settle this.
@@ -15,12 +15,20 @@ Written Dec 31. Last work on the data: **pass 17, the camera that looks back as 
 
 - **To look at:** two sets, both filmed in pass 18 from the tables of pass 17 (nothing in the tables changed since). [FILMS.md](FILMS.md) names the tables' commit and the code's commit for every film.
   - *Comparison, private:* `<films>/`: fifteen moments and two whole laps beside the real video, lap 1 of Austria and Monaco. They hold broadcast pictures. Files ending in `_before` or `_threejs` are older.
-  - *Public:* `<films>/public/`: the same fifteen moments from high behind the car with the driver's view inset, lap 1 of all three races, a short reel. No broadcast picture; Monaco and Baku on the drawn road.
+  - *Public:* `<films>/public/`: the same fifteen moments from high behind the car with the driver's view inset, lap 1 of all three races, lap 1 of Austria once more from the trackside cameras (pass 19), a short reel. No broadcast picture; Monaco and Baku on the drawn road.
 - **Banked:** `dataset/monaco_2026_street/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_street/` (J 0.7010, placed 95.6 %), `dataset/azerbaijan_2026_street/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`ghostgrid/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
 - **If work goes on, in this order:** (0) what is found when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
 - **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); the backward camera in a drawing, or flat on the road, as the whole method (a fifth of the pictures, or none); learning the clocks again in Azerbaijan and Austria; denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
+
+## Lap 1 through the trackside cameras (pass 19, Dec 31)
+
+One more public film: `<films>/public/lap1_austria_trackside.mp4`, 91.5 s, cut like the international feed. Tables unchanged.
+
+- **How:** 19 shots from 14 camera places of the game's circuit (its sets "Tv 2" and "Tv 3"; `scene.tv` already read such files, the lap films use "Tv 1"). `web/feed_austria.json` says from when, which camera, and which places in the order it holds. The view `feed` in `ghostgrid/ac_film.py` turns and zooms like an operator; the cars it holds are chosen at the cut. `scripts/demo_films.sh feed:austria` makes the film.
+- **Measured:** the game had the cars within 1.7 mm of our places (median 0.5 mm, 116468 car-pictures). The followed car is never outside the picture and never behind the timing tower (before the limits were tightened: 2.0 s behind it). 9.7 cars in the picture on average, 1 at least, 22 at most.
+- **Faults:** an advertising bridge hides the leader for 0.4 s at 33.2 s; grey boards in the foreground at 43 to 47 s; the fastest pan, at about 57 s, moves 1.9 picture widths per second; cars are hard to see in the shade of the main straight. Five cars are see-through on the grid. The camera places are the game's, not the broadcaster's. No sound.
 
 ## Release preparation (pass 18, Dec 31)
 
@@ -1006,6 +1014,9 @@ angle at standstill differs from the one at speed. The width does not have this 
 
 | choice | reason |
 |---|---|
+| trackside film: two of the game's camera sets mixed, chosen from test pictures | neither set alone has a good view everywhere; one camera of "Tv 2" stands inside the ground |
+| trackside film: no names above the cars, but the timing tower and the speed box stay | the international feed shows none above the cars |
+| `scripts/film_list.py` keeps the entry of a film that is listed and unchanged | a film added later must not relabel the others with its own code commit |
 | a car in a spin, in an escape road or with a camera that looks back is placed by its own pictures' motion, and marked `inferred` / `own_motion`, not `measured` | the motion is measured, the place rests on both ends of the stretch; a list per race (`spins` in the session file), not automatic |
 | tyres, rear lamps and white lines read in single pictures may hold such a way in place | they are measurements in the pictures like any other; which ones is written in the session files. No car is moved by eye |
 | Monaco 1229 to 1252 m counts as "place not known" on every lap (`map_joints`) | the map's line has a kink there that turns cars by up to 57 degrees; costs 1.7 % of the places |
