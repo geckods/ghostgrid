@@ -314,6 +314,8 @@ def table(args):
         if whole is not None and len(A):
             A = A[~whole.inside(A[:, 1])]
             A[:, 1] = whole(A[:, 1])
+        for a, b in circuit.facts.get("map_joints", []) if len(A) else []:      # a single one, in a map that is whole otherwise
+            A = A[(A[:, 1] % road.length < a) | (A[:, 1] % road.length > b)]
         return A
     r = load(folder, code, late)
     if r is None:
@@ -376,7 +378,7 @@ def table(args):
     A = middle(A, *own[:2])
     A = clean(A[np.isfinite(A[:, 2])])                  # a camera whose distance from the middle is not known gives no sideways place
     A = standing(A, circuit.lights_t)
-    end = min(circuit.end(code), stop)
+    end = min(max([circuit.end(code), *(q.get("until", q["to"]) for q in circuit.facts.get("spins", []) if q["car"] == code)]), stop)      # its own pictures go on after the feed has let it go
     t = np.arange(round(begin * RATE), np.ceil(end * RATE - 1e-6)) / RATE
     n = len(t)
     val, basis, reason = np.full((n, 4), np.nan), np.full(n, "gap", object), np.full(n, "", object)
@@ -442,7 +444,7 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
     other, spaced = {}, None
     if steady:                                          # distances between cars, then cars without a place, both from the pictures of the car behind
         from . import street_pairs, street_seen, street_spin
-        street_spin.lay(circuit, tabs, road)                    # already here, for what these cars see of others
+        street_spin.lay(circuit, tabs, road, back=False)        # already here, for what these cars see of others
         weak = (0, 0)
         if (circuit.work / "tunnel" / "road.npz").exists():
             from .street_patch import Piece

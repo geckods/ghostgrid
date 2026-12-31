@@ -10,6 +10,7 @@ from scipy.ndimage import gaussian_filter1d, median_filter
 
 from . import street_check
 
+WEAK = 5.0                         # steps: how smooth the carried stretches are
 FEW = .35                          # of the usual number of shared moments
 STEP = 5.0
 
@@ -99,6 +100,8 @@ def fit(R, length, feed, line=None, point_at=None):
         a, b = carry(grid, a, b, strong, length, feed, at, point_at)
         fits = good & ~strong & (np.abs(side - a) < .5) & (np.abs(along - b) < 1.5)
         a, b, strong = np.where(fits, side, a), np.where(fits, along, b), strong | fits
+        calm = lambda v: np.where(strong, v, gaussian_filter1d(v, WEAK, mode="wrap"))  # noqa: E731     read off a line with corners it swings by metres from one step to the next
+        a, b = calm(a), calm(b)
     soft = lambda v: gaussian_filter1d(median_filter(v, 3, mode="wrap"), 1.0, mode="wrap")  # noqa: E731
     return dict(grid=grid, side=soft(a), along=soft(b), count=n, used=strong, length=length, feed=feed)
 

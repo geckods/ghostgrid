@@ -15,6 +15,10 @@
  "sightings": "multi/monaco/net",
  "stretches_m": {"tunnel": [1450, 1950]},
  "events": {"safety_car": [[4610, 5250], [5286, 5515]], "restart": [[7870, 7905]], "stopped_race": [[5515, 7870]], "start": [[-10, 30]]},
- "spins": [{"car": "SAI", "from": 8059, "to": 8070.5, "sure": [8059, 8061.05]}],
+ "map_joints": [[1229, 1252]],
+ "why_map_joints": "the hairpin: the map's line turns 0.6 rad too far at s 1236 and back again by 1245, which no road does; a car in there comes out squeezed and turned by up to 57 degrees",
+ "spins": [{"car": "SAI", "from": 8059, "to": 8070.5, "sure": [8059, 8061.05],
+            "wheels": {"car": "COL", "marks": [[8063.0, [-1, -1, 1018, 145], [1, -1, 1047, 159]],
+             [8063.6, [-1, -1, 925, 145], [1, -1, 948, 158], [1, 1, 1163, 172]], [8064.4, [-1, -1, 941, 153], [1, -1, 1010, 182]]]}}],
  "scene": {"track": "monaco_2020", "files": ["monaco_2020.kn5", "monacostartobjects.kn5", "monacophysics.kn5", "marshall.kn5"], "spline": "ai/fast_lane.ai", "cameras": "data/cameras.ini", "placed_by": "walls"}
 }

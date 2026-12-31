@@ -60,7 +60,7 @@ LENSES = [CAMERA, [520.0, 640.5, 359.7, 0.0], [850.0, 640.5, 359.7, -.15],
           [640.0, 640.5, 359.7, -.009],                                                      # GAS in Monaco: a wider lens above the driver
           [737.0, 640.5, 359.7, .006],                                                       # six cars in Austria: a slightly longer one
           [731.0, 640.5, 359.7, .004],
-          [820.0, 640.5, 359.7, -.2]]                                                       # five cars in Monaco, the same way; ALB's in Azerbaijan looking back, from how much the picture turns in a corner of 90 degrees
+          [820.0, 640.5, 359.7, -.2], [1050.0, 640.5, 359.7, -.083]]                                                       # five cars in Monaco, the same way; ALB's in Azerbaijan looking back, from how much the picture turns in a corner of 90 degrees; the Ferraris' in Austria, the same way in one of 138
 FRONT, BACK = (0, 1, 2), (3, 4)
 
 

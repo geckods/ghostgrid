@@ -373,7 +373,7 @@ def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, to_l
             x[:a[0]] = np.maximum.accumulate(x[:a[0]])
             x[a[1] + 1:] = np.maximum(np.maximum.accumulate(x[a[1] + 1:]), s[a[1]]) if len(x) > a[1] + 1 else x[a[1] + 1:]
             x, y = np.where(ok, s, x) * part + x * (1 - part), np.where(ok, d, y) * part + y * (1 - part)
-            S, Y = (np.where(np.interp(T, t, part) > 0, CubicSpline(t, k)(T), np.interp(T, t, k)) for k in (x, y))
+            S, Y = (np.where(np.interp(T, t, part) > 0, CubicSpline(t, k)(np.clip(T, t[0], t[-1])), np.interp(T, t, k)) for k in (x, y))
         else:
             x = np.maximum.accumulate(x)
             S, Y = np.interp(T, t, x), np.interp(T, t, y)

@@ -4,9 +4,11 @@ picture before the spin and to the first ones after it. The road is a plane at a
 
 Unknown per picture: place, heading, and small changes of height, pitch and roll. For every point seen in two pictures two things can be asked: does it lie on the line on which
 a thing that stands still must lie (everything: walls, houses, trees), and, if it lies on the road, is it where the road's plane puts it. Cars and marshals that move fit neither and lose their say."""
+from pathlib import Path
+
 import numpy as np
 
-from . import street, street_map, visual
+from . import street, street_map, street_sfm, visual
 
 STEPS = (1, 2, 4, 7, 12, 18, 27, 40, 60, 90, 130, 190)       # pictures apart that are compared
 PIXEL = 1.5                                                 # px: usual error of a point
@@ -19,6 +21,8 @@ DRIFT = .25                                                 # m a second away fr
 LOOSE = 3.0                                                 # m
 THIN = .3                                                   # share of sightings that fit below which a link of the chain is called weak
 TURN = 20.0                                                 # degrees: a run of recognised pictures facing the same way as the chain is believed even if the chain has drifted
+SLIP = .035                                                # radians between where a driving car points and where it goes
+BACKWARD = (3, 4, 8, 9)                                      # lenses that look back
 BACK = (8, 1.27, 1.0)                                       # a camera that looks back: its lens, degrees upward, m above the road (medians of 15,784 pictures in Monaco)
 SECOND = 40                                                 # points a picture needs at the second look
 SHARE = .1                                                  # neighbouring points and pictures share their errors: ten count as one
@@ -237,7 +241,7 @@ def solve(F, C, h0, lens, anchors, start, speed, true, drives=-1e9, rounds=25, l
                 for j in (0, 1):
                     M[x[:, j], x2[:, j]] += y * y2
         way = u.norm(dim=1).clamp(min=.005)                                       # as far as the wheels turned, unless they were locked or spinning
-        tol = (WHEEL + .07 * speed[:-1]) * step_t
+        tol = (WHEEL + torch.where(rolls, .025, .07) * speed[:-1]) * step_t
         off_ = (way - speed[:-1] * step_t) / tol
         y = torch.where(rolls, torch.ones_like(off_), 1 / (1 + (off_ / (2 * wide)) ** 2) ** 2) * PACE * true[:-1] * step_t / .04
         n_ = u / way[:, None] / tol[:, None]
@@ -247,10 +251,19 @@ def solve(F, C, h0, lens, anchors, start, speed, true, drives=-1e9, rounds=25, l
                 for j in (0, 1):
                     for l in (0, 1):
                         M[i0[:, j], i1[:, l]] += c * d_ * y * n_[:, j] * n_[:, l]
+        cs, sn = torch.cos(X[:-1, 2]), torch.sin(X[:-1, 2])                      # and while the wheels roll it goes where its nose points, but for the slip of the tyres
+        g_ = 1 / (SLIP * way + .01)
+        y = PACE * step_t / .04 * rolls
+        q = (cs * u[:, 1] - sn * u[:, 0]) * g_
+        parts = ((dia[1:, 0], -sn * g_), (dia[1:, 1], cs * g_), (dia[:-1, 0], sn * g_), (dia[:-1, 1], -cs * g_), (dia[:-1, 2], -(cs * u[:, 0] + sn * u[:, 1]) * g_))
+        for i0, a0 in parts:
+            r[i0 // 6, i0 % 6] += y * a0 * q
+            for i1, a1 in parts:
+                M[i0, i1] += y * a0 * a1
         z = X[ai, :3] - an[:, 1:4]
         z[:, 2] = torch.atan2(torch.sin(z[:, 2]), torch.cos(z[:, 2]))
         s = torch.stack([an[:, 4], an[:, 4], an[:, 5]], 1)
-        y = 1 / s ** 2 / (1 + ((z / s) ** 2).sum(1, keepdim=True) / (9 * wide ** 2)) ** 2
+        y = 1 / s ** 2 / torch.where(an[:, 5:6] > 1, 1., (1 + ((z / s) ** 2).sum(1, keepdim=True) / (9 * wide ** 2)) ** 2)    # a place without a heading was read by itself: always counts
         for c in range(3):
             M[dia[:, c], dia[:, c]] += torch.zeros(n, dtype=dt).cuda().index_add_(0, ai, y[:, c])
         r[:, :3].index_add_(0, ai, y * z)
@@ -369,26 +382,181 @@ def slides(t, v, most=None):
     return u, u < v + .5
 
 
-def witnessed(circuit, code, road, a, b):
-    """For a car whose camera looks back: places from the car behind (camera ``other_car`` in the tables) as if they were recognised pictures. The camera's direction is the usual one of those cameras."""
+def witnessed(circuit, code, road, a, b, look=BACK):
+    """For a car whose camera looks back: places from the car behind (camera ``other_car`` in the tables) as if they were recognised pictures."""
+    q = np.load(circuit.work.parent / "spin" / f"seen_{code}.npy")                 # kept by ``lay``: in the tables the chain itself takes their place
+    return np.array([_backward(road, t, s % road.length, d, turn, look) for t, s, d, turn in q[(q[:, 0] >= a) & (q[:, 0] <= b)]]).reshape(-1, 15)
+
+
+def noticed(circuit, code, road, near, look=BACK):
+    """Places from another car's pictures whatever the tables make of them: ``near`` = watcher, from, to, farthest m ahead. For a car beside or just ahead of the watcher while the camera of its own looks
+    back: no other car is that near. Medians over a third of a second. As ``witnessed``, but the heading is not known."""
     import csv
+    who, a, b, far = near
+    with open(circuit.work.parent / "street" / f"{who}.csv") as f:
+        T = np.array([[float(r[k]) for k in ("t_s", "dist_m", "lateral_offset_m", "heading_rad")] for r in csv.DictReader(f) if a - 1 < float(r["t_s"]) < b + 1 and r["basis"] != "gap"])
+    got = []
+    for d in (circuit.net, *(circuit.work.parent / z for z in ("seen", "pairs", "moments"))):
+        for p in Path(d).glob(f"{who}_?????.npz"):
+            z = np.load(p)["rows"]
+            t = z[:, 1] + circuit.late(who, z[:, 1])
+            k = (t >= a) & (t <= b) & (z[:, 2] < far)
+            got.append(np.column_stack([t[k], z[k, 2:4]]))
+    got = np.vstack(got)
+    got = got[np.unique(np.round(got[:, 0], 2), return_index=True)[1]]
+    from . import street_check
+    from .onboard_merge import CAMERA_LEFT
+    from .sightings import REAR
+    s, d, y = (np.interp(got[:, 0], T[:, 0], T[:, k]) for k in (1, 2, 3))
+    got[:, 1], got[:, 2] = got[:, 1] * street_check.FAR + street_check.ALONG + REAR, got[:, 2] * street_check.LEFT + CAMERA_LEFT       # as in street_seen.readings
+    P = np.column_stack([got[:, 0], s + got[:, 1] * np.cos(y) - got[:, 2] * np.sin(y), d + got[:, 2] * np.cos(y) + got[:, 1] * np.sin(y)])
+    part = np.floor((P[:, 0] - a) / .33)
+    M = np.array([np.median(P[part == i], 0) for i in np.unique(part)])
+    return np.array([_backward(road, t, s % road.length, d, 0.0, look) for t, s, d in M]).reshape(-1, 15)
+
+
+def landed(circuit, code, road, F, look, most=1.2):
+    """The camera is switched to the front soon after the last picture of ``F``: the first places recognised then (a third of a second of them), carried back to that picture as far as the speed channel says it drove. As ``witnessed``."""
+    import csv
+    from . import street_steady
+    from .session import Session
+    a = F["t"][-1]
     with open(circuit.work.parent / "street" / f"{code}.csv") as f:
-        q = [r for r in csv.DictReader(f) if a <= float(r["t_s"]) <= b and r["basis"] != "gap" and r["camera"] == "other_car"]
-    out, up = [], np.radians(BACK[1])
-    for r in q:
-        s, h = float(r["dist_m"]) % road.length, 0.0
-        n = len(road.arc)
-        p = np.array([np.interp(s, road.arc, road.line[:n, k]) for k in range(3)])
+        q = np.array([[float(r[k]) for k in ("t_s", "dist_m", "lateral_offset_m")] for r in csv.DictReader(f) if a < float(r["t_s"]) <= a + most + .5 and r["basis"] == "measured" and r["camera"] == "top"])
+    if len(q) < 4 or q[0, 0] > a + most:
+        return np.zeros((0, 15))
+    number = {d["name_acronym"]: d["driver_number"] for d in Session(circuit.key).drivers}[code]
+    t, v = street_steady.channel(circuit.key, number)
+    way = np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2 * np.diff(t))]
+    go = lambda x: np.interp(x + .35, t, way)  # noqa: E731
+    q = q[q[:, 0] < q[0, 0] + .5]
+    side = np.polyfit(q[:, 0] - a, q[:, 2], 1)
+    s, d = float(np.median(q[:, 1] - go(q[:, 0]) + go(a))) % road.length, float(np.polyval(side, 0))
+    turn = np.arctan2(side[0], max(3.0, float(np.interp(a + .35, t, v))))
+    return _backward(road, a, s, d, turn, look)[None]
+
+
+def _backward(road, t, s, d, turn, look):
+    """A row as ``known`` gives them, of a camera that looks back, from a place in the tables. The camera's direction is the usual one of those cameras."""
+    n, up = len(road.arc), np.radians(look[1])
+    p = np.array([np.interp(s, road.arc, road.line[:n, k]) for k in range(3)])
+    way = float(np.interp(s, road.arc, np.unwrap(road.h[:n])))
+    h = way + turn
+    c = p + d * np.array([-np.sin(way), np.cos(way), 0]) + [0, 0, look[2]]
+    z = np.array([-np.cos(h) * np.cos(up), -np.sin(h) * np.cos(up), np.sin(up)])           # looks back and a little up
+    x = np.array([-np.sin(h), np.cos(h), 0.0])                                              # its right is the car's left
+    return np.array([t, *c, *np.vstack([x, np.cross(z, x), z]).ravel(), 20, look[0]], float)
+
+
+LAMPS = (2.2, .34, 1.0, .8)                                # of the car ahead, m: behind its camera, height of the lamp in the middle, how far apart and how high the two of the wing are
+
+
+def lamps(circuit, road, own, behind, seen, log=print):
+    """A car seen from the car behind by its three lamps: (t, x, y, m the lamps are off) of its camera. ``own``: rows of its own chain (only its heading and how it moves between the pictures
+    are used), ``behind``: rows of the watching car's chain, whose tilt comes from its recognised pictures. ``seen``: car, lamps = rows t and x, y in the picture (1280 x 720) of the left, right, middle lamp."""
+    from scipy.optimize import least_squares
+    T = np.array(seen["lamps"], float)
+    K = known(circuit, seen["car"], T[0, 0] - .5, T[-1, 0] + .8, Pieces(circuit, road))
+    f, lens = K[:, 4:13].reshape(-1, 3, 3), street.LENSES[int(K[0, 14])]
+    down, roll = -np.arcsin(f[:, 2, 2]), np.arcsin(f[:, 0, 2])
+    at = lambda R, t: np.array([np.interp(t, R[:, 0], np.unwrap(R[:, j]) if j == 4 else R[:, j]) for j in range(1, 5)])  # noqa: E731
+
+    def off(v):
+        out = []
+        for t, *q in T:
+            p, a = at(behind, t), at(own, t)
+            h, d, r = p[3], np.interp(t, K[:, 0], down), np.interp(t, K[:, 0], roll)
+            z = np.array([np.cos(h) * np.cos(d), np.sin(h) * np.cos(d), -np.sin(d)])
+            x = np.array([np.sin(h), -np.cos(h), 0])
+            x = x * np.cos(r) - np.cross(z, x) * np.sin(r)
+            e = np.array([np.cos(a[3]), np.sin(a[3])])
+            rear, side, floor = a[:2] + v[:2] - LAMPS[0] * e, np.array([-e[1], e[0]]) * v[2] / 2, p[2] - street_sfm.HEIGHT
+            for (x0, y0), at_, up in zip(np.reshape(q, (3, 2)), (rear + side, rear - side, rear), (v[3], v[3], LAMPS[1])):
+                w = np.vstack([x, np.cross(z, x), z]) @ (np.r_[at_, floor + up] - p[:3])
+                out += [lens[0] * w[0] / w[2] + lens[1] - x0, lens[0] * w[1] / w[2] + lens[2] - y0]
+        return np.r_[np.array(out) / 3, (v[2] - LAMPS[2]) / .1, (v[3] - LAMPS[3]) / .1]
+    m = T[len(T) // 2, 0]
+    p, a = at(behind, m), at(own, m)
+    x = least_squares(off, [*(p[:2] + 14 * np.array([np.cos(p[3]), np.sin(p[3])]) - a[:2]), *LAMPS[2:]], loss="soft_l1")
+    e = float(np.sqrt(np.mean((3 * off(x.x)[:-2]) ** 2)))
+    log("seen by %s from %.1f m by its lamps: %.1f m from where its own chain had it; lamps fit within %.1f px" % (seen["car"], np.hypot(*(a[:2] + x.x[:2] - p[:2])), np.hypot(*x.x[:2]), e), flush=True)
+    return m, *(a[:2] + x.x[:2]), e
+
+
+TYRES = (3.4, .80, .71)                                     # m: between the axles, from the middle of the car to that of a tyre, height of a tyre
+
+
+def beside(circuit, road, rows, seen, lens, log=print):
+    """The other way round than ``lamps``: this car stands, another one whose place is known stands in its picture. (t, x, y, heading) of this car from where the tops of two of the other's tyres are.
+    ``seen``: car, t, tyres = [[along: -1 rear 1 front, side: 1 left -1 right, x, y in the picture], ...]."""
+    from scipy.optimize import least_squares
+    from .sightings import REAR
+    t, (f, cx, cy, _) = seen["t"], street.LENSES[lens]
+    at = lambda R: np.array([np.interp(t, R[:, 0], np.unwrap(R[:, j]) if j == 4 else R[:, j]) for j in range(1, 5)])  # noqa: E731
+    other, own = at(np.load(next((circuit.work.parent / "spin").glob(f"{seen['car']}_*.npz")))["rows"]), at(rows)
+    e, n = np.array([np.cos(other[3]), np.sin(other[3])]), np.array([-np.sin(other[3]), np.cos(other[3])])
+    P = [np.r_[other[:2] + e * ((TYRES[0] if a > 0 else 0) - REAR) + n * b * TYRES[1], TYRES[2] - street_sfm.HEIGHT] for a, b, _, _ in seen["tyres"]]
+
+    def off(v):
+        out, (x, y, h, down) = [], v
+        z = np.array([np.cos(h) * np.cos(down), np.sin(h) * np.cos(down), -np.sin(down)])
+        r = np.array([np.sin(h), -np.cos(h), 0])
+        for p, q in zip(P, seen["tyres"]):
+            w = np.vstack([r, np.cross(z, r), z]) @ (p - [x, y, 0])
+            out += [(f * w[0] / max(w[2], .3) + cx - q[2]) / 8, (f * w[1] / max(w[2], .3) + cy - q[3]) / 8]
+        return np.r_[out, (down - np.radians(20.5)) / np.radians(3), (h - own[3]) / .3]
+    x = least_squares(off, [*own[:2], own[3], np.radians(20.5)])
+    log("beside %s: %.1f m and %.0f degrees from where its own chain had it, camera %.1f degrees down, %.1f px" % (seen["car"], np.hypot(*(x.x[:2] - own[:2])), np.degrees(x.x[2] - own[3]), np.degrees(x.x[3]), 8 * np.sqrt(np.mean(off(x.x)[:-2] ** 2))), flush=True)
+    return t, x.x[0], x.x[1], x.x[2]
+
+
+def wheels(circuit, road, own, seen, log=print):
+    """This car in the picture of another one whose place is in the tables, by the tops of its tyres: rows t, x, y. ``own``: rows of its own chain, for the heading (within a few degrees).
+    ``seen``: car, marks = [[t, [along: -1 rear 1 front, side: 1 left -1 right, x, y in the picture], ...], ...]."""
+    import csv
+    from scipy.optimize import least_squares
+    from .sightings import REAR
+    f, cx, cy, _ = street.LENSES[circuit.top.get(seen["car"], 0)]
+    with open(circuit.work.parent / "street" / f"{seen['car']}.csv") as g:
+        T = np.array([[float(r[k]) for k in ("t_s", "dist_m", "lateral_offset_m", "heading_rad")] for r in csv.DictReader(g) if seen["marks"][0][0] - 1 < float(r["t_s"]) < seen["marks"][-1][0] + 1 and r["basis"] != "gap"])
+    out = []
+    for t, *tyres in seen["marks"]:
+        s, d, y = (np.interp(t, T[:, 0], T[:, k]) for k in (1, 2, 3))
+        n, s = len(road.arc), s % road.length
         way = float(np.interp(s, road.arc, np.unwrap(road.h[:n])))
-        h = way + float(r["heading_rad"] or 0)
-        c = p + float(r["lateral_offset_m"]) * np.array([-np.sin(way), np.cos(way), 0]) + [0, 0, BACK[2]]
-        z = np.array([-np.cos(h) * np.cos(up), -np.sin(h) * np.cos(up), np.sin(up)])       # looks back and a little up
-        x = np.array([-np.sin(h), np.cos(h), 0.0])                                          # its right is the car's left
-        out.append((float(r["t_s"]), *c, *np.vstack([x, np.cross(z, x), z]).ravel(), 20, BACK[0]))
-    return np.array(out).reshape(-1, 15)
+        me = np.array([np.interp(s, road.arc, road.line[:n, k]) for k in range(2)]) + d * np.array([-np.sin(way), np.cos(way)])
+        h = np.interp(t, own[:, 0], np.unwrap(own[:, 4]))
+        a = np.array([np.interp(t, own[:, 0], own[:, k]) for k in (1, 2)])
+
+        def off(v, h=h, tyres=tyres, me=me, look=way + y):
+            e, l, res = np.array([np.cos(v[2]), np.sin(v[2])]), np.array([-np.sin(v[2]), np.cos(v[2])]), []
+            z = np.array([np.cos(look) * np.cos(v[3]), np.sin(look) * np.cos(v[3]), -np.sin(v[3])])
+            r = np.array([np.sin(look), -np.cos(look), 0])
+            for along, side, x, y_ in tyres:
+                w = np.vstack([r, np.cross(z, r), z]) @ np.r_[v[:2] + e * ((TYRES[0] if along > 0 else 0) - REAR) + l * side * TYRES[1] - me, TYRES[2] - street_sfm.HEIGHT]
+                res += [(f * w[0] / max(w[2], .3) + cx - x) / 8, (f * w[1] / max(w[2], .3) + cy - y_) / 8]
+            return np.r_[res, (v[3] - np.radians(20)) / np.radians(1.5), (v[2] - h) / .06]
+        x = least_squares(off, [*a, h, np.radians(20)], loss="soft_l1")
+        log("%.1f: seen by %s, %.1f m from its own chain, heading %.0f degrees off, camera %.1f down, %.1f px" % (t, seen["car"], np.hypot(*(x.x[:2] - a)), np.degrees(x.x[2] - h), np.degrees(x.x[3]), 8 * np.sqrt(np.mean(off(x.x)[:-2] ** 2))), flush=True)
+        out.append((t, x.x[0], x.x[1]))
+    return out
 
 
-def chain(circuit, code, road, F, sure, more=None, log=print, both=True, slides_from=-1e9):
+def sighted(circuit, road, own, behind, seen):
+    """Rows t, x, y: where the line of sight from the car behind passes nearest to where its own chain has the car. Only the direction is taken from the picture (``far``: rows t, x of
+    the middle of the car's rear), so along the road it is where its own motion puts it."""
+    out = []
+    K = known(circuit, seen["car"], behind[0, 0], behind[-1, 0], Pieces(circuit, road))
+    lens, down = street.LENSES[int(K[0, 14])], float(np.median(-np.arcsin(K[:, 12])))
+    for t, x in seen.get("far", []):
+        p, a = (np.array([np.interp(t, R[:, 0], np.unwrap(R[:, j]) if j == 4 else R[:, j]) for j in (1, 2, 4)]) for R in (behind, own))
+        h = p[2] - np.arctan((x - lens[1]) / lens[0] * np.cos(down))                # far away, so at the horizon: the axis is tilted by ``down``
+        e = np.array([np.cos(h), np.sin(h)])
+        out.append((t, *(p[:2] + e * ((a[:2] - p[:2]) @ e))))
+    return out
+
+
+def chain(circuit, code, road, F, sure, more=None, log=print, both=True, slides_from=-1e9, spots=(), nose=.02, guess=None):
     """The way through ``F``'s pictures. ``sure``: [(from, to)] s in which recognised pictures are believed from the start; others only if they lie where the chain arrives by itself. ``more``: recognised pictures from a second look (``again``), used instead of those.
     Returns rows t, place in the map (3), heading in the map, uncertainty (m), points that fit, and the check: how far the chain is from recognised pictures it was not told."""
     F, twice = fresh(F)
@@ -401,7 +569,7 @@ def chain(circuit, code, road, F, sure, more=None, log=print, both=True, slides_
     o, P, rough = level(road, s)
     where = (K[:, 1:4] - o) @ P.T
     turn = np.einsum("ij,nkj->nik", P, K[:, 4:13].reshape(-1, 3, 3))                 # camera to plane
-    head = np.arctan2(turn[:, 1, 2], turn[:, 0, 2]) + (np.pi if lens == BACK[0] else 0)
+    head = np.arctan2(turn[:, 1, 2], turn[:, 0, 2]) + (np.pi if lens in BACKWARD else 0)
     c, d = np.cos(-head), np.sin(-head)
     Z = np.zeros((len(K), 3, 3))
     Z[:, 0, 0], Z[:, 0, 1], Z[:, 1, 0], Z[:, 1, 1], Z[:, 2, 2] = c, -d, d, c, 1
@@ -410,15 +578,17 @@ def chain(circuit, code, road, F, sure, more=None, log=print, both=True, slides_
     C, h0 = u @ np.diag([1, 1, np.linalg.det(u @ v)]) @ v, float(np.median(where[near, 2]))
     log("%s: road within %.2f m of a plane; camera %.2f m above it; lens %d; %d recognised pictures, %d believed; %d repeated pictures and %.0f %% of the points, which ride along, left out" % (code, rough, h0, lens, len(K), trust.sum(), twice, 100 * ride), flush=True)
     at = np.abs(F["t"][:, None] - K[:, 0]).argmin(0)
-    A = np.column_stack([at, where[:, :2], np.unwrap(head), np.hypot(.12, 6.5 / K[:, 13]) * 1.5, np.full(len(K), .02)])
+    A = np.column_stack([at, where[:, :2], np.unwrap(head), np.hypot(.12, 6.5 / K[:, 13]) * 1.5, np.where(np.isin(K[:, 0], spots), 9., nose)])      # ``spots``: times of rows that are places without a heading
     from . import street_steady
     from .session import Session
     number = {d["name_acronym"]: d["driver_number"] for d in Session(circuit.key).drivers}[code]
     v = np.interp(F["t"] + .35, *street_steady.channel(circuit.key, number, circuit.facts.get("speed_dies", {}).get(code)))
-    last = np.searchsorted(F["t"], K[trust, 0].max())                               # before the spin the brakes are the driver's: hard, but the wheels turn
-    v[last:], true = (w := slides(F["t"][last:], v[last:]))[0], np.r_[np.ones(last, bool), w[1]]
+    last = np.searchsorted(F["t"], max(K[trust, 0].max(), slides_from))             # before the spin the brakes are the driver's: hard, but the wheels turn
+    true = np.ones(len(v), bool)
+    if last < len(v):
+        v[last:], true[last:] = slides(F["t"][last:], v[last:])
     first = np.flatnonzero(trust)[0]
-    X = begin(F, C, lens, A[first, 1:4], v, slides_from)
+    X = begin(F, C, lens, A[first, 1:4], v, slides_from) if guess is None else guess(o, P)
     X[:, :2] += A[first, 1:3] - X[int(A[first, 0]), :2]
     q = np.unique(A[trust, 0], return_index=True)                                  # through the believed pictures, then on from the last one
     i, m, y = np.arange(len(X)), q[0].astype(int), A[trust][q[1]]
@@ -489,6 +659,14 @@ def again(circuit, code, road, F, rows, lens, step=5, most=24, log=print):
     return out
 
 
+def _from(rows):
+    """First guess for ``chain``: the rows of an earlier one."""
+    def guess(o, P):
+        ahead = np.column_stack([np.cos(rows[:, 4]), np.sin(rows[:, 4]), 0 * rows[:, 4]]) @ P.T
+        return np.column_stack([((rows[:, 1:4] - o) @ P.T)[:, :2], np.unwrap(np.arctan2(ahead[:, 1], ahead[:, 0]))])
+    return guess
+
+
 def run(circuit, road, only=None, log=print):
     """All spins listed for the race (``spins`` in sessions/<race>.json: car, from, to, until, sure) into ``spin/<car>_<from>.npz``."""
     out = circuit.work.parent / "spin"
@@ -498,17 +676,59 @@ def run(circuit, road, only=None, log=print):
             continue
         F = follow(circuit, q["car"], q["from"], q["to"], q.get("until"), q.get("back", False), log)
         if q.get("back"):
-            K = witnessed(circuit, q["car"], road, *q["sure"])
-            got = chain(circuit, q["car"], road, F, [q["sure"]], more=K, log=log, both=False, slides_from=q.get("drives_until", -1e9))
-            np.savez_compressed(out / f"{q['car']}_{int(q['from']):05d}.npz", rows=got["rows"], sure=np.zeros(1), told=K[:, 0], off=got["e"], loose=got["loose"], first=got["first"][0], blind=got["rows"])
+            look, sure = tuple(q.get("look", BACK)), [q["sure"], *q.get("also", [])]
+            K = np.vstack([witnessed(circuit, q["car"], road, *w, look) for w in sure])
+            if q.get("then_front"):
+                K, sure = np.vstack([K, landed(circuit, q["car"], road, F, look)]), [*sure, (F["t"][-1], F["t"][-1])]
+            near = [noticed(circuit, q["car"], road, w, look) for w in q.get("near", [])]
+            free = [t for w in near for t in w[:, 0]] + ([F["t"][-1]] if q.get("then_front") else [])
+            K, sure = np.vstack([K, *near]), [*sure, *((t, t) for t in free)]
+            told = dict(more=K, log=log, both=False, slides_from=q.get("drives_until", -1e9), nose=q.get("nose", .02))
+            guess = None
+            if free:                                                               # first told of the beginning only, then of the rest, from there: far ahead a first guess is too wrong
+                got = chain(circuit, q["car"], road, F, sure[:1], **told)
+                e = got["e"][~got["trust"]]
+                log("%s: told only of the first %.1f s it is off by %.1f m, %.0f degrees at the end" % (q["car"], sure[0][1] - sure[0][0], *e[np.argmax(got["K"][~got["trust"], 0])]), flush=True)
+                guess = _from(got["rows"])
+            got = chain(circuit, q["car"], road, F, sure, spots=free, guess=guess, **told)
+            if q.get("seen") or q.get("wheels"):                                   # by the car behind
+                behind = np.load(next(out.glob(f"{q['seen']['car']}_*.npz")))["rows"] if q.get("seen") else None
+                for _ in range(2):
+                    own = got["rows"]
+                    spots = [*sighted(circuit, road, own, behind, q["seen"]), lamps(circuit, road, own, behind, q["seen"], log)[:3]] if q.get("seen") else wheels(circuit, road, own, q["wheels"], log)
+                    log("its places by those sightings, m from its own chain:", " ".join("%.2f:%.1f" % (t, np.hypot(x - np.interp(t, own[:, 0], own[:, 1]), y - np.interp(t, own[:, 0], own[:, 2]))) for t, x, y in spots), flush=True)
+                    new = np.repeat(K[-1:], len(spots), 0)
+                    for w, (t, x, y) in zip(new, spots):
+                        turn = np.interp(t, own[:, 0], np.unwrap(own[:, 4])) - np.arctan2(-w[11], -w[10])
+                        w[4:13] = (w[4:13].reshape(3, 3) @ np.array([[np.cos(turn), np.sin(turn), 0], [-np.sin(turn), np.cos(turn), 0], [0, 0, 1]])).ravel()
+                        w[:4] = t, x, y, 0
+                        w[3] = np.interp(road.project(w[None, 1:4])[0][0] % road.length, road.arc, road.line[:len(road.arc), 2]) + look[2]
+                    times = [t for t, _, _ in spots]
+                    got = chain(circuit, q["car"], road, F, [*sure, *((t, t) for t in times)], spots=[*free, *times], guess=_from(own) if q.get("wheels") else None, **dict(told, more=np.vstack([K, new])))
+            k = got["rows"][:, 0] >= q.get("keep", -1e9)                          # before that it crosses joints of the map, whose shape is not known there
+            np.savez_compressed(out / f"{q['car']}_{int(q['from']):05d}.npz", rows=got["rows"][k], sure=np.zeros(1), told=K[:, 0], off=got["e"], loose=got["loose"][k], first=got["first"][0][k], blind=got["rows"][k])
             continue
-        got = chain(circuit, q["car"], road, F, [q["sure"]], log=log, slides_from=q.get("drives_until", -1e9))
+        got = chain(circuit, q["car"], road, F, [q["sure"], *q.get("also", [])], log=log, slides_from=q.get("drives_until", -1e9), nose=q.get("nose", .02))
         K = again(circuit, q["car"], road, F, got["rows"], got["lens"], log=log)
         K = K[K[:, 13] >= SECOND]
         s, d, h = road.project(K[:, 1:4])
         K = K[np.abs(h - got["h0"]) < .2 + .03 * np.maximum(0, np.abs(d) - 4)]
         first = got
-        got = chain(circuit, q["car"], road, F, [q["sure"]], more=K, log=log, slides_from=q.get("drives_until", -1e9))
+        got = chain(circuit, q["car"], road, F, [q["sure"], *q.get("also", [])], more=K, log=log, slides_from=q.get("drives_until", -1e9), nose=q.get("nose", .02))
+        if q.get("beside") or q.get("wheels"):                                     # places from other cars, standing in its pictures or it in theirs
+            own = got["rows"]
+            if q.get("beside"):
+                spots = [beside(circuit, road, own, q["beside"], got["lens"], log)]
+            else:
+                spots = [(*w, np.interp(w[0], own[:, 0], np.unwrap(own[:, 4]))) for w in wheels(circuit, road, own, q["wheels"], log)]
+            new = np.repeat(K[-1:], len(spots), 0)
+            for w, (t, x, y, h) in zip(new, spots):
+                turn = h - np.arctan2(w[11], w[10])
+                w[4:13] = (w[4:13].reshape(3, 3) @ np.array([[np.cos(turn), np.sin(turn), 0], [-np.sin(turn), np.cos(turn), 0], [0, 0, 1]])).ravel()
+                w[:4] = t, x, y, 0
+                w[3] = np.interp(road.project(w[None, 1:4])[0][0] % road.length, road.arc, road.line[:len(road.arc), 2]) + got["h0"]
+            times = [t for t, *_ in spots]
+            got = chain(circuit, q["car"], road, F, [q["sure"], *q.get("also", []), *((t, t) for t in times)], more=np.vstack([K, new]), log=log, both=False, slides_from=q.get("drives_until", -1e9), nose=q.get("nose", .02), spots=times)
         K, more, trust = got["K"], got["more"], got["trust"]
         t, dt = K[more & ~trust, 0], K[more & ~trust, 0] - K[trust, 0].max()
         if len(t):
@@ -534,14 +754,21 @@ def exact(road, p, near):
     return s, d, head(s)
 
 
-def lay(circuit, tabs, road, near=.13, join=.6):
+def lay(circuit, tabs, road, near=.13, join=.6, back=True):
     """Puts the chained ways into the tables: ``inferred``, camera ``own_motion``; ``measured`` where a recognised picture is within ``near`` s. At both ends the two ways of
-    knowing the place are led into each other over ``join`` s. {car: samples}."""
+    knowing the place are led into each other over ``join`` s. {car: samples}. ``back`` False: not yet those whose camera looks back, as they are to be seen by the cars behind first;
+    what those saw is kept in ``spin/seen_<car>.npy``, for ``witnessed``."""
     from .street_export import CAMERAS
     from .onboard_merge import CAMERA_LEFT
     done = {}
     for q in circuit.facts.get("spins", []):
         f, r = circuit.work.parent / "spin" / f"{q['car']}_{int(q['from']):05d}.npz", tabs.get(q["car"])
+        if q.get("back") and not back:
+            continue
+        if q.get("back") and r is not None:
+            k = (r["t"] >= q["from"] - 5) & (r["t"] <= q["to"] + 5) & (r["cam"] == CAMERAS.index("other_car")) & (r["basis"] != "gap")
+            f.parent.mkdir(exist_ok=True)
+            np.save(f.parent / f"seen_{q['car']}.npy", np.column_stack([r[x][k] for x in ("t", "s", "d", "yaw")]).astype(float))
         if r is None or not f.exists():
             continue
         z = np.load(f)
