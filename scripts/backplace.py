@@ -78,7 +78,7 @@ def main():
         m = mounts.get(code, all_)
         z = A.matches(album, eyes[lens], code, t, s0 + off, usual(s0 + off), v, m)
         if z is not None:
-            np.savez(out / f"{name}.npz", t=t, f=f, s0=s0, lens=lens, mounting=m, table=album.table, fine=1, **z)
+            np.savez(out / f"{name}.npz", t=t, f=f, s0=s0, lens=B.lens(q, code), mounting=m, table=album.table, fine=1, **z)
             print(name, len(f), "pictures,", len(np.unique(z["picture"])), "with pages,", round(time.time() - T), "s", flush=True)
 
 

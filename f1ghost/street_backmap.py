@@ -2,6 +2,7 @@
 along the road. Here every picture begins with the height and attitude its car has at that place (from the forward cameras), and those pictures that the drawing of road
 and walls placed (``street_drawn.py``, ``street_album.py``) hold the map where it belongs. Where the first map is broken (Baku) no two pictures from different pieces
 are compared: each piece is a map of its own."""
+import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,8 +11,10 @@ from scipy.spatial.transform import Rotation, Slerp
 from . import street_flat, street_map, street_patch, street_sfm, street_unfold, visual
 
 USUAL_MOUNT = (.005, .005, 1.10)                  # tilt, roll, height of the camera where nothing is known about it
+BENT = -.18                                       # distortion of the usual camera as six laps of Baku found it; the drawing gets by with less
 ROWS = 624                                        # of a 1280 x 720 picture; below is the car itself
 N = 1400
+THREADS = int(os.environ.get("F1GHOST_JOBS", 11))
 
 
 class BackMap(street_sfm.Laps):
@@ -21,6 +24,7 @@ class BackMap(street_sfm.Laps):
         self.L, self.back, self.horizon, self.pitch, self.known, self.seen = self.road.length, True, 373.0, -.01, True, (ROWS, visual.W)
         self.c, self.thin, self.trust = SimpleNamespace(line=self.road.line), True, (2.5, 1.0, .06, 2.5)
         self.lens = {n: street_flat.lens_of(circuit.name, n[:3]) for n in self.names}
+        self.lens = {n: v if v[3] < -.15 else (*v[:3], BENT) for n, v in self.lens.items()}
         whole = street_unfold.load(circuit.work)
         if whole is not None:
             cut = np.flatnonzero(np.diff(np.r_[0, whole.joint.astype(int)]) == 1) * whole.old / len(whole.joint)
@@ -123,21 +127,22 @@ def build(q, log=print):
     s, d, h = q.road.project(out["C"])
     nose = -out["R"][:, 2]
     yaw = (np.arctan2(nose[:, 1], nose[:, 0]) - q.road.heading(s) + np.pi) % (2 * np.pi) - np.pi
-    np.savez(q.work / "pages.npz", s=s, d=d, yaw=yaw, h=h, **out)
+    lens = {im.name.split("/")[0]: list(rec.cameras[im.camera_id].params) for im in rec.images.values()}
+    np.savez(q.work / "pages.npz", s=s, d=d, yaw=yaw, h=h, laps=list(lens), lens=np.array(list(lens.values())), **out)
     lap = np.array([x.split("/")[0] for x in out["name"]])
     for n in q.names:
         k = lap == n
         log(f"{n}: {k.sum()} pictures, height {np.median(h[k]):.3f}, spread {np.percentile(np.abs(h[k] - np.median(h[k])), 68):.3f}, sideways {np.round(np.percentile(d[k], [1, 50, 99]), 2)}, points {np.median(np.isfinite(out['xyz'][k][:, :, 0]).sum(1)):.0f}", flush=True)
 
 
-ROUNDS = ((30, 5, 1.5, 4., False), (15, 4, 1.0, 2., False), (8, 3, 1.0, 1.5, False), (4, 2, 1.0, 1., False))
+ROUNDS = ((20, 5, 1.5, 3., True), (6, 3, 1.0, 1., True), (3, 2, 1.0, 1., True))            # pixels, degrees, m, pixels, lens solved too
 
 
 def run(q, log=print):
     street_sfm.match(q, log)
     street_patch.guide(q, log, off=8.0)
     street_sfm.solve(q, log)
-    street_sfm.adjust(q, log, threads=11, rounds=ROUNDS)
+    street_sfm.adjust(q, log, threads=THREADS, rounds=ROUNDS)
     build(q, log)
 
 
@@ -171,3 +176,67 @@ def album(q, ground):
         A.pages.append((torch.from_numpy(z["kp"][i]), torch.from_numpy(z["de"][i]).half(), torch.from_numpy(np.where(good, z["sc"][i], 0).astype(np.float32)), good, np.nan_to_num(z["xyz"][i]), np.ones(N, bool)))
         A.at.append((z["s"][i], z["d"][i], z["yaw"][i], good.sum(), float(q.circuit.time(code, frame)), street_album.crc32(code.encode())))
     return A.ready()
+
+
+def lens(q, code):
+    """The lens of a car's camera as the map solved it; for a car that is not in the map, what the others with the same focal length have."""
+    z, usual = np.load(q.work / "pages.npz"), street_flat.lens_of(q.circuit.name, code)
+    own = np.array([str(n)[:3] == code for n in z["laps"]])
+    like = own if own.any() else np.abs(z["lens"][:, 0] - usual[0]) < 5
+    return tuple(float(v) for v in np.median(z["lens"][like], 0)) if like.any() else usual
+
+
+def flat(q, ground, n, z, most=22.0, batch=32):
+    """The road from above as one lap of the map shows it (``street_flat.lay``): (along, across), nan where unseen; every cell from the nearest picture."""
+    import torch
+
+    from .street_drawn import blocks
+    lap = np.flatnonzero([str(x).startswith(n + "/") for x in z["name"]])
+    frame = np.array([int(str(z["name"][i]).rsplit("_", 1)[1]) for i in lap])
+    lap, frame = lap[np.argsort(frame)], np.sort(frame)
+    s, L = lens(q, n[:3]), len(ground.D)
+    mask = torch.from_numpy(street_flat.covered(s)).cuda()
+    out, far = (torch.full((ground.n, L), v, device="cuda") for v in (float("nan"), 1e9))
+    want = {int(f): i for f, i in zip(frame, lap)}
+    P = visual.pictures(q.circuit.video / f"{n[:3]}.mp4", int(frame[0]), int(frame[-1] - frame[0]) + 1, 1)
+    P = ((p.copy(), want[int(frame[0]) + k]) for k, p in enumerate(P) if int(frame[0]) + k in want)
+    for part in blocks(P, batch):
+        i = np.array([x[1] for x in part])
+        X = torch.from_numpy(np.array([x[0] for x in part])).cuda()
+        R, C = torch.from_numpy(z["R"][i].astype(np.float32)).cuda(), torch.from_numpy((z["C"][i] - ground.origin).astype(np.float32)).cuda()
+        c, j, d = street_flat.lay(X, torch.arange(len(i), device="cuda"), ground, torch.from_numpy(np.round(z["s"][i] / ground.step - .5).astype(int)).cuda(), (R, C), s, mask, True)
+        d = torch.where(torch.isfinite(c) & (d < most), d, 1e9)
+        for k in range(len(i)):
+            w = d[k] < far[j[k]]
+            a, b = torch.nonzero(w, as_tuple=True)
+            out[j[k][a], b], far[j[k][a], b] = c[k][a, b], d[k][a, b]
+    return out
+
+
+def against(ground, g, window=30.0, step=10.0, along=6.0, across=1.5):
+    """Where a road from above ``g`` lies on the forward one: rows place, m along and m left to move it, how alike (0 to 1), how much better than the next best place."""
+    import torch
+    v, k = street_flat.level(g[None], 1)
+    v, k, G, K = v[0], k[0], ground.v, ground.k
+    W, a, b, out = int(window / ground.step), int(along / ground.step), int(across / ground.step), []
+    f = torch.nn.functional.conv2d
+    for at in np.arange(0, ground.n * ground.step, step):
+        i = int(at / ground.step)
+        j = torch.arange(i - W // 2, i + W // 2, device="cuda") % ground.n
+        J = torch.arange(i - W // 2 - a, i + W // 2 + a, device="cuda") % ground.n
+        x, m = v[j][:, b:-b], k[j][:, b:-b]
+        X, M = G[J], K[J]
+        if m.mean() < .15:
+            out.append((at, 0, 0, 0, 0))
+            continue
+        c = lambda p, r: f(p[None, None], r[None, None])[0, 0]  # noqa: E731
+        both = c(M, m).clamp(min=1)
+        r = c(X * M, x * m) / torch.sqrt((c(X * X * M, m) * c(M, x * x * m)).clamp(min=1e-6))
+        r = torch.where(both > .5 * m.sum(), r, -1.)
+        p = int(r.argmax())
+        y, u = divmod(p, r.shape[1])
+        best = float(r[y, u])
+        far_ = r.clone()
+        far_[max(0, y - 8):y + 9, max(0, u - 4):u + 5] = -1
+        out.append((at, (y - a) * ground.step, (u - b) * ground.step, best, best - float(far_.max())))
+    return np.array(out)

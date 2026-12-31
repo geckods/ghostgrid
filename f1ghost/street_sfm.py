@@ -304,7 +304,8 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
     for i, c in r.cameras.items():
         c.params = list(q.lens.get(lap_of.get(i), q.camera))
     held, number = z["held"] if "held" in z else np.zeros(len(C0), bool), {str(n): i for i, n in enumerate(z["name"])}
-    for err, ang, sd, loss, free in rounds:
+    pick = np.random.default_rng(1)
+    for err, ang, sd, loss, free in (*rounds, *(((*rounds[-1][:4], None),) if q.start else ())):         # the last time only the points again
         for p in list(r.points3D):
             r.delete_point3D(p)
         p = pycolmap.IncrementalPipelineOptions()
@@ -319,9 +320,15 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
         m.complete_and_merge_tracks(p.triangulation)
         m.filter_points(p.mapper)
         m.end_reconstruction(False)
+        if free is None:
+            log(f"{r.num_points3D()} points in the end", flush=True)
+            break
+        if q.start:                                     # for the cameras two fifths of the points say as much, in less than half the time
+            for x in [x for x in r.points3D if pick.random() > .4]:
+                r.delete_point3D(x)
         b = pycolmap.BundleAdjustmentOptions()
-        b.refine_focal_length = free is True and not held.any() and not q.known
-        b.refine_extra_params = bool(free) and not held.any() and not q.known     # free = "k": the distortion only
+        b.refine_focal_length = free is True and not held.any() and (not q.known or bool(q.start))
+        b.refine_extra_params = bool(free) and not held.any() and (not q.known or bool(q.start))     # free = "k": the distortion only
         b.refine_principal_point = False
         b.ceres.loss_function_type, b.ceres.loss_function_scale = pycolmap.LossFunctionType.CAUCHY, loss
         b.ceres.solver_options.max_num_iterations, b.ceres.solver_options.num_threads = 12 if not free or sd < 2 else 18, threads
@@ -347,7 +354,7 @@ def adjust(q, log=print, threads=11, rounds=((40, 6, 1.0, 6., False), (20, 4, 1.
             po.ceres.prior_position_loss_function_type = pycolmap.LossFunctionType.CAUCHY
         pycolmap.create_pose_prior_bundle_adjuster(b, po, c, prior, r).solve()
         log(f"{r.num_points3D()} points, {r.compute_num_observations()} sightings, {r.update_point_3d_errors() or np.median([x.error for x in r.points3D.values()]):.2f} px, focal lengths "
-            f"{[round(float(k.params[0]), 1) for k in r.cameras.values()]}, {time.time() - t0:.0f} s", flush=True)
+            f"{[round(float(k.params[0]), 1) for k in r.cameras.values()]}, distortion {[round(float(k.params[3]), 3) for k in r.cameras.values()]}, {time.time() - t0:.0f} s", flush=True)
     os.makedirs(q.work / "ba", exist_ok=True)
     r.write(str(q.work / "ba"))
     (q.work / "ba" / "DONE").write_text("ok")
