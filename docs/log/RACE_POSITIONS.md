@@ -6,21 +6,68 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** ("The camera that looks back" below). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); pass 19 added one film ("Lap 1 through the trackside cameras"); the tables are the ones of pass 17.
+Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** ("The camera that looks back" below). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); pass 19 added one film ("Lap 1 through the trackside cameras"). **Pass 20 corrected Austria's tables (a frozen speed reading; "Turn 6 of lap 1") and filmed lap 1 on the broadcast's own cameras ("Lap 1 on the broadcast's cameras")**; Monaco and Azerbaijan are still the tables of pass 17.
 
-- **Result:** measured share Azerbaijan 41.9 -> 45.3 %, Monaco 60.9 -> 63.9 %, Austria 90.0 -> 91.2 %; J 0.4592 -> 0.4831, 0.6818 -> 0.7100, 0.6899 -> 0.7010; accuracy unchanged.
-- **Open from this pass:** cars in each other in Monaco, 8.0 -> 38.7 s, mostly followers a metre too close in slow corners. The backward picture shows the follower: its distance would settle this.
+- **Result:** measured share Azerbaijan 41.9 -> 45.3 %, Monaco 60.9 -> 63.9 %, Austria 90.0 -> 91.2 %; J 0.4592 -> 0.4831, 0.6818 -> 0.7100, 0.6899 -> 0.7010 (0.7020 after pass 20); accuracy unchanged.
+- **Open from pass 20:** Monaco and Azerbaijan have the same frozen speed readings (611 stretches, 308 s; 688 stretches, 420 s) and were not made again with the correction; the fifteen moments were filmed before it (in the Austrian ones cars moved by 5.6 m at most, mostly for 1 to 4 s).
+- **Open from pass 17:** cars in each other in Monaco, 8.0 -> 38.7 s, mostly followers a metre too close in slow corners. The backward picture shows the follower: its distance would settle this.
 - **Open, seen while checking film 07 (older than this pass):** at 757 to 760 s in Austria HAM is 5 to 8 m too far back beside VER, about 0.08 s; the real picture has HAM ahead on the left at 757 s, the game picture shows HAM almost a second later. Both are forward cameras; cause not looked for yet.
 - **A bug that cost two hours, do not repeat:** `zip(pictures, range(n))` takes one picture more than it gives; everything after the first block of a stretch was one step late.
 
-- **To look at:** two sets, both filmed in pass 18 from the tables of pass 17 (nothing in the tables changed since). [FILMS.md](FILMS.md) names the tables' commit and the code's commit for every film.
+- **To look at:** two sets, filmed in pass 18 from the tables of pass 17; lap 1 of Austria (public) again in pass 20 from the corrected ones. [FILMS.md](FILMS.md) names the tables' commit and the code's commit for every film.
   - *Comparison, private:* `<films>/`: fifteen moments and two whole laps beside the real video, lap 1 of Austria and Monaco. They hold broadcast pictures. Files ending in `_before` or `_threejs` are older.
-  - *Public:* `<films>/public/`: the same fifteen moments from high behind the car with the driver's view inset, lap 1 of all three races, lap 1 of Austria once more from the trackside cameras (pass 19), a short reel. No broadcast picture; Monaco and Baku on the drawn road.
-- **Banked:** `dataset/monaco_2026_race_pointmap/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_race_pointmap/` (J 0.7010, placed 95.6 %), `dataset/azerbaijan_2026_race_pointmap/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race_lines/` is the older paint method alone.
+  - *Public:* `<films>/public/`: the same fifteen moments from high behind the car with the driver's view inset, lap 1 of all three races, lap 1 of Austria once more from the trackside cameras (pass 19) and on the broadcast's cameras (pass 20), a short reel. No broadcast picture; Monaco and Baku on the drawn road.
+- **Banked:** `dataset/monaco_2026_race_pointmap/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_race_pointmap/` (J 0.7020, placed 95.6 %), `dataset/azerbaijan_2026_race_pointmap/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race_lines/` is the older paint method alone.
 - **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`ghostgrid/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
 - **If work goes on, in this order:** (0) what is found when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
 - **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); the backward camera in a drawing, or flat on the road, as the whole method (a fifth of the pictures, or none); learning the clocks again in Azerbaijan and Austria; denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
+
+## Lap 1 on the broadcast's cameras (pass 20, Dec 31)
+
+Public film `<films>/public/lap1_austria_broadcast.mp4`, 90 s, 50 pictures a second: the 15 shots of the international feed's first lap, from the same places, with the same direction, zoom and cuts. It starts with the feed's picture at 503.56 s of the recording, 4 s before t = 0, so both can run side by side. A private film with both pictures is `<films>/side_by_side_austria_broadcast.mp4`.
+
+**How a real camera was found.** For every shot one place, and for every picture yaw, pitch, roll and zoom, solved together from: background points followed from picture to picture; points of the game's circuit recognised in the feed's picture and in our render of the same moment, repeated with better renders; cars named by hand and their sizes. Then the result was rendered and compared, four to six rounds. Shot 13 stands on a cable: it flies about 150 m forward and sinks 9 m; its place is a curve. Shots 2 and 14 are one camera, 3 and 15 another. Result: `web/broadcast_austria.json`, a view every 0.04 s; view `broadcast` in `ghostgrid/ac_film.py`; `scripts/demo_films.sh broadcast:austria`. The solving scripts are not in the repository (they are work files, beside the data).
+
+**How near it is**, on 90 pictures not used for solving (in 54 of them enough points were recognised): distance between a point of the circuit in the feed and in our picture, of 1920 px width. Median of the pictures of a shot:
+
+| shot | from t, s | where | px |
+|---|---|---|---|
+| 1 | -4.0 | grid, main straight | not measurable by points; car sizes within 18 %, cars 20 px (median, used for solving) |
+| 2 | 1.8 | start, from turn 1 | 13 |
+| 3 | 8.7 | exit of turn 1 | 15 to 84 |
+| 4 | 12.7 | turn 2 | 15 |
+| 5 | 18.9 | down to turn 3 | 13 |
+| 6 | 23.3 | turn 3 | not measurable by points; the painted line at three hand-picked places 1, 1 and 141 px (used for solving), cars 41 px (median) |
+| 7 | 26.6 | after turn 3 | 23 |
+| 8 | 33.5 | turns 4 and 5 | 9 |
+| 9 | 42.6 | turn 6 | 15 |
+| 10 | 48.8 | turn 7 | 25 to 35 |
+| 11 | 54.6 | turn 8 | not measurable by points; barrier ends 3 to 41 px (used for solving), cars about 90 px (median) |
+| 12 | 60.6 | turn 9 | 17 |
+| 13 | 67.9 | turn 10, camera on a cable | 22 |
+| 14 | 76.8 | main straight, turn 1 | 9 |
+| 15 | 82.0 | exit of turn 1 | 11 to 67 |
+
+**The check it gives.** 842 sightings of cars, matched between feed and render: our cars pass 0.04 s after the real ones (median; quarter points 0.00 and 0.12 s) and 0.07 to 0.3 m beside them, by shot. This is not independent: the same cars helped to place the cameras, so read it as "nothing contradicts". In the last 2 s ANT and LEC (their second lap by then) are about 0.2 s late.
+
+**Faults**
+- In the blur of the fast pans (11.5 to 12.2 s, 18 to 18.6 s, 32 to 33.6 s, 52.5 to 54.6 s, 84 to 85.3 s) nothing of the circuit can be recognised. There the aim follows the cars of our tables, so these moments prove nothing about the cars' places.
+- The feed's first 0.4 s of the first shot were not solved; the camera stands still there.
+- Where the game has a wire fence, barrier or tyre wall right in front of the lens, that piece is left out (shots 2, 4, 12, 14; names in the file). It is then missing in the whole shot, also further away.
+- The game's circuit is older: kerbs, painted run-off, bridges and boards differ, and so do trees and light.
+- The game draws no bent lines; the lenses bend them by 1 to 6 % (the cable camera about 11 %). The zoom is the best compromise, up to about 30 px off at the edge.
+- Cars are a 2015 model in team colours. No blur, no crowd noise, no tower, no names. A small box shows the lap and our clock where the feed shows its lap.
+
+## Turn 6 of lap 1: LEC did not pass (pass 20)
+
+The film showed LEC ahead of HAM. The real feed and LEC's own camera show LEC going round the outside at 46 to 48 s and falling in behind by 48.6 s. **The tables were wrong**, by up to 9.8 m (47.8 to 49.8 s), not the film.
+
+- **Cause:** the speed channel repeats its last value when the telemetry drops out: 186 km/h for 2 s while LEC braked to 141, then 141 for 3 s. The smoothing trusted it and pushed the car up to 16 m away from its own pictures, which had it 11 m behind.
+- **Correction:** `frozen` in `ghostgrid/street_steady.py`: a value that stays the same for more than 0.6 s and then jumps by 2 m/s counts as silence. A short silence gets a larger error, a long one 1 m a step.
+- **Now:** LEC 5 to 9 m behind from 45.5 to 49.5 s, then 11 to 20 m.
+- **Whole race:** J 0.7010 -> 0.7020, placed 95.6 % as before, within half a metre 73.3 -> 73.4 %, cars in each other 17.2 -> 15.7 s. Where a car moved more than 2 m its pictures are now 2.2 m away instead of 4.8 m (1137 pictures, 79 % nearer).
+- In lap 1, OCO, RUS, LEC and STR moved most.
 
 ## Lap 1 through the trackside cameras (pass 19, Dec 31)
 
@@ -1011,6 +1058,9 @@ angle at standstill differs from the one at speed. The width does not have this 
 
 
 ## DECISIONS (taken without asking; all reversible)
+
+- **Pass 20, the broadcast's cameras.** The camera follows the feed even where our tables disagree with it; no car was moved. Only the blurred pans are aimed at our cars. The clocks were not shifted by the 0.04 s found. No timing tower and no names, so that nothing covers what is compared. The solving scripts stay outside the repository.
+- **Pass 20, tables.** Only Austria was made again with the corrected speed channel; the clocks were not learned again. The two public lap films of Austria were replaced; the earlier ones are kept beside the data (`work/before20`).
 
 | choice | reason |
 |---|---|
