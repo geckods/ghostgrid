@@ -11,6 +11,8 @@ from . import street_map, street_unfold
 
 STEP = 10.0          # m between the corrections' supports
 CELL = 25.0          # m over which the usual line is taken
+AHEAD = {"austria": 1.4}      # m the backward map lies too far on along the road where no drawn place says so: from the cars that followed LEC (391 sightings); the other
+#                               cars' followers saw 1.55 m before and .15 m after it
 
 
 def pieces(circuit, length):
@@ -120,7 +122,7 @@ def settle(circuit, source, drawn, out, log=print):
         s, d, _ = road.project(r[k, 2:5])
         h = road.heading(s)
         v, _, u = at(S, s % L)
-        w = at(fit(*b.T, parts, 1.5, 16.0, 13.0, 3.0), s % L)[0] if len(b) else 0 * s
+        w = at(fit(*b.T, parts, 1.5, 16.0, 13.0, 3.0), s % L)[0] if len(b) else 0 * s + AHEAD.get(circuit.name, 0.0)
         r[k, 2] -= w * np.cos(h) - v * np.sin(h)
         r[k, 3] -= w * np.sin(h) + v * np.cos(h)
         turn = at(T, s % L)[0]                                   # the map is turned by this much there: the pose turns back with it

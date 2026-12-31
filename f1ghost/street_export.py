@@ -302,7 +302,7 @@ def standing(A, lights):
 
 def table(args):
     """One car as columns, from ``begin`` to ``stop`` (s)."""
-    circuit, code, folder, begin, stop = args
+    circuit, code, folder, begin, stop, *back = args
     road, raw, whole = street_map.Road.load(circuit.work / "road.npz"), street_map.frame(circuit.work), street_unfold.load(circuit.work)
     late = partial(circuit.late, code)
 
@@ -326,7 +326,7 @@ def table(args):
     rough_at = lambda q: circuit.place(code, q[:, 0]) * road.length / circuit.length  # noqa: E731    today's lap count, not the one stored with the picture
     r[:, 16] = rough_at(r)
     A = put(r)
-    r3 = load(folder.parent / (folder.name + "_rear"), code, late)
+    r3 = load(folder.parent / (folder.name + "_rear"), code, late) if all(back) else None
     if r3 is not None and len(r3):                      # pictures of the camera that looks back
         r3 = r3.copy()
         r3[:, 16] = rough_at(r3)
@@ -431,11 +431,12 @@ def start(tabs, out):
 
 
 def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
-    """``steady``: places along the road tied to the speed channel (``street_steady``). Not for learning the clocks, which look at the same channel."""
+    """``steady``: places along the road tied to the speed channel (``street_steady``). Not for learning the clocks, which look at the same channel; and
+    then without the cameras that look back: their places are a metre or two less sure along the road, and their error went into the clocks of cars that never look back."""
     out.mkdir(parents=True, exist_ok=True)
     grid = (folder.parent / (folder.name + "_grid")).is_dir()
     with Pool(workers) as pool:
-        tabs = {c: v for c, v in pool.imap(table, [(circuit, c, folder, BEFORE if grid else 0, stop) for c in circuit.codes]) if v is not None}
+        tabs = {c: v for c, v in pool.imap(table, [(circuit, c, folder, BEFORE if grid else 0, stop, steady) for c in circuit.codes]) if v is not None}
         road = street_map.Road.load(circuit.work / "road.npz")
         at = slots(circuit, tabs) if steady and grid else {}
         if at:
