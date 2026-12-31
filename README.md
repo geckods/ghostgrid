@@ -15,6 +15,7 @@ measured, inferred or gap).
 
 **Any circuit** (so far Monaco, Austria and Azerbaijan): cars are located in a 3-D picture map of walls, signs, houses and paint. Tables: [dataset/monaco_2026_street](dataset/monaco_2026_street),
 [dataset/austria_2026_street](dataset/austria_2026_street) (better than `austria_2026_race`: map and paint merged). `start.csv.xz` holds the seconds before t = 0, `score.json` the checks.
+Cars whose camera looks back are placed too, in a map of their own ("The camera that looks back" in [RACE_POSITIONS.md](RACE_POSITIONS.md), with the commands).
 Everything that belongs to one race is in `sessions/<name>.json`. A new race:
 
 ```sh

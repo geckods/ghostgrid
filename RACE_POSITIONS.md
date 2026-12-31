@@ -18,7 +18,7 @@ Written Dec 31, 04:50, **pass 17, running: the camera that looks back as a sourc
 - **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`f1ghost/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
 - **If work goes on, in this order:** (0) what the user finds when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) white lines (`f1ghost/street_lines.py`) as a place across the road for every camera that looks back, whole race: they need no map and no lens; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
-- **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
+- **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); the backward camera in a drawing, or flat on the road, as the whole method (a fifth of the pictures, or none); learning the clocks again in Azerbaijan and Austria; denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
 
 <!-- moments -->
 ## Fifteen moments, filmed in both worlds
@@ -854,13 +854,13 @@ Side by side is the weakest situation for the checking detector too, because the
 | forward, above the driver | 718 px; five or six cars 731 to 737 px; GAS in Monaco 640 px | **checked**: 7,051 sightings, scatter 0.18 m |
 | visor (OCO, RUS, ALB, LEC) | 850 px | **checked** on OCO and ALB: 203 sightings, scatter 0.20 m, 78 % within 0.5 m. In the table, `camera` = visor |
 | side pod, looking forward (HUL) | 520 px | **weakly checked**: 46 sightings, scatter 0.32 m, 63 %. In the table with 0.3 m added to its error |
-| rear-facing (GAS, COL, SAI, HAD, ANT, ALB, BOT) | about 905 px (Alpine), 1,090 px (others) | **tried, not good enough, left as gaps** |
+| rear-facing | solved per car: 887 px (Alpine in Monaco), 973 to 1,104 px (others) | **checked**, second attempt: Monaco 0.27 m (1,217 sightings), Austria 0.35 m (691); see "The camera that looks back". In the table, `camera` = rear, 0.3 m added to its error |
 | facing the driver, graphics, logo | | no road in view; cannot work |
 
-**The rear camera, in numbers.** It got its own map from six laps. About 90 % of GAS's pictures and 50 to 75 % of other cars' are recognised in it, which looks like success. But
+**The rear camera, first attempt (replaced; kept because it shows what goes wrong).** It got its own map from six laps. About 90 % of GAS's pictures and 50 to 75 % of other cars' are recognised in it, which looks like success. But
 following cars put those cars **1.27 m** (median) away from where the rear pictures did, only 23 % were within 0.5 m, and there was a shift of 2 m along the
 track (151 sightings). Recognised is not the same as placed. A camera that looks back along its own path cannot tell a longer lens from a narrower street, and the
-car's own wing hides the near road. So these samples stay gaps with the reason `rear_camera` or `other_picture`. The cars concerned lose the time they show that camera.
+car's own wing hides the near road. So these samples stayed gaps until the second attempt.
 
 **A car's lens must be its own.** Two teams' cars and some others use a slightly longer lens. With the common value their camera height scattered by 0.08-0.14 m in
 Austria (others: 0.04 m). With 737 px it scatters by 0.02-0.04 m, and up to 40 % more points are recognised. In Monaco the same change moves the sideways place by only 0.05 m.
@@ -949,7 +949,11 @@ angle at standstill differs from the one at speed. The width does not have this 
 | network weights downloaded (SuperPoint, LightGlue; SegFormer tried and rejected) | a wall/road labelling network was unusable on these pictures |
 | Monaco t 5,520-7,870 not processed | red flag, cars parked |
 | the time of STR's and LEC's impact read from the speed channel and the pictures | no position feed then |
-| rear-camera pictures of Monaco left as gaps | 1.27 m median error against following cars |
+| rear-camera pictures of Monaco left as gaps (until pass 17) | 1.27 m median error against following cars |
+| backward places count as `measured`, camera `rear`, with 0.3 m added to their error | 0.27 m (Monaco) and 0.35 m (Austria) against following cars, as good as the side pod's; better than assuming the usual line |
+| the backward map is laid on the forward one by the other cars' usual line | the only witness that exists all round the lap; a car's own places never enter its own correction |
+| Austria's backward places moved back 1.4 m along the road | nothing holds that map along the road; one number from the cars following LEC, confirmed by the other cars' followers |
+| Azerbaijan and Austria keep the video clocks they had | learning them again with the new places gave a lower score |
 | visor and side-pod pictures used, moved to the car's middle by one number per camera (`map3d/offsets.json`) | following cars confirm them; the side pod carries 0.3 m extra error |
 | 6 of the matcher's 9 layers; four videos decoded by the processor | 2 mm difference, same share placed; about 1.4 times as fast |
 | own lens for GAS and five others (Monaco), six cars (Austria) | their camera heights showed it |
