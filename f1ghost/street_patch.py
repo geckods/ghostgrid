@@ -160,8 +160,8 @@ def guide(q, log=print, workers=9, off=4.0):
     P = lambda v: np.array([np.interp(v % road.length, road.arc, road.line[:, k], period=road.length) for k in range(3)])  # noqa: E731
 
     def pose(n):
-        if n in q.anchor:
-            return q.anchor[n]
+        if n in q.anchor or n in q.start:
+            return q.anchor.get(n) or q.start[n]
         f = P(S[n] + 4) - P(S[n] - 4)
         f /= np.linalg.norm(f)
         lf = np.array([-f[1], f[0], 0]) / np.hypot(f[0], f[1])

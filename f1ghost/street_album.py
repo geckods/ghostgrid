@@ -130,7 +130,7 @@ def matches(album, finder, code, t, s, d, seen, m, batch=24, which=None):
     R, C = G.pose(torch.from_numpy(q).cuda())
     return dict(picture=np.array([v[0] for v in out]), page=np.array([v[1] for v in out]), start=q, R=R.double().cpu().numpy(), C=C.double().cpu().numpy() + G.origin,
                 along=G.along[torch.from_numpy((q[:, 0] / G.step).astype(int) % G.n).cuda()].cpu().numpy().astype(float) * [1, 1, 0], n=np.array([len(v[2]) for v in out]),
-                xy=np.concatenate([v[2] for v in out]), X=np.concatenate([v[3] for v in out]), wall=np.concatenate([v[4] for v in out]))
+                xy=finder.strip(np.concatenate([v[2] for v in out])) if hasattr(finder, "strip") else np.concatenate([v[2] for v in out]), X=np.concatenate([v[3] for v in out]), wall=np.concatenate([v[4] for v in out]))
 
 
 NEAR = (400., 100., 30., 12., 6., 3., 3., 2.5)                    # rounds of ``solve`` for one page, whose own place is the start
@@ -139,19 +139,19 @@ NEAR = (400., 100., 30., 12., 6., 3., 3., 2.5)                    # rounds of ``
 def _pose(job):
     """One picture from its pages. Advertisements repeat: a page 20 m away may show the same letters on the next panel. So every page is asked alone first, answers further
     than ``limit`` m from where the car should be are dropped, and the answer that most points of all pages agree with wins."""
-    xy, X, wall, page, R, C, along, yaw, off, lens, hold, limit = job
+    xy, X, wall, page, R, C, along, yaw, off, lens, hold, limit, fine = job
     best = None
     for n in range(len(R)):
         k = page == n
         if k.sum() < 12:
             continue
-        Rn, Cn, good, dx, _ = solve(xy[k], X[k], wall[k], lens, R[n], C[n], along[n], hold, rounds=NEAR)
+        Rn, Cn, good, dx, _ = solve(xy[k], X[k], wall[k], lens, R[n], C[n], along[n], hold, rounds=NEAR, **fine)
         if good.sum() < 12 or abs(off[n] + dx[0]) > limit:
             continue
         # the attitude stays held to the car's own, so the second look begins from the page again, moved to the answer
         x = np.array([dx[0], dx[1], 0, 0, 0, 0])
         C1 = C[n] + along[n] * x[0] + np.array([-along[n][1], along[n][0], 0]) * x[1]
-        r = solve(xy, X, wall, lens, R[n], C1, along[n], hold, rounds=(12., 6., 3., 3., 2.5))
+        r = solve(xy, X, wall, lens, R[n], C1, along[n], hold, rounds=(12., 6., 3., 3., 2.5), **fine)
         if abs(off[n] + dx[0] + r[3][0]) <= limit and (best is None or r[2].sum() > best[0][2].sum()):
             best = r, yaw[n], x
     if best is None:
@@ -161,8 +161,9 @@ def _pose(job):
     return Rn, Cn, good.sum(), len(xy), dx + x + np.array([0, 0, y, 0, 0, 0]), sure, agree, (good & wall).sum()
 
 
-def poses(z, lens, pool, length, off=0.0, limit=8.0, hold=HOLD):
-    """The processor's part: {number of the picture: pose} from what ``matches`` kept. ``off``: how far the pictures should be from their rough place (m)."""
+def poses(z, lens, pool, length, off=0.0, limit=8.0, hold=HOLD, fine=None):
+    """The processor's part: {number of the picture: pose} from what ``matches`` kept. ``off``: how far the pictures should be from their rough place (m);
+    ``fine``: how well the points' places are known (``side``, ``up``, ``px`` of ``solve``)."""
     e = np.r_[0, np.cumsum(z["n"])]
     first = np.flatnonzero(np.r_[True, np.diff(z["picture"]) != 0])
     from_there = (z["start"][:, 0] - (z["s0"] + off)[z["picture"]] + length / 2) % length - length / 2
@@ -171,7 +172,7 @@ def poses(z, lens, pool, length, off=0.0, limit=8.0, hold=HOLD):
         w = slice(e[a], e[b])
         if e[b] - e[a] >= 12:
             jobs.append((z["xy"][w].astype(float), z["X"][w], z["wall"][w], np.repeat(np.arange(b - a), z["n"][a:b]), z["R"][a:b], z["C"][a:b], z["along"][a:b], z["start"][a:b, 2], from_there[a:b],
-                         lens, hold, limit))
+                         lens, hold, limit, fine or {}))
             who.append(int(z["picture"][a]))
     return {i: r for i, r in zip(who, pool.map(_pose, jobs, chunksize=8)) if r is not None}
 

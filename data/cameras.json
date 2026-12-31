@@ -5,7 +5,10 @@
   "visor_sigma": 0.1,
   "side": 0.05,
   "side_ahead": -2.2,
-  "side_sigma": 0.3
+  "side_sigma": 0.3,
+  "rear": 0.05,
+  "rear_ahead": 0.3,
+  "rear_sigma": 0.2
  },
- "_from": "sightings by following cars, t 0-4400: visor 203 (OCO, ALB), side pod 46 (HUL)"
+ "_from": "sightings by following cars, t 0-4400: visor 203 (OCO, ALB), side pod 46 (HUL); rear: sightings by following cars in Monaco 259 and Azerbaijan 12, along the car against the timing data"
 }

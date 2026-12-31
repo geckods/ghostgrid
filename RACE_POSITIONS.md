@@ -6,7 +6,12 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 31, night, end of the twelfth pass: **his reports on the fifteen films** (05, 08, 10, 11, 12, 13, 14 and turn 3 of Austria). Each one was traced to its cause; the answers stand in "His reports on the fifteen films" in the next section. Finished, nothing is running.
+Written Dec 31, 04:50, **pass 17, running: the camera that looks back as a source of its own** (his question: *"can we ask claude to make rear camera a free source in the next pass, so that we can increase both coverage and quality?"*). His seven reports on the films are finished (twelfth pass; answers in the next section).
+
+- **Works so far, backward camera:** a picture is compared with a *drawing* of the road and its walls as that camera would see them (`f1ghost/street_drawn.py`, reference made from forward laps: `street_walls.py`), nothing from another camera of the same car is needed. Placed pictures then serve as an *album* for other laps (`street_album.py`). Checked: along the road the places fit the timing data to about 0.03 s in every quarter of every stretch in Azerbaijan; sideways 0.15 m (12 sightings) and in Monaco 0.26 m, 0.18 m where the sighting is a good one (259 sightings).
+- **First tables with it (Azerbaijan, about 21 % of its backward pictures placed):** measured 41.8 -> 42.2 %, J 0.4592 -> 0.4612, placed 65.5 -> 66.1 %.
+- **Running:** a picture map of backward laps held by those places (`street_backmap.py`, `scripts/backmap.py`), then every backward picture placed in it (`scripts/backplace.py`, `scripts/album_poses.py`, `scripts/rear_poses.py`, `scripts/street_bank.py`).
+- **A bug that cost two hours, do not repeat:** `zip(pictures, range(n))` takes one picture more than it gives; everything after the first block of a stretch was one step late.
 
 - **To look at:** `/home/hermes/tmp/f1-lapview/moment_01_…mp4` to `moment_15_…mp4`. New in this pass: 05 to 14. Unchanged: 01 to 04 and 15. `lap1_austria.mp4` and `side_by_side_austria_NOR.mp4` are new too, because turn 3 jerked there as well.
 - **Banked:** `dataset/monaco_2026_street/` (J 0.6818, placed 85.7 %), `dataset/austria_2026_street/` (J 0.6899, placed 94.4 %), `dataset/azerbaijan_2026_street/` (J 0.4592, placed 65.5 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
