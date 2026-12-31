@@ -2,8 +2,12 @@
 # Films that may be shown in public: only our own render, no picture of the broadcast, the measured road as a drawing. demo_films.sh moment:<race>_<id> | lap:<race> ...
 # A moment: high behind the car, the driver's view inset. Folder: DEMO, or public/ beside the other films. scripts/film_list.py writes what each film was made from.
 R=$(cd "$(dirname "$0")/.." && pwd); cd $R; S=$(python3 -m f1ghost.local data)/scene; O=${DEMO:-$(python3 -m f1ghost.local films)/public}; mkdir -p $O; export OMP_NUM_THREADS=1
+credit() {                                                 # race, film, finished film: who made it, and whose map the town is from
+  c="Unofficial. Positions measured by f1ghost."; [ $1 = azerbaijan ] && c="$c Town © OpenStreetMap contributors."
+  ffmpeg -v error -y -i $2 -vf "drawtext=text='$c':fontsize=17:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6:x=w-tw-32:y=32" -an -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -movflags +faststart ${3%.mp4}.part.mp4 && mv ${3%.mp4}.part.mp4 $3
+}
 for x in "$@"; do IFS=: read what n <<<"$x"
-  if [ $what = lap ]; then python3 scripts/ac_film.py $n film $S/demo_lap1_$n.mp4 --log --drawn && mv $S/demo_lap1_$n.mp4 $O/lap1_$n.mp4 && echo DONE $x; continue; fi
+  if [ $what = lap ]; then python3 scripts/ac_film.py $n film $S/demo_lap1_$n.mp4 --log --drawn && credit $n $S/demo_lap1_$n.mp4 $O/lap1_$n.mp4 && echo DONE $x; continue; fi
   IFS=$'\t' read k t0 t1 race to say <<<$(python3 -c "
 import json
 M=json.load(open('data/moments.json'))['moments']
