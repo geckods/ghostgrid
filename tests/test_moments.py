@@ -134,22 +134,22 @@ class Detour(unittest.TestCase):
         self.assertEqual(street_steady.detours(np.column_stack([t, np.cumsum(v2) * .1])[seen], (t, v2), 0.0), [])
 
 
-@unittest.skipUnless((ROOT / "dataset" / "austria_2026_street").exists(), "needs the tables")
+@unittest.skipUnless((ROOT / "dataset" / "austria_2026_race_pointmap").exists(), "needs the tables")
 class Dead(unittest.TestCase):
     def test_a_car_whose_feed_died_does_not_drive_on(self):
         """SAI in Austria: the feed holds 52 m/s to the end of the race; the car stood beside the pit wall from 1744 s on."""
-        with lzma.open(ROOT / "dataset" / "austria_2026_street" / "SAI.csv.xz", "rt") as f:
+        with lzma.open(ROOT / "dataset" / "austria_2026_race_pointmap" / "SAI.csv.xz", "rt") as f:
             s = {float(r["t_s"]): float(r["dist_m"]) for r in csv.DictReader(f) if r["dist_m"] and float(r["t_s"]) > 1735}
         self.assertLess(abs(s[1800.0] - s[1746.0]), 5)
         self.assertTrue(200 < s[1746.0] - s[1736.0] < 260)          # start line and grid boxes in the picture: 234 m
 
 
-@unittest.skipUnless((ROOT / "dataset" / "austria_2026_street").exists(), "needs the tables")
+@unittest.skipUnless((ROOT / "dataset" / "austria_2026_race_pointmap").exists(), "needs the tables")
 class Start(unittest.TestCase):
     def test_no_car_jumps_when_the_race_clock_starts(self):
         """The seconds before t = 0 and the tables from t = 0 on are two files; a car stood in its grid slot in one and 12 to 34 m further in the other."""
         for race in ("monaco", "austria", "azerbaijan"):
-            folder, last = ROOT / "dataset" / f"{race}_2026_street", {}
+            folder, last = ROOT / "dataset" / f"{race}_2026_race_pointmap", {}
             with lzma.open(folder / "start.csv.xz", "rt") as f:
                 for r in csv.DictReader(f):
                     last[r["car"]] = float(r["dist_m"])

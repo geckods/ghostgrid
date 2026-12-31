@@ -6,25 +6,25 @@ The films are not in the repository. Written by `scripts/film_list.py`; checksum
 
 | film | what | tables | tables from commit | filmed with commit | broadcast pictures | s |
 |---|---|---|---|---|---|---|
-| lap1_austria.mp4 | lap 1 | dataset/austria_2026_street | e8f6346 | e05adcc | no | 92.5 |
-| lap1_austria_trackside.mp4 | lap 1, from the circuit's own trackside cameras | dataset/austria_2026_street | e8f6346 | 4ab2f81 | no | 91.5 |
-| lap1_azerbaijan.mp4 | lap 1 | dataset/azerbaijan_2026_street | bc8c94e | e05adcc | no | 135.1 |
-| lap1_monaco.mp4 | lap 1 | dataset/monaco_2026_street | 785d1f8 | e05adcc | no | 131.3 |
-| moment_01_monaco_ver_start.mp4 | VER, second on the grid, does not get away; the whole field goes past | dataset/monaco_2026_street | 785d1f8 | e05adcc | no | 23.0 |
-| moment_02_monaco_str_crash.mp4 | STR crashes into the wall at the last corner | dataset/monaco_2026_street | 785d1f8 | e05adcc | no | 26.0 |
-| moment_03_monaco_lec_crash.mp4 | LEC, third, crashes at the same corner as the race goes green | dataset/monaco_2026_street | 785d1f8 | e05adcc | no | 26.0 |
-| moment_04_monaco_restart.mp4 | standing restart: RUS gets past GAS and HAD on the way to the first corner | dataset/monaco_2026_street | 785d1f8 | e05adcc | no | 24.0 |
-| moment_05_monaco_sai_collisions.mp4 | SAI hit twice around the hairpin and Portier: HUL, then COL | dataset/monaco_2026_street | 785d1f8 | e05adcc | no | 24.0 |
-| moment_06_austria_ant_off.mp4 | start; ANT runs off the road at turn 1 and again at turn 3 | dataset/austria_2026_street | e8f6346 | e05adcc | no | 34.0 |
-| moment_07_austria_ver_ham_gravel.mp4 | VER and HAM side by side from turn 3; VER is pushed to the gravel at turn 6 | dataset/austria_2026_street | e8f6346 | e05adcc | no | 38.0 |
-| moment_08_austria_ver_takes_second.mp4 | VER dives past HAM at turn 3, HAM comes back, VER passes for good | dataset/austria_2026_street | e8f6346 | e05adcc | no | 42.0 |
-| moment_09_austria_sai_stops.mp4 | SAI's car dies and stops on the start-finish straight | dataset/austria_2026_street | e8f6346 | e05adcc | no | 32.0 |
-| moment_10_austria_pia_lec_contact.mp4 | PIA attacks LEC into turn 3, they touch; HAM, filming, passes LEC too | dataset/austria_2026_street | e8f6346 | e05adcc | no | 34.0 |
-| moment_11_azerbaijan_alb_crash.mp4 | ALB hits the barrier; seen from OCO, the next car behind (ALB's own camera looked back) | dataset/azerbaijan_2026_street | bc8c94e | e05adcc | no | 24.0 |
-| moment_12_azerbaijan_col_gas_nor.mp4 | restart: COL locks up, hits GAS, who hits NOR; all three out | dataset/azerbaijan_2026_street | bc8c94e | e05adcc | no | 22.0 |
-| moment_13_azerbaijan_law_spin.mp4 | same restart, further back: LAW is hit by the team mate LIN and spins | dataset/azerbaijan_2026_street | bc8c94e | e05adcc | no | 28.0 |
-| moment_14_azerbaijan_pia_lockup.mp4 | PIA, third, locks up at turn 1 defending from HAD and ends in the escape road | dataset/azerbaijan_2026_street | bc8c94e | e05adcc | no | 32.0 |
-| moment_15_azerbaijan_bot_crash.mp4 | BOT goes straight into the barrier at turn 15 on the last lap | dataset/azerbaijan_2026_street | bc8c94e | e05adcc | no | 26.0 |
+| lap1_austria.mp4 | lap 1 | dataset/austria_2026_race_pointmap | e8f6346 | e05adcc | no | 92.5 |
+| lap1_austria_trackside.mp4 | lap 1, from the circuit's own trackside cameras | dataset/austria_2026_race_pointmap | e8f6346 | 4ab2f81 | no | 91.5 |
+| lap1_azerbaijan.mp4 | lap 1 | dataset/azerbaijan_2026_race_pointmap | bc8c94e | e05adcc | no | 135.1 |
+| lap1_monaco.mp4 | lap 1 | dataset/monaco_2026_race_pointmap | 785d1f8 | e05adcc | no | 131.3 |
+| moment_01_monaco_ver_start.mp4 | VER, second on the grid, does not get away; the whole field goes past | dataset/monaco_2026_race_pointmap | 785d1f8 | e05adcc | no | 23.0 |
+| moment_02_monaco_str_crash.mp4 | STR crashes into the wall at the last corner | dataset/monaco_2026_race_pointmap | 785d1f8 | e05adcc | no | 26.0 |
+| moment_03_monaco_lec_crash.mp4 | LEC, third, crashes at the same corner as the race goes green | dataset/monaco_2026_race_pointmap | 785d1f8 | e05adcc | no | 26.0 |
+| moment_04_monaco_restart.mp4 | standing restart: RUS gets past GAS and HAD on the way to the first corner | dataset/monaco_2026_race_pointmap | 785d1f8 | e05adcc | no | 24.0 |
+| moment_05_monaco_sai_collisions.mp4 | SAI hit twice around the hairpin and Portier: HUL, then COL | dataset/monaco_2026_race_pointmap | 785d1f8 | e05adcc | no | 24.0 |
+| moment_06_austria_ant_off.mp4 | start; ANT runs off the road at turn 1 and again at turn 3 | dataset/austria_2026_race_pointmap | e8f6346 | e05adcc | no | 34.0 |
+| moment_07_austria_ver_ham_gravel.mp4 | VER and HAM side by side from turn 3; VER is pushed to the gravel at turn 6 | dataset/austria_2026_race_pointmap | e8f6346 | e05adcc | no | 38.0 |
+| moment_08_austria_ver_takes_second.mp4 | VER dives past HAM at turn 3, HAM comes back, VER passes for good | dataset/austria_2026_race_pointmap | e8f6346 | e05adcc | no | 42.0 |
+| moment_09_austria_sai_stops.mp4 | SAI's car dies and stops on the start-finish straight | dataset/austria_2026_race_pointmap | e8f6346 | e05adcc | no | 32.0 |
+| moment_10_austria_pia_lec_contact.mp4 | PIA attacks LEC into turn 3, they touch; HAM, filming, passes LEC too | dataset/austria_2026_race_pointmap | e8f6346 | e05adcc | no | 34.0 |
+| moment_11_azerbaijan_alb_crash.mp4 | ALB hits the barrier; seen from OCO, the next car behind (ALB's own camera looked back) | dataset/azerbaijan_2026_race_pointmap | bc8c94e | e05adcc | no | 24.0 |
+| moment_12_azerbaijan_col_gas_nor.mp4 | restart: COL locks up, hits GAS, who hits NOR; all three out | dataset/azerbaijan_2026_race_pointmap | bc8c94e | e05adcc | no | 22.0 |
+| moment_13_azerbaijan_law_spin.mp4 | same restart, further back: LAW is hit by the team mate LIN and spins | dataset/azerbaijan_2026_race_pointmap | bc8c94e | e05adcc | no | 28.0 |
+| moment_14_azerbaijan_pia_lockup.mp4 | PIA, third, locks up at turn 1 defending from HAD and ends in the escape road | dataset/azerbaijan_2026_race_pointmap | bc8c94e | e05adcc | no | 32.0 |
+| moment_15_azerbaijan_bot_crash.mp4 | BOT goes straight into the barrier at turn 15 on the last lap | dataset/azerbaijan_2026_race_pointmap | bc8c94e | e05adcc | no | 26.0 |
 | reel.mp4 | cut from the other films in this folder | see the single films |  | e05adcc | no | 91.0 |
 
 The lap films got their credit line afterwards (`credit` in `scripts/demo_films.sh`, a later commit); the reel is `scripts/demo_reel.sh`.
@@ -35,24 +35,24 @@ The lap films got their credit line afterwards (`credit` in `scripts/demo_films.
 
 | film | what | tables | tables from commit | filmed with commit | broadcast pictures | s |
 |---|---|---|---|---|---|---|
-| lap1_austria.mp4 | lap 1 | dataset/austria_2026_street | e8f6346 | 750f4a7 | no | 92.5 |
-| lap1_monaco.mp4 | lap 1 | dataset/monaco_2026_street | 785d1f8 | 750f4a7 | in the road surface | 131.3 |
-| moment_01_monaco_ver_start.mp4 | VER, second on the grid, does not get away; the whole field goes past | dataset/monaco_2026_street | 785d1f8 | 750f4a7 | yes | 23.0 |
-| moment_02_monaco_str_crash.mp4 | STR crashes into the wall at the last corner | dataset/monaco_2026_street | 785d1f8 | 750f4a7 | yes | 26.0 |
-| moment_03_monaco_lec_crash.mp4 | LEC, third, crashes at the same corner as the race goes green | dataset/monaco_2026_street | 785d1f8 | 750f4a7 | yes | 26.0 |
-| moment_04_monaco_restart.mp4 | standing restart: RUS gets past GAS and HAD on the way to the first corner | dataset/monaco_2026_street | 785d1f8 | 750f4a7 | yes | 24.0 |
-| moment_05_monaco_sai_collisions.mp4 | SAI hit twice around the hairpin and Portier: HUL, then COL | dataset/monaco_2026_street | 785d1f8 | 750f4a7 | yes | 24.0 |
-| moment_06_austria_ant_off.mp4 | start; ANT runs off the road at turn 1 and again at turn 3 | dataset/austria_2026_street | e8f6346 | 750f4a7 | yes | 34.0 |
-| moment_07_austria_ver_ham_gravel.mp4 | VER and HAM side by side from turn 3; VER is pushed to the gravel at turn 6 | dataset/austria_2026_street | e8f6346 | 750f4a7 | yes | 38.0 |
-| moment_08_austria_ver_takes_second.mp4 | VER dives past HAM at turn 3, HAM comes back, VER passes for good | dataset/austria_2026_street | e8f6346 | 750f4a7 | yes | 42.0 |
-| moment_09_austria_sai_stops.mp4 | SAI's car dies and stops on the start-finish straight | dataset/austria_2026_street | e8f6346 | 750f4a7 | yes | 32.0 |
-| moment_10_austria_pia_lec_contact.mp4 | PIA attacks LEC into turn 3, they touch; HAM, filming, passes LEC too | dataset/austria_2026_street | e8f6346 | 750f4a7 | yes | 34.0 |
-| moment_11_azerbaijan_alb_crash.mp4 | ALB hits the barrier; seen from OCO, the next car behind (ALB's own camera looked back) | dataset/azerbaijan_2026_street | bc8c94e | 750f4a7 | yes | 24.0 |
-| moment_12_azerbaijan_col_gas_nor.mp4 | restart: COL locks up, hits GAS, who hits NOR; all three out | dataset/azerbaijan_2026_street | bc8c94e | 750f4a7 | yes | 22.0 |
-| moment_13_azerbaijan_law_spin.mp4 | same restart, further back: LAW is hit by the team mate LIN and spins | dataset/azerbaijan_2026_street | bc8c94e | 750f4a7 | yes | 28.0 |
-| moment_14_azerbaijan_pia_lockup.mp4 | PIA, third, locks up at turn 1 defending from HAD and ends in the escape road | dataset/azerbaijan_2026_street | bc8c94e | 750f4a7 | yes | 32.0 |
-| moment_15_azerbaijan_bot_crash.mp4 | BOT goes straight into the barrier at turn 15 on the last lap | dataset/azerbaijan_2026_street | bc8c94e | 750f4a7 | yes | 26.0 |
-| side_by_side_austria_NOR.mp4 | lap 1 | dataset/austria_2026_street | e8f6346 | 750f4a7 | yes | 80.0 |
-| side_by_side_monaco_HAM.mp4 | lap 1 | dataset/monaco_2026_street | 785d1f8 | 750f4a7 | yes | 80.0 |
+| lap1_austria.mp4 | lap 1 | dataset/austria_2026_race_pointmap | e8f6346 | 750f4a7 | no | 92.5 |
+| lap1_monaco.mp4 | lap 1 | dataset/monaco_2026_race_pointmap | 785d1f8 | 750f4a7 | in the road surface | 131.3 |
+| moment_01_monaco_ver_start.mp4 | VER, second on the grid, does not get away; the whole field goes past | dataset/monaco_2026_race_pointmap | 785d1f8 | 750f4a7 | yes | 23.0 |
+| moment_02_monaco_str_crash.mp4 | STR crashes into the wall at the last corner | dataset/monaco_2026_race_pointmap | 785d1f8 | 750f4a7 | yes | 26.0 |
+| moment_03_monaco_lec_crash.mp4 | LEC, third, crashes at the same corner as the race goes green | dataset/monaco_2026_race_pointmap | 785d1f8 | 750f4a7 | yes | 26.0 |
+| moment_04_monaco_restart.mp4 | standing restart: RUS gets past GAS and HAD on the way to the first corner | dataset/monaco_2026_race_pointmap | 785d1f8 | 750f4a7 | yes | 24.0 |
+| moment_05_monaco_sai_collisions.mp4 | SAI hit twice around the hairpin and Portier: HUL, then COL | dataset/monaco_2026_race_pointmap | 785d1f8 | 750f4a7 | yes | 24.0 |
+| moment_06_austria_ant_off.mp4 | start; ANT runs off the road at turn 1 and again at turn 3 | dataset/austria_2026_race_pointmap | e8f6346 | 750f4a7 | yes | 34.0 |
+| moment_07_austria_ver_ham_gravel.mp4 | VER and HAM side by side from turn 3; VER is pushed to the gravel at turn 6 | dataset/austria_2026_race_pointmap | e8f6346 | 750f4a7 | yes | 38.0 |
+| moment_08_austria_ver_takes_second.mp4 | VER dives past HAM at turn 3, HAM comes back, VER passes for good | dataset/austria_2026_race_pointmap | e8f6346 | 750f4a7 | yes | 42.0 |
+| moment_09_austria_sai_stops.mp4 | SAI's car dies and stops on the start-finish straight | dataset/austria_2026_race_pointmap | e8f6346 | 750f4a7 | yes | 32.0 |
+| moment_10_austria_pia_lec_contact.mp4 | PIA attacks LEC into turn 3, they touch; HAM, filming, passes LEC too | dataset/austria_2026_race_pointmap | e8f6346 | 750f4a7 | yes | 34.0 |
+| moment_11_azerbaijan_alb_crash.mp4 | ALB hits the barrier; seen from OCO, the next car behind (ALB's own camera looked back) | dataset/azerbaijan_2026_race_pointmap | bc8c94e | 750f4a7 | yes | 24.0 |
+| moment_12_azerbaijan_col_gas_nor.mp4 | restart: COL locks up, hits GAS, who hits NOR; all three out | dataset/azerbaijan_2026_race_pointmap | bc8c94e | 750f4a7 | yes | 22.0 |
+| moment_13_azerbaijan_law_spin.mp4 | same restart, further back: LAW is hit by the team mate LIN and spins | dataset/azerbaijan_2026_race_pointmap | bc8c94e | 750f4a7 | yes | 28.0 |
+| moment_14_azerbaijan_pia_lockup.mp4 | PIA, third, locks up at turn 1 defending from HAD and ends in the escape road | dataset/azerbaijan_2026_race_pointmap | bc8c94e | 750f4a7 | yes | 32.0 |
+| moment_15_azerbaijan_bot_crash.mp4 | BOT goes straight into the barrier at turn 15 on the last lap | dataset/azerbaijan_2026_race_pointmap | bc8c94e | 750f4a7 | yes | 26.0 |
+| side_by_side_austria_NOR.mp4 | lap 1 | dataset/austria_2026_race_pointmap | e8f6346 | 750f4a7 | yes | 80.0 |
+| side_by_side_monaco_HAM.mp4 | lap 1 | dataset/monaco_2026_race_pointmap | 785d1f8 | 750f4a7 | yes | 80.0 |
 
 Older than this code, so not made from it: lap1_austria_before.mp4, lap1_austria_threejs.mp4, lap1_monaco_before.mp4, lap1_monaco_threejs.mp4, side_by_side_austria_NOR_before.mp4, side_by_side_austria_NOR_threejs.mp4, side_by_side_monaco_HAM_before.mp4, side_by_side_monaco_HAM_threejs.mp4

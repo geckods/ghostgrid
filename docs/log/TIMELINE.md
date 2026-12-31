@@ -10,11 +10,11 @@ battling cars side by side is described in [LATERAL.md](LATERAL.md). For **Norri
 position is now **measured** from onboard video, to about ±0.3 m: [ONBOARD.md](ONBOARD.md).
 Other cars' videos and public track data were tested as extra sources: [LATERAL_MULTI.md](LATERAL_MULTI.md).
 **All 22 cars, whole race**, from their onboard videos: [RACE_POSITIONS.md](RACE_POSITIONS.md).
-The tables are in [dataset/austria_2026_race](../../dataset/austria_2026_race) (`xz -d NOR.csv.xz`; 10 samples a second, every sample marked
+The tables are in [dataset/austria_2026_race_lines](../../dataset/austria_2026_race_lines) (`xz -d NOR.csv.xz`; 10 samples a second, every sample marked
 measured, inferred or gap).
 
-**Any circuit** (so far Monaco, Austria and Azerbaijan): cars are located in a 3-D picture map of walls, signs, houses and paint. Tables: [dataset/monaco_2026_street](../../dataset/monaco_2026_street),
-[dataset/austria_2026_street](../../dataset/austria_2026_street) (better than `austria_2026_race`: map and paint merged). `start.csv.xz` holds the seconds before t = 0, `score.json` the checks.
+**Any circuit** (so far Monaco, Austria and Azerbaijan): cars are located in a 3-D picture map of walls, signs, houses and paint. Tables: [dataset/monaco_2026_race_pointmap](../../dataset/monaco_2026_race_pointmap),
+[dataset/austria_2026_race_pointmap](../../dataset/austria_2026_race_pointmap) (better than `austria_2026_race_lines`: map and paint merged). `start.csv.xz` holds the seconds before t = 0, `score.json` the checks.
 Cars whose camera looks back are placed too, in a map of their own ("The camera that looks back" in [RACE_POSITIONS.md](RACE_POSITIONS.md), with the commands).
 Everything that belongs to one race is in `sessions/<name>.json`. A new race:
 
@@ -26,8 +26,8 @@ python3 scripts/session.py check <name>                                       # 
 python3 scripts/street.py map|track|grid|watch <name>                         # needs a graphics card and venv_gpu; hours
 python3 scripts/street.py again <name>                                        # graphics card: a second look at pictures not recognised between recognised ones
 python3 scripts/street_bank.py <name>                                         # tables, checks, score
-python3 scripts/street.py seen <name> --dataset dataset/<name>_2026_street    # graphics card: cars without a place, looked for in the pictures of the car behind; then street_bank.py again
-python3 scripts/street.py pairs <name> --dataset dataset/<name>_2026_street   # graphics card: distances between cars the tables have in one place, seen by the car behind; then street_bank.py again
+python3 scripts/street.py seen <name> --dataset dataset/<name>_2026_race_pointmap    # graphics card: cars without a place, looked for in the pictures of the car behind; then street_bank.py again
+python3 scripts/street.py pairs <name> --dataset dataset/<name>_2026_race_pointmap   # graphics card: distances between cars the tables have in one place, seen by the car behind; then street_bank.py again
 python3 scripts/surface.py <name>                                             # the road from above, 5 cm cells: lines and kerbs as an independent check, and for the film
 ```
 
@@ -38,8 +38,8 @@ If the lap of the new map comes out longer than the feed's, or all cars jump at 
 ```sh
 python3 scripts/street.py moments <name>                                      # graphics card: distances between cars, from all cars' pictures around the moments; then street_bank.py again
 python3 scripts/street_spin.py <name>                      # cars in a spin, an escape road or with a camera that looks back, followed through their own pictures (`spins` in sessions/<name>.json); then export again
-python3 scripts/scene.py <name> dataset/<name>_2026_street <scenes>/<name> moments
-python3 scripts/scene.py azerbaijan dataset/azerbaijan_2026_street <scenes>/azerbaijan game   # once: a circuit the game does not have, built from the measured road
+python3 scripts/scene.py <name> dataset/<name>_2026_race_pointmap <scenes>/<name> moments
+python3 scripts/scene.py azerbaijan dataset/azerbaijan_2026_race_pointmap <scenes>/azerbaijan game   # once: a circuit the game does not have, built from the measured road
 scripts/ac_films.sh moment:<name>_<id> ...                                    # two to three minutes a film
 ```
 

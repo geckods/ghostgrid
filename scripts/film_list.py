@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What each film was made from: film_list.py <folder> <code commit> public|comparison  ->  films.json and films.md in that folder. A film listed there and unchanged keeps its entry.
-Table versions are the commits that last changed dataset/<race>_2026_street before the code commit; the tables themselves are named by a checksum."""
+Table versions are the commits that last changed dataset/<race>_2026_race_pointmap before the code commit; the tables themselves are named by a checksum."""
 import hashlib
 import json
 import subprocess
@@ -17,7 +17,7 @@ CIRCUIT = dict(austria="Red Bull Ring of the game", monaco="monaco_2020 (made by
 ROAD = dict(public=dict(austria="the game's own", monaco="measured, drawn", azerbaijan="measured, drawn"), comparison=dict(austria="the game's own", monaco="measured, from the onboard pictures", azerbaijan="measured, from the onboard pictures"))[kind]
 data = {}
 for race in CIRCUIT:
-    d = f"dataset/{race}_2026_street"
+    d = f"dataset/{race}_2026_race_pointmap"
     commit = git("log", "-1", "--format=%H", code, "--", d).decode().strip()
     tree = git("rev-parse", f"{code}:{d}").decode().strip()
     data[race] = dict(tables=d, tables_commit=commit, tables_tree=tree)

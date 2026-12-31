@@ -26,7 +26,7 @@ A *difference* holds the errors of both sides: the place from the car's own came
 
 ```python
 import lzma, csv
-with lzma.open("dataset/monaco_2026_street/HAM.csv.xz", "rt") as f:
+with lzma.open("dataset/monaco_2026_race_pointmap/HAM.csv.xz", "rt") as f:
     rows = [r for r in csv.DictReader(f) if r["basis"] == "measured"]
 print(rows[0]["t_s"], rows[0]["dist_m"], rows[0]["lateral_offset_m"], rows[0]["sigma_m"])
 ```

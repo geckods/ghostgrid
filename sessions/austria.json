@@ -11,7 +11,7 @@
  "backward": {"too_far_on_m": 1.4, "why_too_far_on_m": "no wall holds its map along the road; from the cars that followed LEC (391 sightings), the others' followers saw 1.55 m before and 0.15 m after it", "search_m": 14},
  "map": {"main": "ALO35", "laps": ["ALO35", "LAW17", "PIA50", "LEC66", "GAS33"]},
  "sightings": "multi/race/sightings/sightings_net.json",
- "paint_tables": "dataset/austria_2026_race",
+ "paint_tables": "dataset/austria_2026_race_lines",
  "speed_dies": {"SAI": [[1736.5, 50.8], [1737.5, 50.8], [1738.5, 41.4], [1739.5, 30.5], [1740.5, 26], [1741.5, 17], [1742.5, 12], [1743.5, 5], [1744, 0]]},
  "video_hangs": {"VER": [[767.3, 779.1, 0.2]]},
  "events": {"start": [[-10, 30]], "virtual_safety_car": [[1772, 1944], [3821, 3869]]},

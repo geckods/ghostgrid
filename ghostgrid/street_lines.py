@@ -20,7 +20,7 @@ def edges(circuit, road):
             for x in csv.DictReader(f):
                 if x["basis"] == "measured":
                     own[round(float(x["t_s"]), 2)] = float(x["dist_m"]), float(x["lateral_offset_m"])
-        with lzma.open(f"dataset/{circuit.name}_2026_street/{z}.csv.xz", "rt") as f:
+        with lzma.open(f"dataset/{circuit.name}_2026_race_pointmap/{z}.csv.xz", "rt") as f:
             for x in csv.DictReader(f):
                 q = own.get(round(float(x["t_s"]), 2))
                 if q and x["basis"] == "measured" and x["to_left_line_m"] and x["to_right_line_m"]:

@@ -16,7 +16,7 @@ Written Dec 31. Last work on the data: **pass 17, the camera that looks back as 
 - **To look at:** two sets, both filmed in pass 18 from the tables of pass 17 (nothing in the tables changed since). [FILMS.md](FILMS.md) names the tables' commit and the code's commit for every film.
   - *Comparison, private:* `<films>/`: fifteen moments and two whole laps beside the real video, lap 1 of Austria and Monaco. They hold broadcast pictures. Files ending in `_before` or `_threejs` are older.
   - *Public:* `<films>/public/`: the same fifteen moments from high behind the car with the driver's view inset, lap 1 of all three races, lap 1 of Austria once more from the trackside cameras (pass 19), a short reel. No broadcast picture; Monaco and Baku on the drawn road.
-- **Banked:** `dataset/monaco_2026_street/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_street/` (J 0.7010, placed 95.6 %), `dataset/azerbaijan_2026_street/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
+- **Banked:** `dataset/monaco_2026_race_pointmap/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_race_pointmap/` (J 0.7010, placed 95.6 %), `dataset/azerbaijan_2026_race_pointmap/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race_lines/` is the older paint method alone.
 - **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`ghostgrid/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
 - **If work goes on, in this order:** (0) what is found when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
@@ -239,8 +239,8 @@ The game has no Baku. The road is laid from our own map (`ghostgrid/own_track.py
 ```
 python3 scripts/street.py moments <race>                                       # all cars' pictures around the moments
 python3 scripts/street_spin.py <race> [CAR ...]                                # cars followed through a spin or looking back (`spins` in sessions/<race>.json); then export again
-python3 scripts/scene.py <race> dataset/<race>_2026_street <out> moments       # scenes
-python3 scripts/scene.py azerbaijan dataset/azerbaijan_2026_street <out> game  # Baku's circuit for the game
+python3 scripts/scene.py <race> dataset/<race>_2026_race_pointmap <out> moments       # scenes
+python3 scripts/scene.py azerbaijan dataset/azerbaijan_2026_race_pointmap <out> game  # Baku's circuit for the game
 scripts/ac_films.sh moment:azerbaijan_1_alb_crash ...                          # films, 2 to 3 minutes each
 ```
 <!-- /moments -->
@@ -732,7 +732,7 @@ Tried without gain: evening out the contrast before matching; more map points co
 <!-- az -->
 ### Azerbaijan, whole race: the circuit the code had never seen
 
-`dataset/azerbaijan_2026_street/`, 22 cars, t 0 to 5,989 s. Made from `sessions/azerbaijan.json` with the same code; no line of code names the circuit. **It is the weakest of the three races**, and its tables say so sample by sample.
+`dataset/azerbaijan_2026_race_pointmap/`, 22 cars, t 0 to 5,989 s. Made from `sessions/azerbaijan.json` with the same code; no line of code names the circuit. **It is the weakest of the three races**, and its tables say so sample by sample.
 
 **Numbers changed on Dec 30 (pass 11), see "Fifteen moments":** the map turned out to be broken into pieces; the places in the 30 joints (19 % of the lap) are gaps now.
 

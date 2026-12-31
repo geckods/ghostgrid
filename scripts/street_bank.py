@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tables of a session from its picture map, checked and packed into dataset/<name>_2026_street/ (no graphics card).
+"""Tables of a session from its picture map, checked and packed into dataset/<name>_2026_race_pointmap/ (no graphics card).
 Same steps for every session: tables, clocks of the videos (constant from the speed channel and cars seeing cars, then their slow wander from all witnesses), tables again, checks, situations, score. Where the session file
 names tables of the paint method (``paint_tables``; only circuits whose white lines are visible all round), they are tied in and merged first."""
 import argparse
@@ -114,7 +114,7 @@ def main():
     p.add_argument("out", nargs="?", type=Path)
     a = p.parse_args()
     c = circuits.Circuit(a.session)
-    home, out = c.work.parent, a.out or ROOT / "dataset" / f"{c.name}_2026_street"
+    home, out = c.work.parent, a.out or ROOT / "dataset" / f"{c.name}_2026_race_pointmap"
     out.mkdir(parents=True, exist_ok=True)
 
     def inside(t):

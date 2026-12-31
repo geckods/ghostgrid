@@ -2,15 +2,15 @@
 
 | folder | race | OpenF1 session | method |
 |---|---|---|---|
-| `austria_2026_street` | Austrian Grand Prix 2026 | 11315 | picture map merged with white lines: **use this one** |
-| `austria_2026_race` | the same race | 11315 | white lines only, older; an input of the one above |
-| `monaco_2026_street` | Monaco Grand Prix 2026 | 11299 | picture map |
-| `azerbaijan_2026_street` | Azerbaijan Grand Prix 2026 | 11377 | picture map; the weakest of the three |
+| `austria_2026_race_pointmap` | Austrian Grand Prix 2026 | 11315 | picture map merged with white lines: **use this one** |
+| `austria_2026_race_lines` | the same race | 11315 | white lines only, older; an input of the one above |
+| `monaco_2026_race_pointmap` | Monaco Grand Prix 2026 | 11299 | picture map |
+| `azerbaijan_2026_race_pointmap` | Azerbaijan Grand Prix 2026 | 11377 | picture map; the weakest of the three |
 
-Each folder holds one file per car (`<CAR>.csv.xz`, three-letter code, 10 rows a second), `start.csv.xz` (the seconds before t = 0, `*_street` only),
+Each folder holds one file per car (`<CAR>.csv.xz`, three-letter code, 10 rows a second), `start.csv.xz` (the seconds before t = 0, `*_race_pointmap` only),
 `manifest.json` (shares and camera height per car) and `score.json` (all checks).
 
-## Columns of the `*_street` tables
+## Columns of the `*_race_pointmap` tables
 
 | column | meaning |
 |---|---|
@@ -43,4 +43,4 @@ contradicts what comes before and after), `rear_camera`, `helmet_camera`. In Aus
 
 - Use `measured` rows alone for anything quantitative, and look at `sigma_m`.
 - Do not take contact between cars from these tables: side by side, two cars agree to about 0.3 m (median).
-- `austria_2026_race` has slightly different names (`lateral_basis` for `basis`).
+- `austria_2026_race_lines` has slightly different names (`lateral_basis` for `basis`).
