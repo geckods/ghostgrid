@@ -36,6 +36,7 @@ If the lap of the new map comes out longer than the feed's, or all cars jump at 
 
 ```sh
 python3 scripts/street.py moments <name>                                      # graphics card: distances between cars, from all cars' pictures around the moments; then street_bank.py again
+python3 scripts/street_spin.py <name>                      # cars in a spin, an escape road or with a camera that looks back, followed through their own pictures (`spins` in sessions/<name>.json); then export again
 python3 scripts/scene.py <name> dataset/<name>_2026_street <scenes>/<name> moments
 python3 scripts/scene.py azerbaijan dataset/azerbaijan_2026_street <scenes>/azerbaijan game   # once: a circuit the game does not have, built from the measured road
 scripts/ac_films.sh moment:<name>_<id> ...                                    # two to three minutes a film
