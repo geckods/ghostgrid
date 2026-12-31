@@ -1,3 +1,67 @@
+# this machine
+local.json
+.env
+.env.*
+*.pem
+*.key
+cookies*.txt
+*.har
+
+# working data: everything large lives outside the repository or in here
+/work/
+/films/
+/scenes/
+*.log
+*.lock
+*.tmp
+
+# pictures, video and sound: the onboard and broadcast pictures are not ours
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.ts
+*.m3u8
+*.mpd
+*.m4s
+*.wav
+*.mp3
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.webp
+*.gif
+
+# the game's files and what is built from them
+*.kn5
+*.dds
+*.acreplay
+*.acd
+*.ksanim
+*.bank
+/scenery/
+
+# networks' weights, databases, compiled things
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.db
+*.so
+*.bin
+
+# Python, node, editors
 __pycache__/
 *.pyc
 .venv/
+venv/
+venv_*/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+node_modules/
+.idea/
+.vscode/
+.claude/
+.DS_Store

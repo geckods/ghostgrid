@@ -16,9 +16,9 @@ from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter
 from scipy.spatial import cKDTree
 
-from . import kn5
+from . import kn5, local
 
-AC = Path("/mnt/data/SteamLibrary/steamapps/common/assettocorsa/content")
+AC = local.path("assetto_corsa") / "content"
 RATE = 25                                                 # samples a second of the cars in the scene
 CAMERA = -.15                                             # m: where our camera sits in the car model, forward of its origin
 TEXTURES = ("txDiffuse", "txNormal", "txMask", "txDetailR", "txDetailG", "txDetailB", "txDetailA", "txDetail", "txMaps")

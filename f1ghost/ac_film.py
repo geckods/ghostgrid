@@ -10,9 +10,9 @@ from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
-from . import overlap
+from . import local, overlap
 
-GAME = Path("/mnt/data/f1-ghost-pack/ac/copy")           # our own copy of the game; the installed one is only read
+GAME = local.path("game") / "copy"           # our own copy of the game; the installed one is only read
 FPS = 50
 STILL = 20000.0                                          # ms: said to be the length of a row, so that the replay does not run on while a picture is drawn
 HUBS = np.array([[.7225, .331, 1.4485], [-.7225, .331, 1.4485], [.7195, .331, -2.053], [-.7195, .331, -2.053]])  # wheel centres in the car model, LF RF LR RR
@@ -383,7 +383,7 @@ class Words:
         return im
 
 
-def road_model(scene_folder, out):
+def road_model(scene_folder, out, pictures="tex_road"):
     """The measured road (``scene.surface``) as a model of the game."""
     import subprocess
     from concurrent.futures import ThreadPoolExecutor
@@ -393,7 +393,7 @@ def road_model(scene_folder, out):
     dds = lambda n: out / n.replace(".webp", ".dds")  # noqa: E731
 
     def convert(n):
-        subprocess.run(["convert", str(scene_folder / "tex_road" / n), "-define", "dds:compression=dxt5", "-define", "dds:mipmaps=8", "-define", "dds:cluster-fit=false", str(dds(n))], check=True)
+        subprocess.run(["convert", str(scene_folder / pictures / n), "-define", "dds:compression=dxt5", "-define", "dds:mipmaps=8", "-define", "dds:cluster-fit=false", str(dds(n))], check=True)
         return dds(n).read_bytes()
     with ThreadPoolExecutor(6) as pool:
         tex = {f"road_{n}": b for n, b in zip(names, pool.map(convert, names))}

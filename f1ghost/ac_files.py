@@ -11,11 +11,11 @@ from pathlib import Path
 
 import numpy as np
 
+from . import local
 from .session import output_dir
 from .transform import Similarity
 
-AC_TRACK = Path("/mnt/data/SteamLibrary/steamapps/common/assettocorsa/content/tracks/"
-                "ks_red_bull_ring/layout_gp")
+AC_TRACK = local.path("assetto_corsa") / "content/tracks/ks_red_bull_ring/layout_gp"
 STEP = 2.0  # metres between rows of the edge table
 
 

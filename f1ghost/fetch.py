@@ -4,14 +4,15 @@ Each response is stored under a filename equal to the request
 (e.g. ``laps?session_key=11361.json``) and is never fetched twice.
 """
 import json
-import os
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+from . import local
+
 BASE = "https://api.openf1.org/v1/"
-DATA_ROOT = Path(os.environ.get("F1GHOST_DATA", "/mnt/data/f1-ghost-pack"))
+DATA_ROOT = local.path("data")
 CACHE = DATA_ROOT / "cache"
 MIN_INTERVAL = 2.1  # seconds; free tier allows 3 req/s and 30 req/min
 

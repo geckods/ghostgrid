@@ -15,14 +15,13 @@ import numpy as np
 from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import ac_film  # noqa: E402
+from f1ghost import ac_film, local  # noqa: E402
 
-DATA = Path(os.environ.get("F1_DATA", "/mnt/data/f1-ghost-pack"))
-AC, APP = DATA / "ac", Path(__file__).resolve().parents[1] / "ac_app"
+DATA, AC, APP = local.path("data"), local.path("game"), Path(__file__).resolve().parents[1] / "ac_app"
 GAME, HERE = ac_film.GAME, ac_film.GAME / "apps/lua/f1film"
 DOCS = AC / "run/prefix_c/pfx/drive_c/users/steamuser/Documents/Assetto Corsa"
 SHM = Path("/dev/shm/f1film")
-AS_STEAM = ["sudo", "-n", "-u", "geckods"]
+AS_STEAM = ["sudo", "-n", "-u", local.get("steam_user")] if local.get("steam_user") else []
 TRACKS = dict(austria=dict(track="ks_red_bull_ring", layout="layout_gp", lat=47.22, long=14.76, date=1782651600), monaco=dict(track="monaco_2020_measured", layout="", walls=True, lat=43.73, long=7.42, date=1780837200),
               azerbaijan=dict(track="baku_measured", layout="", walls=True, lat=40.37, long=49.84, date=1790420400, zone=(14400, 14400, 0), own=True))
 SUN = 32                                                  # degrees of the game's clock, 16 an hour: 15:00, the start of the races
@@ -66,6 +65,7 @@ def play(job, limit):
     for f in ("manifest.ini", "f1film.lua"):
         shutil.copy(APP / f, HERE / f)
     shutil.copy(APP / "run.sh", AC / "run.sh")              # the Steam user does not see into our repository
+    (AC / "run.env").write_text(f"W='{AC}'\nS='{local.get('steam')}'\nPROTON='{local.get('proton')}'\nSCREEN='{local.get('display')}'\n")
     ac_film.halo(HERE / "halo.kn5")
     shutil.rmtree(SHM, ignore_errors=True)
     SHM.mkdir()

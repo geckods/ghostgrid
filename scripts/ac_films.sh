@@ -1,6 +1,6 @@
 #!/bin/bash
 # All films in Assetto Corsa. ac_films.sh side:<scene>:<CAR> | lap:<scene> | moment:<race>_<id> (data/moments.json) ...   Films are not kept in the repository (the game's models, F1 TV's pictures: private use).
-R=$(cd "$(dirname "$0")/.." && pwd); S=/mnt/data/f1-ghost-pack/scene; O=${FILMS:-/home/hermes/tmp/f1-lapview}; cd $R; export OMP_NUM_THREADS=1
+R=$(cd "$(dirname "$0")/.." && pwd); cd $R; S=$(python3 -m f1ghost.local data)/scene; O=${FILMS:-$(python3 -m f1ghost.local films)}; export OMP_NUM_THREADS=1
 keep() { [ -s $2 ] && [ ! -e ${2%.mp4}_threejs.mp4 ] && mv $2 ${2%.mp4}_threejs.mp4; mv $1 $2; }      # the last film of the old renderer stays beside the new one
 for x in "$@"; do IFS=: read what n k <<<"$x"
   if [ $what = lap ]; then python3 scripts/ac_film.py $n film $S/ac_lap1_$n.mp4 --log && keep $S/ac_lap1_$n.mp4 $O/lap1_$n.mp4 && echo DONE $x; continue; fi

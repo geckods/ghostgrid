@@ -22,7 +22,7 @@ from .onboard_check import _calib_cost
 from .pipeline import load_timeline
 from .session import Session
 
-SOURCE = Path("/mnt/data/f1tv/out")
+SOURCE = fetch.DATA_ROOT / "video" / "austria_2026"
 WORK = fetch.DATA_ROOT / "multi"
 FPS = 50
 TC0 = 12 * 3600 + 55 * 60 + 24 / 50           # timecode of the first frame of every channel, s of day

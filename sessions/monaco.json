@@ -1,7 +1,7 @@
 {
  "title": "Monaco Grand Prix 2026, race",
  "session_key": 11299,
- "video": "/mnt/data/f1tv/2026/monaco_race",
+ "video": "video/monaco_2026",
  "frames_per_s": 50,
  "lights": {"file": "multi/monaco/lights.json", "t_s": 0.05},
  "cars": ["NOR", "VER", "PIA", "HAD", "ANT", "BOR", "GAS", "LEC", "HAM", "RUS", "LAW", "LIN", "HUL", "BEA", "COL", "OCO", "ALB", "ALO", "STR", "SAI", "PER", "BOT"],
