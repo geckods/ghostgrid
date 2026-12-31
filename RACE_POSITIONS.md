@@ -6,14 +6,14 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 30, evening, end of the eleventh pass (films only: *"Yeah, render Monaco/Austria"*). **Finished, nothing is running. All fifteen side-by-side films, five for each race, and the four lap-1 films are rendered from the tables as committed, and were looked at beside the real video.** The list, what was wrong and what to distrust are in the next section.
+Written Dec 31, night, end of the twelfth pass: **his reports on the fifteen films** (05, 08, 10, 11, 12, 13, 14 and turn 3 of Austria). Each one was traced to its cause; the answers stand in "His reports on the fifteen films" in the next section. @RUNNING@
 
-- **To look at:** `/home/hermes/tmp/f1-lapview/moment_01_…mp4` to `moment_15_…mp4`; also `side_by_side_monaco_HAM.mp4`, `side_by_side_austria_NOR.mp4`, `lap1_austria.mp4`, `lap1_monaco.mp4`.
-- **Banked:** `dataset/monaco_2026_street/` (J 0.6877, placed 87.4 %), `dataset/austria_2026_street/` (J 0.6910, placed 94.4 %), `dataset/azerbaijan_2026_street/` (J 0.4583, placed 65.5 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
-- **Rebuilt in this pass after looking at the films:** all three tables (one sighting per car and picture, places after a spin, a dead car's feed, a recording that hangs). Every sample still says `measured`, `inferred` or `gap`.
+- **To look at:** `/home/hermes/tmp/f1-lapview/moment_01_…mp4` to `moment_15_…mp4`. New in this pass: 05 to 14. Unchanged: 01 to 04 and 15. `lap1_austria.mp4` and `side_by_side_austria_NOR.mp4` are older than the cure for the jerks in turn 3 and still have them.
+- **Banked:** `dataset/monaco_2026_street/` (J 0.6818, placed 85.7 %), `dataset/austria_2026_street/` (@AUSTRIA@), `dataset/azerbaijan_2026_street/` (J 0.4592, placed 65.5 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
+- **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`f1ghost/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
-- **If work goes on, in this order:** (0) what the user finds when watching the films; (1) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (2) a map for the camera that looks back (some 6,900 s of car-time in Azerbaijan alone; it would also have placed LEC in film 10 and ALB in film 11); (3) the short freezes of the recordings; (4) Sao Paulo and the qualifying sessions.
-- **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria).
+- **If work goes on, in this order:** (0) what the user finds when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) white lines (`f1ghost/street_lines.py`) as a place across the road for every camera that looks back, whole race: they need no map and no lens; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
+- **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
 
 <!-- moments -->
 ## Fifteen moments, filmed in both worlds
@@ -878,10 +878,14 @@ angle at standstill differs from the one at speed. The width does not have this 
 
 | choice | reason |
 |---|---|
+| a car in a spin, in an escape road or with a camera that looks back is placed by its own pictures' motion, and marked `inferred` / `own_motion`, not `measured` | the motion is measured, the place rests on both ends of the stretch; a list per race (`spins` in the session file), not automatic |
+| tyres, rear lamps and white lines read in single pictures may hold such a way in place | they are measurements in the pictures like any other; which ones is written in the session files. No car is moved by eye |
+| Monaco 1229 to 1252 m counts as "place not known" on every lap (`map_joints`) | the map's line has a kink there that turns cars by up to 57 degrees; costs 1.7 % of the places |
+| places carried over from the feed's frame are smoothed where the tie is weak (Austria, about 2270 to 2375 m) | the tie swung by 6 m there without anything measured behind it; elsewhere unchanged |
+| film 05 ends at 8070 s | SAI's place is now known until then |
 | VER's recording between 767.3 and 779.1 s is taken as 0.2 s late (Austria) | it freezes and later skips ten pictures; measured on the video itself |
 | SAI's speeds from 1736 to 1744 s (Austria) come from the pictures, not from the feed | the feed holds 52 m/s for an hour after the car died; written down in `sessions/austria.json` (`speed_dies`) |
 | in the films a car that would stand inside the filmed car is left out while one of the two places is unknown | a see-through car in the cockpit tells nothing; tables unchanged |
-| film 05 ends at 8068 s instead of 8076 s | the car stands, and its place is not known |
 | fifteen moments picked by consequence for the race (retirement, safety car or red flag, change among the first places), not by how well they are measured | asked for: "most critical"; so some of them show how little is known after a crash |
 | ALB's crash is filmed from OCO's car | ALB's own camera looked back |
 | Azerbaijan's joints between map pieces are gaps, although that lowers J from 0.519 to 0.458 | places there were up to 6 m wrong; a number that counts them is not better |

@@ -104,6 +104,22 @@ class Smooth(unittest.TestCase):
         import json
         self.assertEqual(json.loads(text)["map_joints"], [[1229, 1252]])
 
+    def test_white_lines_say_how_far_away_they_are(self):
+        from f1ghost import street_lines
+        high, horizon, f = 1.0, 350.0, 900.0                                       # any lens must do
+        for right, left in ((3.0, 7.5), (5.5, 5.5)):                               # m from the camera to the lines
+            I = np.full((720, 1280, 3), 120.0)
+            y, x = np.mgrid[0:720, 0:1280]
+            below = np.maximum(y - horizon, .01)
+            side = (x - 640) * high / below                                        # m to the right in the picture, on the ground
+            grass = (side < -right) | (side > left)                                # it looks back: the picture's left is the car's right
+            I[grass & (y > horizon)] = 60, 110, 50
+            I[(np.abs(side + right) * f / (f * high / below) < 2.5) | (np.abs(side - left) * f / (f * high / below) < 2.5)] = 235
+            l, r = street_lines.line(I, True), street_lines.line(I, False)
+            self.assertAlmostEqual(high / abs(l[0]), right, delta=.1)
+            self.assertAlmostEqual(high / abs(r[0]), left, delta=.25)
+        self.assertIsNone(street_lines.line(np.full((720, 1280, 3), 120.0), True))
+
 
 if __name__ == "__main__":
     unittest.main()

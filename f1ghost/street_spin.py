@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import street, street_map, street_sfm, visual
+from . import street, street_lines, street_map, street_sfm, visual
 
 STEPS = (1, 2, 4, 7, 12, 18, 27, 40, 60, 90, 130, 190)       # pictures apart that are compared
 PIXEL = 1.5                                                 # px: usual error of a point
@@ -542,6 +542,41 @@ def wheels(circuit, road, own, seen, log=print):
     return out
 
 
+def passed(circuit, road, own, seen, lens, log=print):
+    """The other way round than ``wheels``: this car's camera looks back at a car whose place is in the tables. Rows t, x, y. ``seen``: car, marks = [[t, [along: -1 rear 1 front,
+    side: 1 left -1 right, x, y in the picture, m above the road, m from the middle of the car], ...], ...]. The distance comes from how large a tyre is (its top and its hub), so the tilt of the camera is left open."""
+    import csv
+    from scipy.optimize import least_squares
+    from .sightings import REAR
+    f, cx, cy, _ = street.LENSES[lens]
+    with open(circuit.work.parent / "street" / f"{seen['car']}.csv") as g:
+        T = np.array([[float(r[k]) for k in ("t_s", "dist_m", "lateral_offset_m", "heading_rad")] for r in csv.DictReader(g) if seen["marks"][0][0] - 1 < float(r["t_s"]) < seen["marks"][-1][0] + 1 and r["basis"] != "gap"])
+    out, n = [], len(road.arc)
+    for t, *tyres in seen["marks"]:
+        s, d, y = (np.interp(t, T[:, 0], T[:, k]) for k in (1, 2, 3))
+        way = float(np.interp(s % road.length, road.arc, np.unwrap(road.h[:n])))
+        other = np.array([np.interp(s % road.length, road.arc, road.line[:n, k]) for k in range(2)]) + d * np.array([-np.sin(way), np.cos(way)])
+        e, l = np.array([np.cos(way + y), np.sin(way + y)]), np.array([-np.sin(way + y), np.cos(way + y)])
+        P = [np.r_[other + e * ((TYRES[0] if q[0] > 0 else 0) - REAR) + l * q[1] * q[5], q[4] - street_sfm.HEIGHT] for q in tyres]
+        a, h = np.array([np.interp(t, own[:, 0], own[:, k]) for k in (1, 2)]), np.interp(t, own[:, 0], np.unwrap(own[:, 4]))
+
+        def off(v, P=P, tyres=tyres, h=h):
+            c, res = v[2] + np.pi, []
+            z = np.array([np.cos(c) * np.cos(v[3]), np.sin(c) * np.cos(v[3]), -np.sin(v[3])])
+            r = np.array([np.sin(c), -np.cos(c), 0])
+            for p, q in zip(P, tyres):
+                w = np.vstack([r, np.cross(z, r), z]) @ (p - [v[0], v[1], 0])
+                res += [(f * w[0] / max(w[2], .3) + cx - q[2]) / 6, (f * w[1] / max(w[2], .3) + cy - q[3]) / 6]
+            return np.r_[res, v[3] / np.radians(4), (v[2] - h) / .03]
+        x = least_squares(off, [*(other + e * 6), h, 0.0])
+        move = np.array([[np.cos(h), np.sin(h)], [-np.sin(h), np.cos(h)]]) @ (x.x[:2] - a)
+        gap = np.array([e, l]) @ (x.x[:2] - other)
+        log("%.2f: %.1f m ahead of %s and %.1f m to its left; that is %.1f m ahead and %.1f left of its own chain; heading %.1f degrees off, camera %.1f down, %.1f px" % (
+            t, gap[0], seen["car"], gap[1], *move, np.degrees(x.x[2] - h), np.degrees(x.x[3]), 6 * np.sqrt(np.mean(off(x.x)[:-2] ** 2))), flush=True)
+        out.append((t, x.x[0], x.x[1]))
+    return out
+
+
 def sighted(circuit, road, own, behind, seen):
     """Rows t, x, y: where the line of sight from the car behind passes nearest to where its own chain has the car. Only the direction is taken from the picture (``far``: rows t, x of
     the middle of the car's rear), so along the road it is where its own motion puts it."""
@@ -691,11 +726,15 @@ def run(circuit, road, only=None, log=print):
                 log("%s: told only of the first %.1f s it is off by %.1f m, %.0f degrees at the end" % (q["car"], sure[0][1] - sure[0][0], *e[np.argmax(got["K"][~got["trust"], 0])]), flush=True)
                 guess = _from(got["rows"])
             got = chain(circuit, q["car"], road, F, sure, spots=free, guess=guess, **told)
-            if q.get("seen") or q.get("wheels"):                                   # by the car behind
+            if any(q.get(z) for z in ("seen", "wheels", "passed", "lines")):       # by the car behind, or that car by this one
                 behind = np.load(next(out.glob(f"{q['seen']['car']}_*.npz")))["rows"] if q.get("seen") else None
                 for _ in range(2):
                     own = got["rows"]
-                    spots = [*sighted(circuit, road, own, behind, q["seen"]), lamps(circuit, road, own, behind, q["seen"], log)[:3]] if q.get("seen") else wheels(circuit, road, own, q["wheels"], log)
+                    spots = [*sighted(circuit, road, own, behind, q["seen"]), lamps(circuit, road, own, behind, q["seen"], log)[:3]] if q.get("seen") else []
+                    spots += wheels(circuit, road, own, q["wheels"], log) if q.get("wheels") else []
+                    spots += passed(circuit, road, own, q["passed"], look[0], log) if q.get("passed") else []
+                    spots += street_lines.across(circuit, q["car"], road, own, *q["lines"], log=log) if q.get("lines") else []
+                    spots.sort()
                     log("its places by those sightings, m from its own chain:", " ".join("%.2f:%.1f" % (t, np.hypot(x - np.interp(t, own[:, 0], own[:, 1]), y - np.interp(t, own[:, 0], own[:, 2]))) for t, x, y in spots), flush=True)
                     new = np.repeat(K[-1:], len(spots), 0)
                     for w, (t, x, y) in zip(new, spots):
@@ -704,7 +743,7 @@ def run(circuit, road, only=None, log=print):
                         w[:4] = t, x, y, 0
                         w[3] = np.interp(road.project(w[None, 1:4])[0][0] % road.length, road.arc, road.line[:len(road.arc), 2]) + look[2]
                     times = [t for t, _, _ in spots]
-                    got = chain(circuit, q["car"], road, F, [*sure, *((t, t) for t in times)], spots=[*free, *times], guess=_from(own) if q.get("wheels") else None, **dict(told, more=np.vstack([K, new])))
+                    got = chain(circuit, q["car"], road, F, [*sure, *((t, t) for t in times)], spots=[*free, *times], guess=None if q.get("seen") else _from(own), **dict(told, more=np.vstack([K, new])))
             k = got["rows"][:, 0] >= q.get("keep", -1e9)                          # before that it crosses joints of the map, whose shape is not known there
             np.savez_compressed(out / f"{q['car']}_{int(q['from']):05d}.npz", rows=got["rows"][k], sure=np.zeros(1), told=K[:, 0], off=got["e"], loose=got["loose"][k], first=got["first"][0][k], blind=got["rows"][k])
             continue

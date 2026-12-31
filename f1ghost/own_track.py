@@ -55,7 +55,7 @@ class Own:
 
 def limits(own, tables, codes, walls, step=2.0, drove=()):
     """(s, left, right, measured left, measured right): walls all round. Unmeasured: between the measured ones, and at least 1.4 m beside every car's middle.
-    ``drove``: (car, from, to) s in which a single car was off the usual road (the filmed moments): no wall where it was measured, 4 m beside it."""
+    ``drove``: (car, from, to) s in which a single car was off the usual road (the filmed moments): no wall where it was measured or followed through its own pictures, 4 m beside it."""
     import csv
     import lzma
     L = own.road.length
@@ -64,7 +64,7 @@ def limits(own, tables, codes, walls, step=2.0, drove=()):
     off = {1: np.zeros(n), -1: np.zeros(n)}
     for c in codes:
         with lzma.open(Path(tables) / f"{c}.csv.xz", "rt") as f:
-            rows = [r for r in csv.DictReader(f) if r["basis"] == "measured" and r["situation"] != "pit_lane"]
+            rows = [r for r in csv.DictReader(f) if (r["basis"] == "measured" or r["camera"] == "own_motion") and r["situation"] != "pit_lane"]
         q = np.array([(float(r["s_m"]), float(r["lateral_offset_m"])) for r in rows])
         t = np.array([float(r["t_s"]) for r in rows])
         for car, a, b in drove:
@@ -73,6 +73,7 @@ def limits(own, tables, codes, walls, step=2.0, drove=()):
                 for k in (1, -1):
                     if d * k > 5:
                         off[k][j] = np.maximum(off[k][j], d * k + 4)
+        q = q[[r["basis"] == "measured" for r in rows]]
         i = (q[:, 0] / step).astype(int) % n
         for k, better in ((1, hi), (-1, lo)):              # the third widest of each car: one false picture does not move a wall
             o = np.lexsort((-k * q[:, 1], i))

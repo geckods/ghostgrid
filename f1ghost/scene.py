@@ -339,7 +339,7 @@ def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, to_l
             s, d, h = to_line(s, d, h)
         b = np.array([dict(measured=1, inferred=2).get(r["basis"], 0) for r in rows])
         ok = (b > 0) & np.isfinite(d) & np.isfinite(s)
-        chained = np.array([r["camera"] == "own_motion" for r in rows]) & ok                          # a spin, followed from picture to picture: smooth as it is
+        chained = np.array([r.get("camera") == "own_motion" for r in rows]) & ok                          # a spin, followed from picture to picture: smooth as it is
         for i in np.flatnonzero(chained):
             chained[max(i - 2, 0):i + 3] |= ok[max(i - 2, 0):i + 3]
         pit = np.array([r["situation"] == "pit_lane" for r in rows]) & ~ok
