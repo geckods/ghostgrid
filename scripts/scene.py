@@ -54,6 +54,7 @@ def track_file():
 if not only or "car" in only:
     scene.pack([kn5.load(SF / "Ferrari_SF15T.kn5")], out, "car", car_key)
     scene.pack([kn5.load(SF / "Ferrari_SF15T_LOD_B.kn5")], out, "car_far", car_key)
+back = cars_by = None
 if not only or {"cars", "track", "game", "moments"} & set(only):
     if f["placed_by"] == "own":                            # the game has no such circuit: ours is built from the map itself
         from f1ghost import own_track
@@ -61,6 +62,9 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
         road = Road.load(c.work / "road.npz")
         lap, place = road.length, own_track.Own(road)
         height, ground = place.height, place
+        ease = scene.Eased(road, place, line=3.0)
+        print("cars drawn along a smooth line of the lap; off the map by %.2f m (median), most %.2f" % (np.median(ease.moved), ease.moved.max()), flush=True)
+        cars_by, back = ease, ease.smooth
         if "game" in only:
             from f1ghost import ac_film
             edge = own_track.limits(place, tables, c.codes, np.load(c.work.parent / "street" / "walls.npz"),
@@ -84,9 +88,10 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
             for k in models:
                 for m in k["mesh"]:
                     m["pos"] = place.bend(m["pos"])
-        at = place(np.arange(0, lap, 2.0), 0 * np.arange(0, lap, 2.0))
+        of = np.arange(0, lap, 2.0)
+        at = place(of, 0 * of)
         near = scene.cKDTree(line[:, [0, 2]]).query(at)[1]
-        height = lambda s: np.interp(np.asarray(s) % lap, np.arange(0, lap, 2.0), line[near, 1], period=lap)  # noqa: E731
+        height = lambda s, lap=lap: np.interp(np.asarray(s) % lap, of, line[near, 1], period=lap)  # noqa: E731
         ground = scene.Ground(models, at)
         top = c.work.parent / "surface" / "surface.npz"         # the real road from above (scripts/surface.py): lines and kerbs where they were seen
         if top.exists():
@@ -95,17 +100,23 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
             if f["placed_by"] == "transform":                  # these tables are in the feed's frame, the surface in the map's
                 from f1ghost import street_tie
                 tie, w = dict(np.load(c.work.parent / "street" / "tie.npz")), np.load(c.work.parent / "street" / "walls.npz")
-                on = lambda s, d: place(*street_tie.apply(tie, np.minimum(s, road.length - 1e-6), np.asarray(d, float)))  # noqa: E731
-                high = lambda s: height(street_tie.apply(tie, np.minimum(s, road.length - 1e-6), 0 * np.asarray(s, float))[0])  # noqa: E731
+                on = lambda s, d, place=place: place(*street_tie.apply(tie, np.minimum(s, road.length - 1e-6), np.asarray(d, float)))  # noqa: E731
+                high = lambda s, height=height: height(street_tie.apply(tie, np.minimum(s, road.length - 1e-6), 0 * np.asarray(s, float))[0])  # noqa: E731
                 walls = (w["s"], np.where(np.isfinite(w["left"]), w["left"], float(z["half"])), np.where(np.isfinite(w["right"]), w["right"], -float(z["half"])))
             image = z["image"]
             if f["placed_by"] == "transform":                  # where the map is bent the road picture is bent, too: the model's own road stays there
                 r = np.abs(np.gradient(tie["along"], tie["grid"])) + np.abs(np.gradient(tie["side"], tie["grid"]))
                 bad = scene.maximum_filter1d((~tie["used"] & (r > .2)).astype(float), 7, mode="wrap")
                 image[np.interp(np.arange(len(image)) * float(z["cell"]), tie["grid"], bad) > .5] = 0
+                ease = scene.Eased(road, on)                   # one smooth way from the map to the game's road: for the surface and for the cars
+                print("map laid on the game's road: off the point-by-point tie by %.2f m (median), 95 %% %.2f, most %.2f" % (np.median(ease.moved), np.percentile(ease.moved, 95), ease.moved.max()), flush=True)
+                on = lambda s, d: ease(*ease.smooth(s, d))  # noqa: E731
             level = scene.surface(image, float(z["cell"]), float(z["half"]), road, walls, on, high, ground, out)
             ground = scene.Laid(level, ground)
             scene.under(models, level)
+            if f["placed_by"] == "transform":
+                back = lambda s, d, h=None: ease.smooth(*street_tie.undo(tie, s, d, h))  # noqa: E731
+                place, height, lap = ease, high, road.length
         if getattr(place, "beyond", None):
             place.beyond.clear()
         if not only or "track" in only:
@@ -122,13 +133,13 @@ if not only or {"cars", "track", "game", "moments"} & set(only):
             (a, b), to = m["t_s"], out.with_name(f"{name}_{m['id']}")
             to.mkdir(exist_ok=True)
             if a < 0:                                      # the start has its own way of standing still
-                C = scene.cars(tables, c.codes, place, ground, lap=lap, height=height, lights=c.lights_t)
+                C = scene.cars(tables, c.codes, cars_by or place, ground, lap=lap, height=height, lights=c.lights_t, to_line=back)
             else:
-                C = scene.moment(tables, c.codes, place, ground, a - 2, b + 2, lap, height)
+                C = scene.moment(tables, c.codes, cars_by or place, ground, a - 2, b + 2, lap, height, to_line=back)
             scene.save_cars(to / "cars", C, -4.0 if a < 0 else a - 2, teams, name=name, lap=lap, tv=[], first=0)
             (to / "cuts.json").write_text(json.dumps([[a, "real", m["car"]]]))
         sys.exit()
-    C = scene.cars(tables, c.codes, place, ground, lap=lap, height=height, lights=c.lights_t)
+    C = scene.cars(tables, c.codes, cars_by or place, ground, lap=lap, height=height, lights=c.lights_t, to_line=back)
     if getattr(place, "beyond", None):                     # nothing is moved for it: the model is an older year's street, our place may be wrong too
         print("body against a wall of the model at %.1f %% of the moments drawn" % (100 * np.average([x for x, _ in place.beyond], weights=[n for _, n in place.beyond])), flush=True)
     teams = json.loads((Path(__file__).resolve().parents[1] / "web" / "teams.json").read_text())

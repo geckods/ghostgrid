@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.linalg import solveh_banded
+from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, median_filter
 from scipy.spatial import cKDTree
 
@@ -158,7 +159,67 @@ def smooth(v, w, step, rounds=4, scale=1.0):
     return x
 
 
-def _usual(folder, codes, lap, step=10.0, until=400.0):
+class Eased:
+    """The map laid on the game's road as one piece. ``place(s, d)`` ties the two together point by point, and in a hairpin that is rough: the feed's line has corners, a car
+    beside it jumps at each of them (Austria's turns 3 and 4: speeds off by 4 m/s and more, back and forth). Here a car keeps its way as it is on the map; the whole
+    map is turned, scaled and moved, and what is left between the two changes slowly along the lap (``soft`` m)."""
+
+    def __init__(self, road, place, soft=15.0, line=5.0):
+        L, n = road.length, int(road.length)
+        self.length, self.s = L, np.arange(n) * L / n
+        raw = np.column_stack([np.interp(self.s, road.arc, road.line[:len(road.arc), k], period=L) for k in range(2)])
+        self.h = np.interp(self.s, road.arc, np.unwrap(road.h[:len(road.arc)]))
+        ease = lambda v, by: gaussian_filter1d(v, by * n / L, axis=0, mode="wrap")  # noqa: E731
+        self.raw, self.line = raw, ease(raw, line)
+        q = place(self.s, 0 * self.s) * [1, -1]                      # z of the game's world points the other way
+        a, b = raw - raw.mean(0), q - q.mean(0)
+        z = np.sum((a[:, 0] - 1j * a[:, 1]) * (b[:, 0] + 1j * b[:, 1])) / np.sum(a ** 2)
+        self.scale, self.turn = abs(z), np.angle(z)
+        turned = lambda p: self.scale * p @ np.array([[np.cos(self.turn), np.sin(self.turn)], [-np.sin(self.turn), np.cos(self.turn)]])  # noqa: E731
+        off = q - turned(raw)
+        side = place(self.s, 0 * self.s + 1) * [1, -1] - q
+        bend = np.angle(np.exp(1j * (np.arctan2(-side[:, 0], side[:, 1]) - self.h - self.turn)))
+        self.at = turned(self.line) + ease(off, soft)
+        d = np.roll(self.line, -1, 0) - np.roll(self.line, 1, 0)
+        self.way = np.arctan2(d[:, 1], d[:, 0])                      # of the smooth line
+        h = self.way + self.turn + ease(bend, soft)
+        self.left = self.scale * np.column_stack([-np.sin(h), np.cos(h)])
+        self.moved = np.hypot(*(off - ease(off, soft)).T)
+        self.tree = cKDTree(self.line)
+
+    def _on(self, s, v):
+        s = np.asarray(s, float) % self.length
+        return np.column_stack([np.interp(s, self.s, v[:, k], period=self.length) for k in range(2)])
+
+    def smooth(self, s, d, turn=None):
+        """A place on the map's line (and a heading against it, ``turn``) as a place on the smooth line the cars are drawn by."""
+        s, d = np.asarray(s, float), np.asarray(d, float)
+        h = np.unwrap(self.h)
+        side = np.column_stack([-np.sin(h), np.cos(h)])
+        p = self._on(s, self.raw) + np.nan_to_num(d)[:, None] * self._on(s, side)
+        n, L = len(self.s), self.length
+        o = np.arange(-25, 26)
+        ok = np.isfinite(s)
+        i = (np.round(np.where(ok, s, 0) % L / L * n).astype(int)[:, None] + o) % n
+        i = i[np.arange(len(s)), np.argmin(np.sum((self.line[i] - p[:, None]) ** 2, 2), 1)]
+        t = np.column_stack([np.cos(self.way[i]), np.sin(self.way[i])])
+        e = p - self.line[i]
+        k = np.angle(np.exp(1j * (self.way[(i + 1) % n] - self.way[i - 1]))) / (2 * L / n)
+        D = e[:, 1] * t[:, 0] - e[:, 0] * t[:, 1]
+        S = i * L / n + np.sum(e * t, 1) / np.maximum(1 - k * D, .2)
+        S = s + (S - s + L / 2) % L - L / 2
+        out = np.where(ok, S, np.nan), np.where(ok & np.isfinite(d), D, np.nan)
+        if turn is None:
+            return out
+        at = lambda x, v: np.interp(np.nan_to_num(x) % L, np.r_[self.s, L], np.r_[v, v[0] + 2 * np.pi * np.round((v[-1] - v[0]) / 2 / np.pi)])  # noqa: E731
+        return *out, turn + np.angle(np.exp(1j * (at(s, h) - at(S, np.unwrap(self.way)))))
+
+    def __call__(self, s, d):
+        """World x, z of places on the smooth line. ``to_line`` of ``cars`` and ``moment`` takes a table's places there."""
+        return (self._on(s, self.at) + np.broadcast_to(np.asarray(d, float), np.shape(s))[:, None] * self._on(s, self.left)) * [1, -1]
+
+
+def _usual(folder, codes, lap, step=10.0, until=400.0, to_line=None):
     """Function of the place along: sideways place of the middle car there, from the first laps of all cars."""
     S, D = [], []
     for code in codes:
@@ -172,6 +233,8 @@ def _usual(folder, codes, lap, step=10.0, until=400.0):
                 if r["basis"] == "measured" and r.get("route", "") != "pit" and r.get("situation", "") != "pit_lane":
                     S.append(float(r["dist_m"]))
                     D.append(float(r["lateral_offset_m"]))
+    if to_line:
+        S, D = to_line(np.array(S), np.array(D))
     i, D = ((np.array(S) % lap) // step).astype(int), np.array(D)
     g = np.arange(int(np.ceil(lap / step)))
     m = np.array([np.median(D[i == k]) if (i == k).sum() >= 5 else np.nan for k in g])
@@ -180,7 +243,7 @@ def _usual(folder, codes, lap, step=10.0, until=400.0):
     return lambda s: np.interp(s % lap, (g[np.isfinite(m)] + .5) * step, m[np.isfinite(m)], period=lap)
 
 
-def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="basis", tail=45.0, height=None, lights=0.0, log=print):
+def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="basis", tail=45.0, height=None, lights=0.0, to_line=None, log=print):
     """{car: arrays at RATE}: x, y, z, yaw, pitch, roll, speed, place along, basis (1 measured, 2 inferred, 0 gap, drawn as a ghost).
     Every car drives on for ``tail`` s after its lap, so that the leaders do not stop on the road. ``place(s, d)`` gives x, z in the model's world; ``height(s)`` a first guess of the road's height."""
     out, early = {}, {}
@@ -188,7 +251,7 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
         with lzma.open(Path(folder) / "start.csv.xz", "rt") as f:
             for r in csv.DictReader(f):
                 early.setdefault(r["car"], []).append(r)
-    usual = _usual(folder, codes, lap)
+    usual = _usual(folder, codes, lap, to_line=to_line)
     for code in codes:
         p = next(iter(Path(folder).glob(f"{code}.csv*")), None)
         if p is None:
@@ -201,6 +264,8 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
                 rows.append(r)
         t = np.array([float(r["t_s"]) for r in rows])
         s, d = (np.array([float(r[k] or "nan") for r in rows]) for k in ("dist_m", "lateral_offset_m"))
+        if to_line:
+            s, d = to_line(s, d)
         b = np.array([dict(measured=1, inferred=2).get(r.get(basis) or r["basis"], 0) for r in rows])
         sig = np.array([float(r["sigma_m"] or "nan") for r in rows])
         ok = (b > 0) & np.isfinite(d) & np.isfinite(s)
@@ -255,11 +320,11 @@ def cars(folder, codes, place, ground, start=-4.0, laps=1.0, lap=None, basis="ba
     return out
 
 
-def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, log=print):
+def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, to_line=None, log=print):
     """Like ``cars``, for any seconds of the race. Three things differ. A car points where the table's heading says, not along its path (a sliding car does not).
     A car whose table ends here (a crash) goes on in its last measured direction as far as the speed channel says, as a ghost, and stays there.
     A car in the pit lane without a measured place is not drawn, neither is one that is out already."""
-    out, usual = {}, _usual(folder, codes, lap)
+    out, usual = {}, _usual(folder, codes, lap, to_line=to_line)
     T = np.arange(round((end - start) * RATE) + 1) / RATE + start
     for code in codes:
         p = next(iter(Path(folder).glob(f"{code}.csv*")), None)
@@ -270,8 +335,13 @@ def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, log=
         if len(rows) < 20 or float(rows[-1]["t_s"]) < start + 1:
             continue
         t, s, d, h, sig = (np.array([float(r[k] or "nan") for r in rows]) for k in ("t_s", "dist_m", "lateral_offset_m", "heading_rad", "sigma_m"))
+        if to_line:
+            s, d, h = to_line(s, d, h)
         b = np.array([dict(measured=1, inferred=2).get(r["basis"], 0) for r in rows])
         ok = (b > 0) & np.isfinite(d) & np.isfinite(s)
+        chained = np.array([r["camera"] == "own_motion" for r in rows]) & ok                          # a spin, followed from picture to picture: smooth as it is
+        for i in np.flatnonzero(chained):
+            chained[max(i - 2, 0):i + 3] |= ok[max(i - 2, 0):i + 3]
         pit = np.array([r["situation"] == "pit_lane" for r in rows]) & ~ok
         n, k = np.arange(len(t)), np.flatnonzero(ok)
         last = k[-1] if len(k) else -1
@@ -297,8 +367,16 @@ def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, log=
         y = smooth(np.nan_to_num(goal), w, .006, scale=.3)
         if over:                                           # from the last known place on: exactly the way carried on
             x[held], y[held] = x[last] + (s - s[last])[held], y[last] + (goal - d[last])[held]
-        x = np.maximum.accumulate(x)
-        S, Y = np.interp(T, t, x), np.interp(T, t, y)
+        if chained.any():                                  # it may turn round and drive back
+            part = np.convolve(chained, np.ones(5) / 5, "same")
+            a = np.flatnonzero(chained)[[0, -1]]
+            x[:a[0]] = np.maximum.accumulate(x[:a[0]])
+            x[a[1] + 1:] = np.maximum(np.maximum.accumulate(x[a[1] + 1:]), s[a[1]]) if len(x) > a[1] + 1 else x[a[1] + 1:]
+            x, y = np.where(ok, s, x) * part + x * (1 - part), np.where(ok, d, y) * part + y * (1 - part)
+            S, Y = (np.where(np.interp(T, t, part) > 0, CubicSpline(t, k)(T), np.interp(T, t, k)) for k in (x, y))
+        else:
+            x = np.maximum.accumulate(x)
+            S, Y = np.interp(T, t, x), np.interp(T, t, y)
         v = np.gradient(S, T)
         P = place(S + CAMERA * -1, Y)
         road = place(S + 1.0, Y) - place(S - 1.0, Y)
@@ -307,7 +385,8 @@ def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, log=
         path = np.where(v > 5, np.arctan2(np.gradient(Y, T), np.maximum(v, 5)), np.nan)
         g = (ok | held) & np.isfinite(h)
         close = np.interp(T, t, far.astype(float)) < 6 if len(k) else np.zeros(len(T), bool)
-        lean = np.interp(T, t[g], h[g]) if g.sum() > 3 else 0 * T
+        lean = np.interp(T, t[g], np.unwrap(h[g])) if g.sum() > 3 else 0 * T             # a car can turn all the way round
+        path = path + 2 * np.pi * np.round((lean - np.nan_to_num(path)) / 2 / np.pi)
         use = close | (np.interp(T, t, held.astype(float)) > .5) | ~np.isfinite(path)
         yaw = way + gaussian_filter1d(np.where(use, lean, np.nan_to_num(path)), .16 * RATE)
         F, R = np.column_stack([np.sin(yaw), np.cos(yaw)]), np.column_stack([np.cos(yaw), -np.sin(yaw)])
@@ -321,7 +400,8 @@ def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, log=
         near = np.clip(np.round((T - t[0]) * 10).astype(int), 0, len(t) - 1)
         off = (np.interp(T, t, pit.astype(float)) > .5) * 4000.0      # out of sight
         out[code] = dict(x=P[:, 0] + off, y=back + (front - back) * 2.05 / 3.5, z=P[:, 1], yaw=yaw, pitch=np.arctan2(front - back, 3.5),
-                         roll=np.arctan2(wheel[[0, 2]].mean(0) - wheel[[1, 3]].mean(0), 1.4), v=v, s=S, d=Y, basis=np.where(T > t[-1] + .1, 0, b[near]), end=float(end))
+                         roll=np.arctan2(wheel[[0, 2]].mean(0) - wheel[[1, 3]].mean(0), 1.4),
+                         v=np.hypot(*np.gradient(P, T, axis=0).T) if chained.any() else v, s=S, d=Y, basis=np.where(T > t[-1] + .1, 0, b[near]), end=float(end))
         inside = (t >= start) & (t <= end)
         log(f"{code}: known {np.mean(ok[inside]):.0%} of the time" + (f", out at {t[-1]:.1f} s, last known {t[last]:.1f}" if over else "") + (f", drawn against measured sideways: median {np.median(np.abs((d - y)[ok & inside])):.3f} m" if (ok & inside).any() else ""), flush=True)
     return out

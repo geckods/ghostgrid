@@ -111,4 +111,17 @@ def apply(tie, dist, d):
     return np.floor(np.asarray(dist) / L) * F + s * F / L + at(tie["along"]), np.asarray(d) + at(tie["side"])
 
 
-__all__ = ["pairs", "carry", "fit", "apply"]
+def undo(tie, dist, d, h=None):
+    """The other way round: from the feed's lap and line back to the map's; ``h``: headings against the line."""
+    L, F = float(tie["length"]), float(tie["feed"])
+    g = np.arange(0, L, 1.0)
+    far = np.maximum.accumulate(apply(tie, g, 0 * g)[0])
+    dist = np.asarray(dist, float)
+    lap = np.floor((dist - far[0]) / F)
+    s = np.interp(dist - lap * F, np.r_[far, far[0] + F], np.r_[g, L])
+    at = lambda v: np.interp(s % L, tie["grid"], v, period=L)  # noqa: E731
+    out = lap * L + s, np.asarray(d, float) - at(tie["side"])
+    return out if h is None else (*out, h - at(np.gradient(tie["side"], tie["grid"])))
+
+
+__all__ = ["pairs", "carry", "fit", "apply", "undo"]

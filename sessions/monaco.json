@@ -15,5 +15,6 @@
  "sightings": "multi/monaco/net",
  "stretches_m": {"tunnel": [1450, 1950]},
  "events": {"safety_car": [[4610, 5250], [5286, 5515]], "restart": [[7870, 7905]], "stopped_race": [[5515, 7870]], "start": [[-10, 30]]},
+ "spins": [{"car": "SAI", "from": 8059, "to": 8070.5, "sure": [8059, 8061.05]}],
  "scene": {"track": "monaco_2020", "files": ["monaco_2020.kn5", "monacostartobjects.kn5", "monacophysics.kn5", "marshall.kn5"], "spline": "ai/fast_lane.ai", "cameras": "data/cameras.ini", "placed_by": "walls"}
 }

@@ -19,7 +19,7 @@ LEAST = 25                         # recognised points a picture needs
 SECOND = .5                        # weight of a point found at the second look only (street_again): those places scatter about twice as much
 FIELDS = ("t_s", "lap", "s_m", "dist_m", "lateral_offset_m", "basis", "sigma_m", "to_left_wall_m", "to_right_wall_m", "heading_rad", "speed_mps", "points", "nearest_car", "nearest_along_m", "gap_reason", "camera")
 SHARED = Path(__file__).resolve().parents[1] / "data" / "cameras.json"
-CAMERAS = ("top", "side", "visor", "rear", "other_car")      # other_car: not its own camera, see street_seen
+CAMERAS = ("top", "side", "visor", "rear", "other_car", "own_motion")      # other_car: not its own camera, see street_seen; own_motion: chained from picture to picture, see street_spin
 TALL = (.20, .25, .30, .20)         # m: how far the height of each camera may be from its own median ...
 FLAT, OFF = 4.0, .08                # ... and per metre further than FLAT from the line: the road's surface is only known on the road, not on the run-off beside it
 
@@ -95,7 +95,7 @@ def place(r, road, length, ground=None):
     yaw = np.arctan2(f[:, 1], f[:, 0]) - road.heading(s)
     yaw = (yaw + np.pi) % (2 * np.pi) - np.pi
     ok = (share > .5) & (np.abs(yaw) < 1.2)
-    for k in range(len(CAMERAS)):
+    for k in range(4):
         w = cam == k
         if w.any():
             ok[w] &= np.abs(h[w] - np.median(h[w])) < TALL[k] + OFF * np.maximum(0, np.abs(d[w]) - FLAT)
@@ -441,7 +441,8 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
         done = street_steady.steady(circuit, tabs, road.length, pool, at) if steady else None
     other, spaced = {}, None
     if steady:                                          # distances between cars, then cars without a place, both from the pictures of the car behind
-        from . import street_pairs, street_seen
+        from . import street_pairs, street_seen, street_spin
+        street_spin.lay(circuit, tabs, road)                    # already here, for what these cars see of others
         weak = (0, 0)
         if (circuit.work / "tunnel" / "road.npz").exists():
             from .street_patch import Piece
@@ -462,6 +463,7 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
             for k in ("d", "yaw", "sigma"):
                 r[k][w] = np.nan
             wrong[c] = int(w.sum())
+        log("spinning cars followed in their own pictures, samples:", street_spin.lay(circuit, tabs, road), flush=True)
         log("after a spin or farther sideways than driven, samples dropped:", wrong, flush=True)
     if grid:
         start(tabs, out)

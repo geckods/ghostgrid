@@ -79,5 +79,12 @@
  },
  "why_lights_t_s": "cars reach 50 km/h at 1.92 s of the feed, in Monaco and Austria 2.0 and 2.4 s after the lights: good to 0.3 s, a shift common to all cars",
  "why_lenses": "the same four cars had the longer lens (731 to 737 px) in Monaco and in Austria",
+ "spins": [{"car": "OCO", "from": 3219, "to": 3229.5, "sure": [3219, 3223.35], "drives_until": 9999},
+           {"car": "ALB", "from": 3212, "to": 3227.5, "until": 3230, "sure": [3212, 3216.4], "back": true, "drives_until": 3223.5},
+           {"car": "LAW", "from": 4060.2, "to": 4073.6, "sure": [4060.2, 4062.35]},
+           {"car": "NOR", "from": 4060.2, "to": 4066, "until": 4080, "sure": [4060.2, 4062.15]},
+           {"car": "COL", "from": 4060.4, "to": 4066, "until": 4080, "sure": [4060.4, 4061.95]},
+           {"car": "GAS", "from": 4060.4, "to": 4066.5, "sure": [4060.4, 4061.95]},
+           {"car": "PIA", "from": 4622.2, "to": 4633.3, "sure": [4622.2, 4623.75]}],
  "scene": {"track": "baku", "files": [], "placed_by": "own", "scenery": "scenery/osm.json", "origin": [40.3695, 49.842], "sea_m": -28.0}
 }
