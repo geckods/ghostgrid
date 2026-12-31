@@ -21,9 +21,9 @@ The first lap of the same race from the circuit's own trackside cameras, cut the
 
 https://github.com/user-attachments/assets/e7a435a4-d590-4a06-94f7-ed23098ea203
 
-For comparison, F1's own highlights of that race; lap 1 is the first twenty seconds:
+The same lap as F1 cut it: every opening lap of the 2026 season, Austria at 22:26:
 
-[![Race Highlights | 2026 Austrian Grand Prix](https://img.youtube.com/vi/usP9O0zFVaA/hqdefault.jpg)](https://youtu.be/usP9O0zFVaA)
+[![Every Opening Lap Of The 2026 F1 Season](https://img.youtube.com/vi/ibQvoJZsPYo/maxresdefault.jpg)](https://youtu.be/ibQvoJZsPYo?t=1346)
 
 Both clips are 720p at 30 pictures a second, under 10 MB each so that GitHub can serve them as players; the rest of the films are not
 in this repository. Every film, with the tables and the commit it was made from, is in [docs/log/FILMS.md](docs/log/FILMS.md).
