@@ -8,6 +8,26 @@ replayed, for example as a film in Assetto Corsa.
 - **Checked by other cars.** The car behind sees the car in front. Comparing the two is a check that the method itself does not use for the place across the road.
 - **Any circuit.** Facts about a race are in one file (`sessions/<name>.json`); the code names no circuit.
 
+## Films
+
+Two clips, drawn in Assetto Corsa from the tables in `dataset/`. The game moves nothing: each picture is one row of the replay,
+and a car whose place is not known at that moment is drawn see-through rather than guessed.
+
+Verstappen dives past Hamilton at turn three, Hamilton comes back, Verstappen passes for good — Austria 2026, 42 s:
+
+https://github.com/user-attachments/assets/e4209f62-d467-4c1e-b895-1e01b0a7fd3e
+
+The first lap of the same race from the circuit's own trackside cameras, cut the way a broadcast does — 91 s:
+
+https://github.com/user-attachments/assets/e7a435a4-d590-4a06-94f7-ed23098ea203
+
+For comparison, F1's own highlights of that race; lap 1 is the first twenty seconds:
+
+[![Race Highlights | 2026 Austrian Grand Prix](https://img.youtube.com/vi/usP9O0zFVaA/hqdefault.jpg)](https://youtu.be/usP9O0zFVaA)
+
+Both clips are 720p at 30 pictures a second, under 10 MB each so that GitHub can serve them as players; the rest of the films are not
+in this repository. Every film, with the tables and the commit it was made from, is in [docs/log/FILMS.md](docs/log/FILMS.md).
+
 ## Results
 
 | race (2026) | measured | inferred | gap | checks by other cars | median difference | within 0.5 m | score J |
@@ -66,7 +86,7 @@ python3 scripts/street_bank.py <name>                                         # 
 `session.py check` leads through the rest. A race takes roughly a night on one graphics card. The commands for the backward cameras and for
 single moments are in [docs/log/RACE_POSITIONS.md](docs/log/RACE_POSITIONS.md).
 
-### Films
+### Making the films
 
 `scripts/scene.py` puts the cars into the model of a circuit, `scripts/ac_film.py` writes them as a replay of Assetto Corsa and films it. You need your own copy of the game.
 The game moves nothing: a replay is a list of places. Against our tables the cars in the films are off by less than 5 mm. A car drawn see-through is one whose place is not known at that moment.
