@@ -3,7 +3,7 @@
 This is a reading of the installed files plus one offline geometry fit. **The game was never
 launched, no mod was written, and nothing under the Steam directories was changed.**
 
-Paths below are relative to `/mnt/data/SteamLibrary/steamapps/common/assettocorsa/` (`AC/`).
+Paths below are relative to the installed game, `steamapps/common/assettocorsa/` (`AC/`).
 
 ## Short answer
 

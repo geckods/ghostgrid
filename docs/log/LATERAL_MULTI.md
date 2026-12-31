@@ -20,7 +20,7 @@ numbers plus a named assumption. **Synthetic**: from a model, not from this race
 **What I picked:** the other car's camera, as a check and to fill holes, plus NOR's own full-quality channel as a second run.
 **Why:** it is the only source whose errors are independent of NOR's own video, and it passed a test it could have failed.
 
-![check](/mnt/data/f1-ghost-pack/out/11315/render/multi_check.png)
+(Picture: `<data>/out/11315/render/multi_check.png`, not in the repository.)
 
 ## What changed for NOR's lap 1
 

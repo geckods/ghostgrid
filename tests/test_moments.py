@@ -134,6 +134,7 @@ class Detour(unittest.TestCase):
         self.assertEqual(street_steady.detours(np.column_stack([t, np.cumsum(v2) * .1])[seen], (t, v2), 0.0), [])
 
 
+@unittest.skipUnless((ROOT / "dataset" / "austria_2026_street").exists(), "needs the tables")
 class Dead(unittest.TestCase):
     def test_a_car_whose_feed_died_does_not_drive_on(self):
         """SAI in Austria: the feed holds 52 m/s to the end of the race; the car stood beside the pit wall from 1744 s on."""
@@ -143,6 +144,7 @@ class Dead(unittest.TestCase):
         self.assertTrue(200 < s[1746.0] - s[1736.0] < 260)          # start line and grid boxes in the picture: 234 m
 
 
+@unittest.skipUnless((ROOT / "dataset" / "austria_2026_street").exists(), "needs the tables")
 class Start(unittest.TestCase):
     def test_no_car_jumps_when_the_race_clock_starts(self):
         """The seconds before t = 0 and the tables from t = 0 on are two files; a car stood in its grid slot in one and 12 to 34 m further in the other."""

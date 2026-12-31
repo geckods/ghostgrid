@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Films in Assetto Corsa from our tables (after scripts/scene.py has placed the cars in the circuit's model).
-ac_film.py <scene> liveries | template | film <out.mp4> [from to] | real <CAR> <out.mp4> [from to] | stills <folder> t:view:CAR ...   (<scene>: a race, or race_id of data/moments.json; --log: also what the game says about the cars' places)"""
+ac_film.py <scene> liveries | template | film <out.mp4> [from to] | real <CAR> <out.mp4> [from to] | stills <folder> t:view:CAR ...   (<scene>: a race, or race_id of data/moments.json; --drawn: on the drawn road, for films without anything of the videos; --log: also what the game says about the cars' places)"""
 import json
 import os
 import re
@@ -24,6 +24,9 @@ SHM = Path("/dev/shm/f1film")
 AS_STEAM = ["sudo", "-n", "-u", local.get("steam_user")] if local.get("steam_user") else []
 TRACKS = dict(austria=dict(track="ks_red_bull_ring", layout="layout_gp", lat=47.22, long=14.76, date=1782651600), monaco=dict(track="monaco_2020_measured", layout="", walls=True, lat=43.73, long=7.42, date=1780837200),
               azerbaijan=dict(track="baku_measured", layout="", walls=True, lat=40.37, long=49.84, date=1790420400, zone=(14400, 14400, 0), own=True))
+if "--drawn" in sys.argv:                                 # the road as a drawing, without picture elements of the videos (scripts/draw_road.py)
+    for T in TRACKS.values():
+        T.update(track=T["track"].replace("_measured", "_drawn"), other=T["track"].endswith("_measured"))
 SUN = 32                                                  # degrees of the game's clock, 16 an hour: 15:00, the start of the races
 
 
@@ -111,7 +114,7 @@ def ready(args):
 def main():
     global W
     log = "--log" in sys.argv
-    A = [a for a in sys.argv[1:] if a != "--log"]
+    A = [a for a in sys.argv[1:] if a not in ("--log", "--drawn")]
     name, what, rest = A[0], A[1], A[2:]
     if what == "template":
         settings(name)
@@ -126,7 +129,7 @@ def main():
     sun = SUN + 16 * (3 / 60 + s.t[0] / 3600) if where != name else SUN             # the light of that minute: the races began at 15:03
     if what == "liveries":
         return ac_film.liveries(GAME / "content/cars/ks_ferrari_sf15t", s.info["teams"], s.codes)
-    ac_film.write_replay(DOCS / "replay" / f"{name}.acreplay", s, AC / "template" / f"{'monaco' if T.get('own') else where}.acreplay", {c: f"f1_{c}" for c in s.codes}, sun=sun, track=T["track"] if T.get("own") else None)
+    ac_film.write_replay(DOCS / "replay" / f"{name}.acreplay", s, AC / "template" / f"{'monaco' if T.get('own') else where}.acreplay", {c: f"f1_{c}" for c in s.codes}, sun=sun, track=T["track"] if T.get("own") or T.get("other") else None, things=not T.get("own"))
     settings(where, f"{name}.acreplay", sun)
     cams = ac_film.Cameras(s)
     if what == "stills":

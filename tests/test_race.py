@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from f1ghost import race_export, race_solve as rs
+from f1ghost import fetch, race_export, race_solve as rs
 from f1ghost.fast import OUT
 
 
@@ -93,6 +93,7 @@ class Table(unittest.TestCase):
 
 
 class RearView(unittest.TestCase):
+    @unittest.skipUnless((fetch.DATA_ROOT / "out/11315/centerline.json").exists(), "needs the fitted line of session 11315 (scripts/run.py)")
     def test_reversed_map_is_the_same_road(self):
         from f1ghost import race_rear
         from f1ghost import race

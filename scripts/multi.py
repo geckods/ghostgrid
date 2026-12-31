@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Several cars' videos and an aerial photo together (LATERAL_MULTI.md).
+"""Several cars' videos and an aerial photo together (docs/log/LATERAL_MULTI.md).
 
 Stages: lights, extract, track, cross, errors, photo, photomap, merge, plot. "all" runs cross to plot on what is already extracted.
 """

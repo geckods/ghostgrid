@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run one stage, or "all" (fetch centerline timeline verify render).
 
-"lateral" and "battle" add the synthetic sideways model; see LATERAL.md for what they need.
+"lateral" and "battle" add the synthetic sideways model; see docs/log/LATERAL.md for what they need.
 """
 import argparse
 import importlib

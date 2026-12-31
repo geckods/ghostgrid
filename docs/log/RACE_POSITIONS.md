@@ -6,23 +6,23 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 31, 07:40, **pass 17, finished: the camera that looks back as a source of its own** (next section). His seven reports on the films were finished in the twelfth pass.
+Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** (next section). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); the tables are the ones of pass 17.
 
 - **Result:** measured share Azerbaijan 41.9 -> 45.3 %, Monaco 60.9 -> 63.9 %, Austria 90.0 -> 91.2 %; J 0.4592 -> 0.4831, 0.6818 -> 0.7100, 0.6899 -> 0.7010; accuracy unchanged.
 - **Open from this pass:** cars in each other in Monaco, 8.0 -> 38.7 s, mostly followers a metre too close in slow corners. The backward picture shows the follower: its distance would settle this.
 - **Open, seen while checking film 07 (older than this pass):** at 757 to 760 s in Austria HAM is 5 to 8 m too far back beside VER, about 0.08 s; the real picture has HAM ahead on the left at 757 s, the game picture shows HAM almost a second later. Both are forward cameras; cause not looked for yet.
 - **A bug that cost two hours, do not repeat:** `zip(pictures, range(n))` takes one picture more than it gives; everything after the first block of a stretch was one step late.
 
-- **To look at:** `/home/hermes/tmp/f1-lapview/moment_01_…mp4` to `moment_15_…mp4`. Filmed again in pass 17 with the new tables: 01, 05, 07, 09, 14, 15 (in 05, 14 and 15 nothing visible changed); the others still show the tables of the twelfth pass. `lap1_austria.mp4` and `side_by_side_austria_NOR.mp4` are new too, because turn 3 jerked there as well.
+- **To look at:** `<films>/moment_01_…mp4` to `moment_15_…mp4`. Filmed again in pass 17 with the new tables: 01, 05, 07, 09, 14, 15 (in 05, 14 and 15 nothing visible changed); the others still show the tables of the twelfth pass. `lap1_austria.mp4` and `side_by_side_austria_NOR.mp4` are new too, because turn 3 jerked there as well.
 - **Banked:** `dataset/monaco_2026_street/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_street/` (J 0.7010, placed 95.6 %), `dataset/azerbaijan_2026_street/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race/` is the older paint method alone.
 - **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`f1ghost/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
-- **If work goes on, in this order:** (0) what the user finds when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
+- **If work goes on, in this order:** (0) what is found when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
 - **Do not repeat:** the rear-camera map as built for Monaco (1.27 m error); the backward camera in a drawing, or flat on the road, as the whole method (a fifth of the pictures, or none); learning the clocks again in Azerbaijan and Austria; denser map points from the solved cameras (their distances were 25 % off); giving a sighting to a car without a place just because it fits better than the placed car next to it (5 % more places, but wrong ones rise from 14.0 to 15.1 % in Austria); trusting the uncertainty that a followed way calculates for itself (HAM: 1.6 m stated, 6.6 m wrong) without a line, tyre or lamp in between; distances of a car right beside the camera from its outline (about 2 m off; take the tyres).
 
 ## The camera that looks back, as a source of its own
 
-Asked: *"can we ask claude to make rear camera a free source in the next pass, so that we can increase both coverage and quality?"*
+The question: can the camera that looks back become a free source, so that coverage and quality both rise?
 
 **Yes. Coverage went up in all three races, accuracy stayed as it was, and the score rose because of the coverage.** A backward picture now gets its place from a picture map of its own, without any place from another camera of the same car at that moment.
 
@@ -94,13 +94,13 @@ python scripts/rear_poses.py <name> <settled> && python scripts/street_bank.py <
 <!-- moments -->
 ## Fifteen moments, filmed in both worlds
 
-Asked: *"just get it to pick 5 most critical moments from each race (so 15 in total) (irrespective of lap 1 or later), create scenes, and then render the side by side real vs AC videos."* Left the real onboard video, right Assetto Corsa from the same place on the car at the same moment. The list is in `data/moments.json`; to disagree with a pick, change a line there and run the three commands at the end of this section.
+The five most important moments of each race, wherever in the race they are, as films with the real video and the drawn one side by side. Left the real onboard video, right Assetto Corsa from the same place on the car at the same moment. The list is in `data/moments.json`; to disagree with a pick, change a line there and run the three commands at the end of this section.
 
 "Known" = share of the filmed time in which the place of the filmed car, and of the cars within 80 m, comes from pictures. The rest is drawn see-through; if it is the filmed car itself, a red line in the film says so. Times are seconds after the session's start (`t_s` in the tables).
 
 ### The list
 
-Files: `/home/hermes/tmp/f1-lapview/moment_<no>_<race>_<name>.mp4`
+Files: `<films>/moment_<no>_<race>_<name>.mp4`
 
 | no. | film | seen from | time t | UTC | what happened | why it was picked | from | known: own / others |
 |---|---|---|---|---|---|---|---|---|
@@ -129,22 +129,22 @@ Looked at and left out:
 - Azerbaijan, NOR's lock-up at turn 1 (lap 30): the same kind of moment as PIA's, with less at stake
 - Monaco, STR and LEC are the same corner: both kept, one brought the safety car and the other the red flag
 
-### His reports on the fifteen films (Dec 30, night), one by one
+### Faults found by watching the fifteen films, one by one
 
-*"for each of these issues, please diagnose, fix if applicable, and report why it can't be fixed if it's a real data quality issue"*. Every one had a cause that could be found. Every affected film was made again and compared with the real video at 6 to 14 moments each.
+Every one had a cause that could be found. Every affected film was made again and compared with the real video at 6 to 14 moments each.
 
 **The common cause of 05, 08, 10, 11, 12, 13 and 14: a car's own camera places it only where the picture map knows the view.** The map was made from cars driving forward along the road. A car that spins, drives into an escape road, or whose camera looks back sees what the map does not know, so its place was a bridge made from speed alone. New is `f1ghost/street_spin.py`: such a car is followed through its own pictures, 50 a second. Points on the ground and on walls are found again from picture to picture, and one solution for the whole stretch says how the car moved and turned. It starts and ends at places the map does know. These places say `inferred`, camera `own_motion`.
 
 | report | what was behind it | what was done | before -> after |
 |---|---|---|---|
-| **12 and 13**: *"post spin, the cars become untracked"* | As above. LAW, NOR, COL and GAS had no place from the first contact on | All four followed through their own pictures. Where NOR stands was corrected by 4.3 m by the tyres of GAS in NOR's picture | Cars inside each other: film 12 8.1 -> 1.3 car-seconds, film 13 14.7 -> 1.3. What is left is mostly the real contact (NOR and GAS 0.9 m, LAW and LIN 0.5 m deep). Guessed share of cars near the filmed one: 10 -> 5 % and 17 -> 3 %. LAW turns the full 360 degrees; not told where the spin ends, the way was 1.4 to 1.6 m and at most 1 degree off after 9 to 12 s |
-| **14**: *"piastri goes off track and does a loop in the run off area, and we completely miss that"* | As above; the 9 s in the escape road were a straight bridge | Followed in the same way: 45 m into the escape road, round, and back | Not told of the way back, it arrives 2 m and 2 degrees off. Cars inside each other 0.7 -> 0 car-seconds; guessed 20 -> 14 % |
-| **05**, the spin: *"we only recreate his spin halfway"* | As above | SAI turns right round (180 degrees by 8062 s), rolls backwards, stands at 8066 s, and creeps off again. COL's pictures of SAI's wheels fix the place | Not told of COL's pictures, it was 2.4 to 3.6 m and 2 degrees from them. The film is 2 s longer, as SAI's place is now known until 8070 s |
-| **05**, the hairpin: *"sainz seems to go through a car in front of him"* | A fault in our map of Monaco. At 1229 to 1252 m its line turns 0.6 rad too far and back again. Cars came out squeezed together and turned by up to 38 degrees there (ALO 57). LIN really stays 7 to 8 m ahead of SAI | Those 23 m count as "place not known" for every car on every lap, and are bridged by speed; their length is right to 0.5 m | SAI and LIN inside each other 0.8 s -> 0; whole film 7.1 -> 1.3 car-seconds. **Not solved:** OCO and ALO still overlap by up to 1.1 m for 1.2 s at 8052 s, both bridged in that stretch. Price: Monaco's J 0.6877 -> 0.6818, placed 87.4 -> 85.7 % |
-| **11**: *"albon crashes on the right but we have him crashing on the left"* | ALB's camera looked back, and OCO's pictures lost the car in the shade. The place was a bridge along the usual line, which runs on the left there | ALB followed through the pictures looking back, held by OCO's view of the three rear lamps | ALB brakes at 3222.5 s, slides left, turns, and hits the **right-hand** wall at about 3225.5 s; stands 9.5 m right of our line, within about 1 m. The speed channel alone gives the same place along the road within 2 m. **Not solved:** between 3216.5 and 3222 s ALB stays see-through (joints of the map) |
-| **Austria, turn 3**: *"all the cars are really stuttery/jerky"* | Not the places but the line they are drawn along. The timing feed's line of the circuit is a chain of straight pieces; at every corner of it the sideways direction jumps, by up to 6.4 degrees. A car 5 m beside the line jumps by half a metre, every 2 m of road | The line and its sideways direction change gradually now (`scene.Rounded`); the line itself moves by 0.03 m at most | Jerk along the road (90 % of the time below): turn 3 11,306 -> 1,520 m/s³, turn 4 13,942 -> 1,514; jolts in turning 867 -> 55 and 620 -> 65 degrees/s². What is left is braking. Measured in the finished film 10, turn 3: the picture's sideways motion was uneven by 0.41 px from picture to picture (worst tenth 2.36), now 0.09 (0.31). All five Austrian films had it, all five are new |
-| **10**: *"leclerc's car just goes through norris'"* (the orange car is PIA) | LEC's camera looked back from 2699 to 2714 s, exactly during the fight. The place was a bridge | LEC followed through the pictures looking back, held by LEC's tyres in 13 of HAM's pictures and by the white lines beside the road | LEC through PIA 3.4 s, up to 2.0 m deep -> 0.9 s, 0.6 m, at 2702 s, where the two really touch. LEC and HAM 3.1 s, 2.0 m -> 0. Guessed share 14 -> 1 %. LEC's way lies within 0.1 to 1.1 m of the tyres and lines from 2701.4 s on, and 1.6 to 2.1 m off at three of the 20 readings (2700.0, 2700.6, 2706.0) |
-| **08**: *"ham's car just seem to go through verstappens"* | The same: HAM's camera looked back from 1562 to 1576 s, exactly while VER dives past | HAM followed in the same way, held by VER's wheels in HAM's pictures (1562.9 to 1563.3 s) and by the white lines (1570.4 to 1574.4 s) | HAM through VER 2.2 s, up to 2.0 m deep -> 0.1 s, 0.4 m. At the dive the two are 4 to 5 m apart sideways. Neither car's picture shows the other between 1564.4 and 1566.4 s, and with the new places neither should |
+| **12 and 13**: after the spin the cars are not followed any more | As above. LAW, NOR, COL and GAS had no place from the first contact on | All four followed through their own pictures. Where NOR stands was corrected by 4.3 m by the tyres of GAS in NOR's picture | Cars inside each other: film 12 8.1 -> 1.3 car-seconds, film 13 14.7 -> 1.3. What is left is mostly the real contact (NOR and GAS 0.9 m, LAW and LIN 0.5 m deep). Guessed share of cars near the filmed one: 10 -> 5 % and 17 -> 3 %. LAW turns the full 360 degrees; not told where the spin ends, the way was 1.4 to 1.6 m and at most 1 degree off after 9 to 12 s |
+| **14**: PIA's loop in the run-off area is missing | As above; the 9 s in the escape road were a straight bridge | Followed in the same way: 45 m into the escape road, round, and back | Not told of the way back, it arrives 2 m and 2 degrees off. Cars inside each other 0.7 -> 0 car-seconds; guessed 20 -> 14 % |
+| **05**, the spin: only half of it is drawn | As above | SAI turns right round (180 degrees by 8062 s), rolls backwards, stands at 8066 s, and creeps off again. COL's pictures of SAI's wheels fix the place | Not told of COL's pictures, it was 2.4 to 3.6 m and 2 degrees from them. The film is 2 s longer, as SAI's place is now known until 8070 s |
+| **05**, the hairpin: SAI goes through the car in front | A fault in our map of Monaco. At 1229 to 1252 m its line turns 0.6 rad too far and back again. Cars came out squeezed together and turned by up to 38 degrees there (ALO 57). LIN really stays 7 to 8 m ahead of SAI | Those 23 m count as "place not known" for every car on every lap, and are bridged by speed; their length is right to 0.5 m | SAI and LIN inside each other 0.8 s -> 0; whole film 7.1 -> 1.3 car-seconds. **Not solved:** OCO and ALO still overlap by up to 1.1 m for 1.2 s at 8052 s, both bridged in that stretch. Price: Monaco's J 0.6877 -> 0.6818, placed 87.4 -> 85.7 % |
+| **11**: ALB crashes on the left instead of the right | ALB's camera looked back, and OCO's pictures lost the car in the shade. The place was a bridge along the usual line, which runs on the left there | ALB followed through the pictures looking back, held by OCO's view of the three rear lamps | ALB brakes at 3222.5 s, slides left, turns, and hits the **right-hand** wall at about 3225.5 s; stands 9.5 m right of our line, within about 1 m. The speed channel alone gives the same place along the road within 2 m. **Not solved:** between 3216.5 and 3222 s ALB stays see-through (joints of the map) |
+| **Austria, turn 3**: all cars jerk | Not the places but the line they are drawn along. The timing feed's line of the circuit is a chain of straight pieces; at every corner of it the sideways direction jumps, by up to 6.4 degrees. A car 5 m beside the line jumps by half a metre, every 2 m of road | The line and its sideways direction change gradually now (`scene.Rounded`); the line itself moves by 0.03 m at most | Jerk along the road (90 % of the time below): turn 3 11,306 -> 1,520 m/s³, turn 4 13,942 -> 1,514; jolts in turning 867 -> 55 and 620 -> 65 degrees/s². What is left is braking. Measured in the finished film 10, turn 3: the picture's sideways motion was uneven by 0.41 px from picture to picture (worst tenth 2.36), now 0.09 (0.31). All five Austrian films had it, all five are new |
+| **10**: LEC goes through the orange car (the orange car is PIA) | LEC's camera looked back from 2699 to 2714 s, exactly during the fight. The place was a bridge | LEC followed through the pictures looking back, held by LEC's tyres in 13 of HAM's pictures and by the white lines beside the road | LEC through PIA 3.4 s, up to 2.0 m deep -> 0.9 s, 0.6 m, at 2702 s, where the two really touch. LEC and HAM 3.1 s, 2.0 m -> 0. Guessed share 14 -> 1 %. LEC's way lies within 0.1 to 1.1 m of the tyres and lines from 2701.4 s on, and 1.6 to 2.1 m off at three of the 20 readings (2700.0, 2700.6, 2706.0) |
+| **08**: HAM goes through VER | The same: HAM's camera looked back from 1562 to 1576 s, exactly while VER dives past | HAM followed in the same way, held by VER's wheels in HAM's pictures (1562.9 to 1563.3 s) and by the white lines (1570.4 to 1574.4 s) | HAM through VER 2.2 s, up to 2.0 m deep -> 0.1 s, 0.4 m. At the dive the two are 4 to 5 m apart sideways. Neither car's picture shows the other between 1564.4 and 1566.4 s, and with the new places neither should |
 
 **White lines without a lens and without a map** (`f1ghost/street_lines.py`). The slope of a line beside the car depends only on how far away it is sideways and how high the camera is. Both lines, and the known width of the road, give the place across the road; the height of the camera must come out right (it did: 0.97 to 1.12 m). This caught a mistake of mine: the first version of HAM's way was up to 6.6 m wrong sideways between 1570 and 1574 s while its own calculation said 1.6 m. LEC's way, told nothing of the lines, agreed with them within 0.6 m between 2705.2 and 2708.4 s, and was 1.3 m off at 2709.2 s; it is told of them now. HAM is within 0.4 m of the lines from 1571 s on (1.1 m at 1570.4) and within 0.6 m of VER's wheels.
 
@@ -158,9 +158,9 @@ Found on the way and corrected: PIA's new loop led through a wall of our Baku, w
 
 ### What was wrong with the first Baku films
 
-*"these baku videos are a mess. they're inaccurate, wrong cars, weird collisions, jerky movements, lots of of inconsistencies. barely even watchable."* He was right on all four. They were faults in the data, not in the drawing.
+The first films were hardly watchable: inaccurate, wrong cars, odd collisions, jerky movements. All four were real, and they were faults in the data, not in the drawing.
 
-| what he saw | what was behind it | what was done | before -> after |
+| what was seen | what was behind it | what was done | before -> after |
 |---|---|---|---|
 | **jerky movements** | The picture map of Baku consists of pieces joined with sideways steps of up to 6 m. Every car made the same jump at the same spot, and the lap came out 6,136 m long | The pieces are laid along the timing feed's own smooth line (`f1ghost/street_unfold.py`). The 30 joints, 19 % of the lap, count as "place not known" | in the Baku scenes: braking and accelerating up to 341 -> 22-34 m/s²; sideways 478 -> 22-59 m/s²; turning 882 -> under 95 degrees/s; lap 5,947 m (feed 5,955, official 6,003) |
 | **jerky**, second cause | The videos' clocks were allowed to step, by up to 0.24 s | A clock may only drift | 131 steps -> 0. Price: 1.60 instead of 1.57 m on distances held back for the test |
@@ -216,7 +216,7 @@ scripts/ac_films.sh moment:azerbaijan_1_alb_crash ...                          #
 
 **The films are drawn by Assetto Corsa itself since Dec 30 (pass 9).** Before, a three.js page drew them from the same game files; those versions are kept as `*_threejs.mp4`.
 
-| file in `/home/hermes/tmp/f1-lapview/` | what |
+| file in `<films>/` | what |
 |---|---|
 | `side_by_side_monaco_HAM.mp4`, `side_by_side_austria_NOR.mp4` | left the real onboard video, right the game from the same place on the car, same moment |
 | `lap1_austria.mp4`, `lap1_monaco.mp4` | lap 1, all 22 cars, trackside, chase, front, helicopter and onboard views |
@@ -237,16 +237,16 @@ tables -> `scripts/scene.py` (places in the circuit model's world, as before) ->
 
   This says that the game shows what the tables say, not that the tables are right to a millimetre: for that see the scores further down.
 - **The views are computed from the drawn cars' places** (same rules as in the old films). None is set by hand.
-- **No clicks:** `ac_app/run.sh` starts `acs.exe` directly, about 10 s to the first picture. It runs from my own copy of the game with its own settings folder, as the account whose Steam is logged in, on display `:2`. The installed game and its settings are not written to.
+- **No clicks:** `ac_app/run.sh` starts `acs.exe` directly, about 10 s to the first picture. It runs from a separate copy of the game with its own settings folder, optionally as another account and on another display (`local.json`). The installed game and its settings are not written to.
 - **Commands:** `scripts/ac_film.py <scene> stills <folder> 50:real:NOR 9` for single pictures, `scripts/ac_films.sh side:monaco:HAM lap:austria` for films.
 
 What it took, for whoever goes on:
 - The format was read off replays the game had written: header, one row of the circuit's moving things, then per car 276 bytes + 4 per wing and row (place, three angles, four hubs, four wheels with their turn, speed, revs, steering, gear).
 - The replay keeps running while a picture is drawn, which put the car 0.6 m ahead of its camera. A row is therefore declared 20 s long: it now moves by less than a thousandth of a row.
 - **Smoke, sparks and skid marks are off.** The game made tyre smoke for cars it does not drive, and at filming speed it piled up into fog (first version of the Monaco film). Nothing of the kind is in our data.
-- **The two faults the user saw in the first AC film of Monaco (07:05):**
-  1. *"Hamilton is turning the wheel left when the car turns right and vice versa"*: right. The front wheels turned the correct way, the steering wheel and hands the other. The game counts the two in opposite directions, which I had not checked. Six replays of cars driven by hand (Mazda, Porsche, four of a Ferrari) show it: correlation -0.99 or stronger between steering field and front wheels, 10.6 degrees of steering wheel per degree of wheel on the Ferrari. Ours had +12. Now -10.6, and a factor of 1.25 "for show" is gone. The other fields we fill (turning of the wheels, their places, gears, throttle) were compared with the same Ferrari's: same signs. A test guards the steering. Places of cars were never affected.
-  2. *"Hamilton's wheels are perpetually smoking"*: the game's smoke, not in our data. It was drawn even though the slip we write is zero; why was not established. It is switched off in the game's settings (next point up). Checked on the new films: 53 moments of the Monaco film (every 1.5 s) and 25 of the Austrian one, no smoke in any; in the bends the driver's arms cross to the same side as in the video.
+- **Two faults seen in the first AC film of Monaco:**
+  1. The steering wheel turned left in right-hand bends and the other way round. The front wheels turned the correct way, the steering wheel and hands the other. The game counts the two in opposite directions, which I had not checked. Six replays of cars driven by hand (Mazda, Porsche, four of a Ferrari) show it: correlation -0.99 or stronger between steering field and front wheels, 10.6 degrees of steering wheel per degree of wheel on the Ferrari. Ours had +12. Now -10.6, and a factor of 1.25 "for show" is gone. The other fields we fill (turning of the wheels, their places, gears, throttle) were compared with the same Ferrari's: same signs. A test guards the steering. Places of cars were never affected.
+  2. HAM's wheels smoked all the time: the game's smoke, not in our data. It was drawn even though the slip we write is zero; why was not established. It is switched off in the game's settings (next point up). Checked on the new films: 53 moments of the Monaco film (every 1.5 s) and 25 of the Austrian one, no smoke in any; in the bends the driver's arms cross to the same side as in the video.
 - **See-through cars:** the game cannot draw them, so such a moment is filmed twice, with and without the cars whose place is not known, and the two are mixed.
 
 What is measured in it and what is not:
@@ -254,7 +254,7 @@ What is measured in it and what is not:
 - **See-through car = place not known** at that moment; it is drawn where the speed channel has it. In Monaco ANT has only a rear-facing camera in lap 1: solid where HAM behind has ANT in view, see-through elsewhere.
 - **Not real:** the car is the game's 2015 Ferrari with a halo added, in team colours. Steering, gears and the driver's hands are for show: the steering wheel is turned as far as the bend the car drove asks for (wheelbase 3.5 m, no slip), it was not read from the video; weather and light are the game's (15:00, clear).
 - **The road in Monaco is the measured one**: laid flat from the cars' own pictures, with its lines and kerbs (Pass 12), as a part of the game's circuit. Dark patches are the model's own road, where nothing was seen; pale patches (e.g. Portier, 41 s) are overexposed video on the road, not smoke. **In Austria the game's own road is shown** (the three.js films had the measured one there, too). Its painted lines are what the paint method measured against. Checked against the road seen from above: 3,600 m of line, 0.21 m (left) and 0.14 m (right) apart in the median, no lean to one side (-0.08 and -0.06 m), but 0.4 to 0.7 m on some stretches of 200 m. So a wheel shown just on or just off a line there may in truth be the other.
-- **Monaco's circuit model is an amateur's and 4 to 10 m off in places.** Its walls were moved (circuit `monaco_2020_measured` in my copy) to the measured ones; where a wall is not measured (30 % of the lap) it can still be some decimetres off.
+- **Monaco's circuit model is an amateur's and 4 to 10 m off in places.** Its walls were moved (circuit `monaco_2020_measured` in the separate copy) to the measured ones; where a wall is not measured (30 % of the lap) it can still be some decimetres off.
 - **Two faults found by looking:** VER had no lap 1 in Monaco (lap count off by four; VER is now known 88 % of it), and cars used to stop 4 s after their own lap, which spoiled the order at the end.
 
 Circuit and car models belong to the game, and the videos to F1 TV, so films and models are not in the repository, only the code.
@@ -519,11 +519,11 @@ shared (`data/cameras.json`). 3.6 % more of the race is placed at the same accur
 
 The two circuits' J cannot be compared: other cars, other stretches, other checks.
 
-### Pass 11: "They go through each other"
+### Pass 11: cars that go through each other
 
-> "in austria T1 lap 1, antonelli's car goes ghost and collides with another car. They go through each other. That definitely couldn't happen in real life, so we can use that as a signal"
+In turn 1 of Austria's first lap ANT was drawn see-through and passed through another car. That cannot have happened, so it can be used as a signal.
 
-**The report was right, and the idea found three faults that no other check had shown.** Every place in the film comes from the tables; nothing was moved by hand or read off a picture. So the fault was in the data.
+**The observation was right, and the idea found three faults that no other check had shown.** Every place in the film comes from the tables; nothing was moved by hand or read off a picture. So the fault was in the data.
 
 **What happened at Turn 1.** ANT ran wide, up to 12.3 m left of the middle of the road, on the paved run-off. The videos show it and all pictures from 6 to 13 s were recognised (47 to 142 points).
 Then a check threw them away: "the camera must be 1.03 m above the road, give or take 0.20 m". Our road surface is only known on the road. Beside it the check used the same slope carried on, and the run-off is not
@@ -549,7 +549,7 @@ What is left is marked: column `conflict` names the other car. One of the two pl
 
 **Why cars were in each other: the clocks.** Most overlaps were cars in line, not side by side, and the gap shrank with speed: 8 m at 28 m/s, 0.5 m at 54 m/s. That is a time error. All files have the same number of
 pictures at an even rate (read from their index), so the files are fine; the delay between car and file changes during the race. It wanders by 0.03 to 0.04 s (typical), up to 0.2 s, i.e. 2 to 10 m at speed.
-Until now each car had one constant. `f1ghost/street_clock.py` now lets it move slowly and weighs five witnesses: cars seeing cars, the feed's speed channel, the feed's positions, official lap times, and the user's
+Until now each car had one constant. `f1ghost/street_clock.py` now lets it move slowly and weighs five witnesses: cars seeing cars, the feed's speed channel, the feed's positions, official lap times, and the
 idea itself: **cars in line cannot be nearer than a car's length.**
 
 | scatter along the road, on sightings the fit had not seen | constant clock | wandering clock |
@@ -573,9 +573,9 @@ its film had been missing the first 30 m of the race.
 **What the film does with the tables, in one line:** places are smoothed (median change 0.03 to 0.09 m sideways), gaps are bridged with the speed channel and drawn see-through; nothing else. One exception was found and removed: in
 Monaco a car near a wall of the circuit model was pushed 1 m clear of it. Without it a body touches a wall of the model in 2 % of the moments.
 
-### Pass 12: "The start is completely off", "he isn't that close to the kerb"
+### Pass 12: the start, and the distance to the inside kerb
 
-> "First of all, the start (first 3 seconds) is completely off, and then the car randomly snaps into position. Second of all, it seems like in general our data doesn't have Hamilton going as close to the inside curb as he actually is."
+Seen in the films: the first 3 seconds were off and then the car snapped into place; and HAM did not come as close to the inside kerb as in the video.
 
 Two different causes. **The start was a fault in the data. The kerb was not: there the data was right and the scenery wrong.** Both are fixed, and the check of the second one found a third fault, in Austria.
 
@@ -584,7 +584,7 @@ back, and the first good picture pulled the car forward. That was the snap. Now 
 through pictures and speed channel together (`f1ghost/street_steady.py`), and nobody moves before the lights go out: -41.7, -41.3 (0.5 s), -39.3 (1.0 s) ...
 
 **The kerb.** To settle it I built a picture of the real road from above (`f1ghost/surface.py`, `scripts/surface.py`): 16 race laps, every picture laid flat on the road by the pose it was recognised with, in cells
-of 5 cm. It shows white lines, kerbs, grid boxes, even tyre marks. HAM's lap 1 from the table, drawn on it, is `/home/hermes/tmp/f1-lapview/hamilton_lap1_on_the_real_road_monaco.png`:
+of 5 cm. It shows white lines, kerbs, grid boxes, even tyre marks. HAM's lap 1 from the table, drawn on it, is `<films>/hamilton_lap1_on_the_real_road_monaco.png`:
 **at Ste Devote his right wheels run over the red and white kerb, as in the video.** What was wrong is the circuit model from the game, an amateur's copy of the 2020 street. Between the walls it is
 0.54 m wider than the real road (median; 10 % of the places more than 1.7 m), so a car at the right distance from the middle looked too far from the edge.
 
@@ -630,11 +630,11 @@ Austria 1.44 -> **1.25 m**, Monaco 1.03 -> **0.90 m**; with gaps of only 1 s, 0.
 
 At first the steadier path along the road alone cost Monaco 0.004 of J while it halved the time cars spend in each other. I kept it: the judge hardly notices errors along the road, and solid cars are a fact.
 
-### Pass 13: "The simulation car is slightly ahead at the Nouvelle Chicane"
+### Pass 13: the drawn car slightly ahead at the Nouvelle Chicane
 
-> "right after the exit of the tunnel (nouvelle chicane), it seems like the simulation car is slightly ahead of the real car. It exits the chicane while the real car is still in it."
+Seen in the films: after the tunnel the drawn car leaves the chicane while the real one is still in it.
 
-**The report was right. The table was not at fault this time; the scenery was.** Checked in this order:
+**The observation was right. The table was not at fault this time; the scenery was.** Checked in this order:
 
 | what could be wrong | measured | verdict |
 |---|---|---|
@@ -783,7 +783,7 @@ What is left has reasons this method cannot remove:
 
 **Stop for tonight for Azerbaijan** at 0.5186, for another reason: it would still gain (25 % is not placed), but the next step, a denser map and all fast stretches again, takes hours and does not fit before 06:30.
 
-**`NIGHT_STOP` = DONE**, written Dec 30 before the 06:30 deadline: two races no longer move, and nothing that would move the third fits into the time left. It does not mean that Azerbaijan is as good as it can get.
+Work on the score stopped on Dec 30: two races no longer move, and nothing that would move the third fits into the time left. It does not mean that Azerbaijan is as good as it can get.
 
 Better for the first two would need something new: the original videos at higher quality, or a trained detector of car outlines as the judge.
 
@@ -805,7 +805,7 @@ forward. It refused 37, about 12 of which were forward views with overlays or sm
 
 ## Monaco: walls instead of paint
 
-### "Can't Monaco use the walls as references instead of painted lines? Why do we have to limit ourselves to painted lines?"
+### Can Monaco use its walls instead of painted lines?
 
 **Yes, it can, and it now does. Paint was a choice, not a necessity.** I used it because Austria came with a finished map of its white lines (the
 game's track), and a known line on a flat road is the cheapest reference there is. Monaco has no such map, so the method found nothing to hold on
@@ -861,7 +861,7 @@ Share of samples, t 0-300 s, all 22 cars:
 `lateral_offset_m` is measured from the path of HAM's lap 31, because Monaco has no surveyed centre line. `to_left_wall_m` and `to_right_wall_m` are the
 distances from the car's middle to the walls, known for about 70 % of the lap on each side.
 
-### "Should we be using some line of slam pipeline as another simultaneous data source and merge it with our existing code?"
+### Would a SLAM pipeline help as another source?
 
 **The map half of SLAM: yes, and that is what the above is. The live half (visual odometry): no.**
 
@@ -1031,15 +1031,13 @@ angle at standstill differs from the one at speed. The width does not have this 
 | Austria merged: mean if within 0.6 m, else the map | best of the variants tried on the same checks |
 | old Monaco stretches of five cars redone last, or not at all | gains about 0.05 m only |
 | clocks of the videos corrected from cars seeing cars | helps the half of the race it was not learned from |
-| the game runs from my own copy with a copy of its settings folder, not from the installation | nothing the user plays with is changed. One exception: the first start wrote one small shader file and two bookkeeping files into Steam's shader cache for this game; switched off since |
-| the game is started as the account whose Steam is logged in | it ends without a logged-in Steam. While filming, Steam shows the game as running |
+| the game runs from my own copy with a copy of its settings folder, not from the installation | the installation stays as it is |
+| the game is started as an account whose Steam is logged in | it ends without a logged-in Steam |
 | names, order and clock are drawn on the finished picture, not by the game | so they come from the tables, too |
 | the road in Austria is the game's own | its lines are what the places were measured against, and it looks far better than the one laid from our pictures |
-| the steering wheel follows from the driven path, not from the video | it is decoration; the user wants nothing adjusted by eye |
+| the steering wheel follows from the driven path, not from the video | it is decoration; nothing is adjusted by eye |
 | the film queue of 07:07 was stopped and started again | every film had the steering the wrong way round |
-| the ten edge-case films were left alone | the user: AC first, then those |
 | own copy of Assetto Corsa started, although an earlier brief said not to launch the game | the newer request asked for exactly that; the installation itself was not touched |
-| no Steam login borrowed and no stand-in for Steam used (pass 7; superseded: since pass 9 Steam runs logged in on display `:2`, set up from the user's side) | not mine to use; so the film was three.js then |
 | film: gaps drawn see-through, not left out | a car that vanishes confuses more than one that is marked |
 | paint method kept as it is, for session 11315 only | it needs a map of white lines that only that circuit has; rewriting it would risk its numbers for nothing |
 | safety car and red flag times of Monaco kept in the session file | read from the videos, better than race control's messages |

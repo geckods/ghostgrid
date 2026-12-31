@@ -108,11 +108,13 @@ def _parse(b):
     return dict(head=head, things=things, track=track, names=names, wings=wings, row=row)
 
 
-def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t", weather=None, track=None):
-    """``track``: another circuit than the template's, one without moving things."""
+def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t", weather=None, track=None, things=False):
+    """``track``: another circuit than the template's; ``things``: it has the same moving things, otherwise none."""
     T = _parse(Path(template).read_bytes())
     if track:
-        T.update(head=[T["head"][0], track, ""], things=0, track=T["track"][:4])
+        T["head"] = [T["head"][0], track, ""]
+        if not things:
+            T.update(things=0, track=T["track"][:4])
     n, S = len(scene.t), lambda v: struct.pack("<I", len(v.encode())) + v.encode()  # noqa: E731
     out = [struct.pack("<Id", 16, STILL), S(weather or T["head"][0]), S(T["head"][1]), S(T["head"][2]), struct.pack("<4I", len(scene.codes), n, n, T["things"])]
     around = np.tile(np.frombuffer(T["track"], np.uint8), (n, 1))

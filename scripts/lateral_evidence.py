@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce the measurements quoted in LATERAL.md. Read-only apart from its download cache.
+"""Reproduce the measurements quoted in docs/log/LATERAL.md. Read-only apart from its download cache.
 
 Sections run in parallel. "ac" and "raceline" need scripts/ac_align.py to have run.
 """

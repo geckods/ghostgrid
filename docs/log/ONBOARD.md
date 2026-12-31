@@ -16,9 +16,9 @@ python3 scripts/onboard.py controls   # optional: the wrong-map tests
 ```
 
 Needs the earlier pipeline outputs, `scripts/ac_align.py`, the installed game (read only), `ffmpeg`,
-5 GB of disk, and the video at `/mnt/data/f1-ghost-pack/video/norris_lap1_austria2026.mp4`.
+5 GB of disk, and the video at `<data>/video/norris_lap1_austria2026.mp4`.
 
-## Output (under `/mnt/data/f1-ghost-pack/out/11315/`)
+## Output (under `<data>/out/11315/`)
 
 | File | Contents |
 |---|---|

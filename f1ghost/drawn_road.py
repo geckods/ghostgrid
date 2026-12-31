@@ -14,7 +14,7 @@ def lines(lin, seen, cell):
     """White lines along the road: narrow, brighter than what is beside them, colourless, at least 3 m long (1.2 m where they are bright: broken lines). Returns a mask one line wide (.15 m)."""
     low = nd.gaussian_filter1d(lin.min(2), .15 / cell, axis=0)
     ridge = low - nd.grey_opening(low, size=(1, int(.6 / cell) | 1))
-    ok = nd.binary_erosion(seen, iterations=2) & (lin.min(2) > .6 * lin.max(2))
+    ok = nd.binary_erosion(seen, iterations=4) & (lin.min(2) > .6 * lin.max(2))
     mark, n = nd.label(nd.binary_closing((ridge > .025) & ok, np.ones((int(.5 / cell) | 1, 3))), np.ones((3, 3)))
     if not n:
         return np.zeros(seen.shape, bool)
@@ -34,7 +34,7 @@ def lines(lin, seen, cell):
 def kerbs(lin, seen, cell):
     """Red and white by turns along the road: 1 white, 2 red, 0 no kerb."""
     v = np.stack([nd.uniform_filter(lin[..., c], (5, 5)) for c in range(3)], 2)
-    red = (v[..., 0] > 1.6 * np.maximum(v[..., 1], v[..., 2])) & (v[..., 0] > .05) & seen
+    red = (v[..., 0] > 1.6 * v[..., 1]) & (v[..., 0] > 1.2 * v[..., 2]) & (v[..., 0] > .05) & seen
     pale = (v.min(2) > .15) & (v.min(2) > .55 * v.max(2)) & seen
     w = int(5 / cell) | 1
     share = [nd.uniform_filter(m.astype(np.float32), (w, 7)) for m in (red, pale)]
@@ -62,7 +62,7 @@ def draw(rgba, cell, seed=0):
     return np.dstack([np.clip(out, 0, 255).astype(np.uint8), rgba[..., 3]])
 
 
-def scene(folder, cell, half):
+def scene(folder, cell):
     """``tex_drawn`` beside ``tex_road`` of a scene."""
     from PIL import Image
     names = [p["tex"] for p in json.loads((folder / "road.json").read_text())["parts"]]
@@ -79,6 +79,12 @@ def scene(folder, cell, half):
 def track(measured, scene_folder, out):
     """The game's circuit once more, with the drawn road in place of the one from the pictures; its other files are the same ones (hard links)."""
     from . import ac_film
+    def same(a, b):
+        if not a.endswith("measured_road.kn5"):
+            try:
+                os.link(a, b)
+            except OSError:                                 # another account's file, or another disk
+                shutil.copyfile(a, b)
     shutil.rmtree(out, ignore_errors=True)
-    shutil.copytree(measured, out, copy_function=lambda a, b: None if a.endswith("measured_road.kn5") else os.link(a, b))
+    shutil.copytree(measured, out, copy_function=same)
     return ac_film.road_model(scene_folder, out, "tex_drawn")

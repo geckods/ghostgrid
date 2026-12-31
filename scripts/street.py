@@ -2,7 +2,7 @@
 """Position of every car from a 3-D picture map of the circuit (walls, signs, houses, paint). What belongs to one session is in sessions/<name>.json
 (new one: scripts/session.py). Stages: map (build it), track (every picture of every car), grid (the seconds before t = 0), tunnel and pit (denser maps of their own, only where the
 session file names them), watch (cars seen by cars: the independent
-check), rear (camera looking back; rejected, see RACE_POSITIONS.md), table (no graphics card). Then scripts/street_bank.py."""
+check), rear (camera looking back; rejected, see docs/log/RACE_POSITIONS.md), table (no graphics card). Then scripts/street_bank.py."""
 import argparse
 import json
 import sys
