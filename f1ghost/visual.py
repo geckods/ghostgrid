@@ -81,17 +81,17 @@ def pictures(path, first, count, every=1, card=True):
 class Points:
     """SuperPoint on batches: always ``n`` points per picture (score 0 where there were fewer)."""
 
-    def __init__(self, n=1024, mask=None):
+    def __init__(self, n=1024, mask=None, rows=ROWS):
         import torch
         from transformers import SuperPointForKeypointDetection
-        self.torch, self.n = torch, n
+        self.torch, self.n, self.rows = torch, n, rows
         self.net = SuperPointForKeypointDetection.from_pretrained(MODELS / "superpoint", local_files_only=True).eval().cuda().half().to(memory_format=torch.channels_last)
-        self.free = torch.from_numpy(~(car_mask() if mask is None else mask)[:ROWS]).cuda()
+        self.free = torch.from_numpy(~(car_mask() if mask is None else mask)[:rows]).cuda()
 
     def __call__(self, grey):
         torch, F_ = self.torch, self.torch.nn.functional
         with torch.no_grad():
-            x = torch.from_numpy(np.ascontiguousarray(grey[:, :ROWS])).cuda()[:, None].half() / 255
+            x = torch.from_numpy(np.ascontiguousarray(grey[:, :self.rows])).cuda()[:, None].half() / 255
             h = self.net.encoder(x, output_hidden_states=False, return_dict=True)[0]
             dec = self.net.keypoint_decoder
             s = dec.conv_score_b(dec.relu(dec.conv_score_a(h))).float().softmax(1)[:, :-1]
@@ -112,11 +112,11 @@ class Points:
 class Matcher:
     """LightGlue on batches of pairs that all have the same number of points."""
 
-    def __init__(self, layers=int(os.environ.get("F1GHOST_LAYERS", 9)), threshold=.1):
+    def __init__(self, layers=int(os.environ.get("F1GHOST_LAYERS", 9)), threshold=.1, size=(ROWS, W)):
         import torch
         from transformers import LightGlueForKeypointMatching
         from transformers.models.lightglue.modeling_lightglue import normalize_keypoints
-        self.torch, self.threshold, self.scale = torch, threshold, normalize_keypoints
+        self.torch, self.threshold, self.scale, self.size = torch, threshold, normalize_keypoints, size
         self.net = LightGlueForKeypointMatching.from_pretrained(MODELS / "lightglue_superpoint", local_files_only=True).eval().cuda().half()
         self.layers = list(self.net.transformer_layers)[:layers]
         for m in self.net.modules():                      # without a mask the library would let points see only the ones before them
@@ -127,7 +127,7 @@ class Matcher:
         """For every point of A the index in B or -1, and the match score. Same answers as the library's own path (99.8 %), 1.5 times as fast."""
         torch, (b, n) = self.torch, ka.shape[:2]
         with torch.no_grad():
-            k = self.scale(torch.stack([ka, kb], 1).reshape(2 * b, n, 2).float(), ROWS, W).half()
+            k = self.scale(torch.stack([ka, kb], 1).reshape(2 * b, n, 2).float(), *self.size).half()
             d, e = self.net._keypoint_processing(torch.stack([da, db], 1).reshape(2 * b, n, -1).half(), k)
             for layer in self.layers:
                 d = layer(d, e[0], attention_mask=None)[0]

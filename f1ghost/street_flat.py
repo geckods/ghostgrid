@@ -112,7 +112,7 @@ class Ground:
         g = g.reshape(n // m, m, -1, m).mean((1, 3))
         w = circuit.work.parent / "surface" / "walls.npz"
         side = np.tile(D, (len(g), 1))
-        self.high, self.wall = np.zeros(len(D)), 0
+        self.high, self.wall, self.sharp = np.zeros(len(D)), 0, None
         if walls and w.exists():                                 # right wall from the top down, the road from right to left, left wall from the foot up
             w = np.load(w)
             near = np.clip(np.searchsorted(w["s"], self.s), 1, len(w["s"]) - 1)
@@ -120,13 +120,19 @@ class Ground:
             left, right = w["away"][near].T
             clear = w["clear"][near] > CLEAR
             g[clear[:, :1] & (D[None] > left[:, None] - .1) | clear[:, 1:] & (D[None] < right[:, None] + .1)] = np.nan
-            face = [np.column_stack([np.interp(self.s, w["s"], q) for q in w[k].T]) for k in ("left", "right")]          # nan spreads by one step, no matter
+            face, h = [], np.arange(.05, 1.21, .1) + .05
+            for k in ("sharp_left", "sharp_right"):                    # 5 cm cells to those used here
+                q, m = w[k].astype(np.float32), int(round(self.step / float(w["fine"])))
+                q = np.where(q > 0, q, np.nan)[:len(self.s) * m, :24]
+                q = np.pad(q, ((0, len(self.s) * m - len(q)), (0, 0)), constant_values=np.nan)
+                face.append(q.reshape(len(self.s), m, 12, 2).mean((1, 3)))
             for k in range(2):
                 face[k][~clear[:, k]] = np.nan
-            gap, h = np.full((len(g), 6), np.nan), w["high"]
+            gap = np.full((len(g), 6), np.nan)
             side = np.column_stack([np.repeat(right[:, None], len(h) + 6, 1), side, np.repeat(left[:, None], len(h) + 6, 1)])
             g = np.column_stack([face[1][:, ::-1], gap, g, gap, face[0]]).astype(np.float32)
             self.high, self.wall = np.r_[h[::-1], np.zeros(12 + len(D)), h], len(h)
+            self.sharp, self.sharp_step = [w["sharp_right"], w["sharp_left"]], float(w["fine"])
         self.n, self.length = len(g), road.length
         at = np.arange(road.n + 1) * road.length / road.n
         per = lambda v: np.interp(self.s, at, np.r_[v, v[0]])  # noqa: E731

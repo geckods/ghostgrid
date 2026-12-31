@@ -8,7 +8,7 @@ from .street_map import frame
 from .surface import choose
 
 EVERY = 4                                         # frames between pictures; the poses in between are interpolated
-STEP = .2                                         # m along the road
+STEP = .1                                         # m along the road
 HIGH = np.arange(.1, 1.21, .1)                    # m over the road
 AWAY = np.arange(1.6, 14.01, .1)                  # m from the reference line that are tried
 NEAR, FAR = (1.15, 2.0), (2.0, 3.6)               # views: distance ahead over distance beside
@@ -82,7 +82,7 @@ def views(circuit, laps, batch=48):
                 buf, who = [], []
 
 
-def _flat(x, n=11):
+def _flat(x, n=21):
     """Brightness along the wall against its surroundings: (..., along, height); (values, 1 where known)."""
     import torch
     k = torch.isfinite(x).float()
@@ -92,7 +92,7 @@ def _flat(x, n=11):
 
 
 def build(circuit, many=10, log=print):
-    """How far the walls stand from the line (m, left > 0) at every step, how clear that is, and their faces (step, height), brightness against the surroundings."""
+    """How far the walls stand from the line (m, left > 0) at every step, how clear that is."""
     import torch
     from scipy.ndimage import median_filter
     road = frame(circuit.work)
@@ -101,9 +101,23 @@ def build(circuit, many=10, log=print):
     high, away = (torch.from_numpy(v.astype(np.float32)).cuda() for v in (HIGH, AWAY))
     A, H, n = len(AWAY), len(HIGH), line.n
     total, count = (torch.zeros(2, 2, n, A, H, device="cuda") for _ in range(2))          # side, near or far view, along, distance, height
+    pool = lambda q: torch.nn.functional.avg_pool1d(q.sum(-1).T[:, None], 61, 1, 30)[:, 0].T  # noqa: E731
+    sums = torch.zeros(2, 4, n, A, device="cuda")
+
+    def lap_done():
+        """Near against far views of one lap: how a lap lies beside another does not matter then."""
+        for side in range(2):
+            a, b = (total[side, c] / count[side, c].clamp(min=1) for c in range(2))
+            k = ((count[side, 0] > 0) & (count[side, 1] > 0)).float()
+            for x, v in enumerate((a * b * k, a * a * k, b * b * k, k)):
+                sums[side, x] += pool(v)
+        total.zero_()
+        count.zero_()
     reach, last = torch.arange(int(3 / STEP), int(36 / STEP), device="cuda"), -1
     for lap, P, s, d, R, C, lens in views(circuit, laps, 16):
         if lap != last:
+            if last >= 0:
+                lap_done()
             log(f"lap {lap + 1} of {len(laps)}", flush=True)
             last = lap
         i = torch.from_numpy(np.floor(s / STEP).astype(int)).cuda()
@@ -116,13 +130,12 @@ def build(circuit, many=10, log=print):
                 v, k = _flat(torch.where((ratio > lo) & (ratio < hi), c, torch.nan).transpose(1, 2))
                 total[side, cls].index_add_(0, j.flatten(), v.transpose(1, 2).flatten(0, 1))
                 count[side, cls].index_add_(0, j.flatten(), k.transpose(1, 2).flatten(0, 1))
-    walls, clear, faces = np.full((2, n), np.nan), np.zeros((2, n)), []
-    pool = lambda q: torch.nn.functional.avg_pool1d(q.sum(-1).T[:, None], 31, 1, 15)[:, 0].T  # noqa: E731
+    lap_done()
+    every, walls, clear = int(round(1 / STEP)), np.full((2, n), np.nan), np.zeros((2, n))
     for side in range(2):
-        a, b = (total[side, c] / count[side, c].clamp(min=1) for c in range(2))
-        k = ((count[side, 0] > 1) & (count[side, 1] > 1)).float()
-        S = pool(a * b * k) / (pool(a * a * k) * pool(b * b * k) + 1.0).sqrt() * (pool(k) > .3 * H)
-        S = S.cpu().numpy()[::5]                                               # every metre
+        ab, aa, bb, k = sums[side]
+        S = ab / (aa * bb + 1.0).sqrt() * (k > .3 * H)
+        S = S.cpu().numpy()[::every]                                           # every metre
         # the way along the wall: its distance changes slowly, a gate or a corner costs
         jump = np.minimum(np.abs(AWAY[:, None] - AWAY[None]) / .1 * .04, 1.2)
         D, back = S[0].copy(), []
@@ -138,13 +151,101 @@ def build(circuit, many=10, log=print):
         l, m, r = (S[np.arange(len(S)), np.clip(x + o, 0, A - 1)] for o in (-1, 0, 1))
         w = AWAY[x] + np.where(l - 2 * m + r < -1e-3, .05 * np.clip((l - r) / np.minimum(l - 2 * m + r, -1e-3), -1, 1), 0)
         w = median_filter(w, 5, mode="wrap")
-        at = np.arange(len(w)) * 5
+        at = np.arange(len(w)) * every
         walls[side], clear[side] = np.interp(np.arange(n), at, w) * (1 - 2 * side), np.interp(np.arange(n), at, m)
-        i = torch.from_numpy(np.clip(np.round((np.abs(walls[side]) - AWAY[0]) / .1), 0, A - 1).astype(int)).cuda()[:, None, None].expand(-1, 1, H)
-        t, c = (torch.gather(q[side].sum(0), 1, i)[:, 0] for q in (total, count))
-        faces.append(torch.where(c > 1, t / c.clamp(min=1), torch.nan).cpu().numpy())
     log(f"walls clear (> .3) at {np.mean(clear[0] > .3):.0%} left, {np.mean(clear[1] > .3):.0%} right", flush=True)
-    return dict(s=line.s, away=walls.T, clear=clear.T, left=faces[0], right=faces[1], step=STEP, high=HIGH)
+    return dict(s=line.s, away=walls.T, clear=clear.T)
 
 
-__all__ = ["build", "Line", "sample"]
+FINE, TALL = .05, np.arange(.025, 1.35, .05)      # m: cells of the sharp faces, along and up
+
+
+def _full(path, first, count, every):
+    """Grey pictures at full size, rows above the car's own nose."""
+    import subprocess
+    if count * every > 400:
+        visual.ahead(path, first, count * every)
+    cmd = ["ffmpeg", "-v", "error", "-threads", "1", "-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-ss", f"{(first + .5) / 50:.4f}", "-i", str(path), "-frames:v", str(count),
+           "-vf", f"select='not(mod(n,{every}))',hwdownload,format=nv12,crop=1920:760:0:0", "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=1920 * 760) as p:
+        for _ in range(count):
+            b = p.stdout.read(1920 * 760)
+            if len(b) < 1920 * 760:
+                break
+            yield np.frombuffer(b, np.uint8).reshape(760, 1920)
+
+
+def sharp(circuit, walls, many=8, every=3, batch=32, log=print):
+    """The faces of the walls of ``build`` with cells of 5 cm, from the nearest views at full size, every lap laid on the others: (left, right), (cells along, up), bytes, 0 unknown."""
+    import torch
+    road = frame(circuit.work)
+    line, laps = Line(road, FINE), choose(circuit, many)[0]
+    n, H, put = line.n, len(TALL), lambda v: torch.from_numpy(np.asarray(v, np.float32)).cuda()
+    away = [put(np.interp(line.s, walls["s"], walls["away"][:, k])) for k in range(2)]
+    mask = torch.nn.functional.interpolate(torch.from_numpy(visual.car_mask().astype(np.float32))[None, None], size=(1080, 1920))[0, 0, :760].cuda() > .5
+    high, reach, faces = put(TALL), torch.arange(int(2.5 / FINE), int(24 / FINE), device="cuda"), []
+    for code, (first, last), rows in laps:
+        f, cx, cy, q = street.LENSES[circuit.top.get(code, 0)]
+        count = (last - first) // every + 1
+        C, R, ok = between(rows[np.argsort(rows[:, 1])], first + np.arange(count) * every)
+        s, d, _ = road.project(C)
+        img, best = torch.zeros(2, n, H, device="cuda"), torch.full((2, n), 1e9, device="cuda")
+        for k, p in enumerate(_full(circuit.video / f"{code}.mp4", first, count, every)):
+            if not ok[k]:
+                continue
+            P, j = torch.from_numpy(p.copy()).cuda().float(), (int(s[k] / FINE) + reach) % n
+            Rk, Ck = put(R[k]), put(C[k] - line.origin)
+            for side in range(2):
+                w = away[side][j]
+                X = (line.places(j[:, None], w[:, None], high[None]) - Ck) @ Rk.T
+                z = X[..., 2].clamp(min=.5)
+                a, b = X[..., 0] / z, X[..., 1] / z
+                r = f * (1 + q * (a * a + b * b))
+                u, v = (r * a + cx) * 1.5 - .5, (r * b + cy) * 1.5 - .5
+                ratio = z[:, 0] / (w - float(d[k])).abs().clamp(min=.8)
+                fit = torch.where((ratio > 1.0) & (ratio < 3.0) & (u[:, 0] > 2) & (u[:, 0] < 1917) & (v.amax(1) < 757) & (v.amin(1) > 1), (ratio - 1.25).abs(), 1e9)
+                m = torch.nonzero(fit < best[side][j])[:, 0]
+                if not len(m):
+                    continue
+                u, v = u[m], v[m]
+                x, y = u.long().clamp(0, 1918), v.long().clamp(0, 758)
+                fu, fv = u - x, v - y
+                c = (P[y, x] * (1 - fu) + P[y, x + 1] * fu) * (1 - fv) + (P[y + 1, x] * (1 - fu) + P[y + 1, x + 1] * fu) * fv
+                c = torch.where(mask[y, x], 0., c.clamp(1, 255))
+                img[side][j[m]], best[side][j[m]] = c, fit[m]
+        faces.append(img.to(torch.uint8).cpu())
+        log(f"{code}: {float((img > 0).float().mean()):.0%} of the walls seen", flush=True)
+    out, F = [], torch.stack(faces).cuda()                                      # lap, side, along, up
+    piece, most = int(12 / FINE), int(1.0 / FINE)
+    for side in range(2):
+        G = F[:, side].float()
+        flat, known = _flat(torch.where(G > 0, G, torch.nan), 41)
+        ref = (flat.sum(0) / known.sum(0).clamp(min=1))
+        shifts = np.zeros((len(G), n // piece))
+        for turn in range(2):
+            moved = []
+            for lap in range(len(G)):
+                c = []
+                for o in range(-most, most + 1):
+                    a, ka = torch.roll(flat[lap], o, 0), torch.roll(known[lap], o, 0)
+                    kk = ka * (ref != 0)
+                    cut = lambda v: v[:n // piece * piece].view(-1, piece * H).sum(1)  # noqa: E731
+                    c.append(cut(a * ref * kk) / (cut(a * a * kk) * cut(ref * ref * kk) + 1e4).sqrt())
+                c = torch.stack(c)                                              # shift, piece
+                b = c.argmax(0)
+                w = torch.where(c.amax(0) > .3, (b - most).float(), torch.nan).cpu().numpy()
+                shifts[lap] = np.nan_to_num(w, nan=0)
+                at = (np.arange(n // piece) + .5) * piece
+                o = torch.from_numpy(np.round(np.interp(np.arange(n), at, shifts[lap])).astype(int)).cuda()
+                i = (torch.arange(n, device="cuda") - o) % n
+                moved.append((flat[lap][i], known[lap][i], G[lap][i]))
+            ref = sum(m[0] for m in moved) / sum(m[1] for m in moved).clamp(min=1)
+        raw = torch.stack([m[2] for m in moved])
+        raw = torch.where(raw > 0, raw, torch.nan)
+        raw = raw / torch.nanmedian(raw.flatten(2), 2, keepdim=True).values.clamp(min=20) * 90               # laps in sun and in shade
+        out.append(torch.nan_to_num(torch.nanmedian(raw, 0).values).clamp(0, 255).to(torch.uint8).cpu().numpy())
+        log(f"side {side}: single laps lie {np.median(np.abs(shifts)) * FINE:.2f} m (median) along, 90 % {np.percentile(np.abs(shifts), 90) * FINE:.2f}", flush=True)
+    return dict(sharp_left=out[0], sharp_right=out[1], fine=FINE, tall=TALL)
+
+
+__all__ = ["build", "sharp", "Line", "sample"]
