@@ -75,11 +75,14 @@ class Circuit:
     def late(self, code, t):
         """s to add to the times ``t`` of a car's video: the constant, and the slow part where it was learned (``street_clock``)."""
         p, t = self.work / "clock.json", np.asarray(t, float)
+        hung = np.zeros(t.shape)
+        for a, b, lag in self.facts.get("video_hangs", {}).get(code, ()):       # after a freeze the recording runs behind until it skips ahead again
+            hung = np.where((t >= a) & (t < b), -lag, hung)
         if not p.exists():
-            return np.zeros(t.shape)
+            return hung
         k = json.loads(p.read_text())
         q = k.get("slow_s", {}).get(code)
-        return k["clock_s"].get(code, 0.0) + (np.interp(t, np.arange(len(q)) * k["knot_s"], q) if q else np.zeros(t.shape))
+        return hung + k["clock_s"].get(code, 0.0) + (np.interp(t, np.arange(len(q)) * k["knot_s"], q) if q else np.zeros(t.shape))
 
     def _place(self, code):
         if code not in self._feed:

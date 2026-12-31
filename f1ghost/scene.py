@@ -281,7 +281,11 @@ def moment(folder, codes, place, ground, start, end, lap, height, more=5.0, log=
             turn = np.polyfit(t[near] - t[last], h[near], 1)[0] if len(near) > 2 else 0
             u, q = np.maximum(s - s[last], 0), n > last
             a = h[last] + np.clip(turn * .15, -.35, .35)
-            s, d, h = np.where(q, s[last] + u * np.cos(a), s), np.where(q, d[last] + u * np.sin(a), d), np.where(q, a, h)
+            go = a
+            if abs(h[last]) > .6:                                  # it spins: it slides on along its way, not where the nose points
+                go = np.arctan2(np.ptp(d[near]) * np.sign(d[near][-1] - d[near][0]), max(np.ptp(s[near]), .5)) if len(near) > 2 else 0.0
+                go = float(np.clip(go, -.2, .2))
+            s, d, h = np.where(q, s[last] + u * np.cos(go), s), np.where(q, d[last] + u * np.sin(go), d), np.where(q, a, h)
         held = over & (n > last)
         i = np.clip(np.searchsorted(k, n), 0, max(len(k) - 1, 0))
         far = np.minimum(np.abs(n - k[i]), np.abs(n - k[np.maximum(i - 1, 0)])) if len(k) else np.full(len(t), 999)

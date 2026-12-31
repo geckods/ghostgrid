@@ -38,12 +38,12 @@
   ]
  },
  "distances_between_cars": {
-  "distances": 22712,
-  "scatter_m": 1.006,
-  "scatter_held_out_m": 0.821,
+  "distances": 22339,
+  "scatter_m": 0.982,
+  "scatter_held_out_m": 0.809,
   "moved_m": [
    0.36,
-   1.61
+   1.58
   ]
  },
  "seen_by_other_cars_s": {
@@ -55,9 +55,9 @@
   "HAM": 15.8,
   "HUL": 4.5,
   "COL": 23.1,
-  "OCO": 2.0,
+  "OCO": 2.8,
   "ALB": 128.0,
-  "SAI": 360.3,
+  "SAI": 360.2,
   "BOT": 20.0
  },
  "reference": "lateral_offset_m is left of the path of the map's main car",
@@ -263,12 +263,12 @@
    "samples": 87832,
    "camera_height_m": 1.039,
    "measured": 0.6405,
-   "inferred": 0.0619,
-   "gap": 0.2976,
+   "inferred": 0.062,
+   "gap": 0.2975,
    "gap_reasons": {
     "helmet_camera": 0.0,
     "no_picture_processed": 0.2607,
-    "not_consistent": 0.021,
+    "not_consistent": 0.0209,
     "not_recognised": 0.0056,
     "other_picture": 0.0103
    }
@@ -316,14 +316,14 @@
   "SAI": {
    "samples": 80729,
    "camera_height_m": 1.05,
-   "measured": 0.434,
-   "inferred": 0.0708,
-   "gap": 0.4952,
+   "measured": 0.4338,
+   "inferred": 0.0705,
+   "gap": 0.4957,
    "gap_reasons": {
     "no_picture_processed": 0.2836,
-    "not_consistent": 0.0155,
+    "not_consistent": 0.0161,
     "not_recognised": 0.0075,
-    "other_picture": 0.1527,
+    "other_picture": 0.1528,
     "rear_camera": 0.0358
    }
   },

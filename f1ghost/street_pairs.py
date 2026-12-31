@@ -16,6 +16,8 @@ FREE, STIFF = 3.0, 1.                    # m: how far a car may typically be mov
 NEAR, SHARE = .3, .04                     # m, and share of the distance: how well a distance is read
 
 GATE, CLEAR = 7.0, 0.0                    # m along: a sighting this near to a placed car is that car, unless another one is nearly as near
+MAYBE = 15.0                              # m along: a car without a place expected this near to a sighting may be the one seen ...
+FITS = 2.0                                # m along: ... unless the placed car fits this well
 LOSS = 3.0                                # times the expected error: from there on a distance counts less and less
 
 
@@ -33,7 +35,7 @@ def jobs(folder, grow=2.0):
 
 def pairs(R, names, tabs, length):
     """(t, watching car, seen car, metres the seen car is further ahead than the tables have it, distance) for sightings of placed cars."""
-    out = []
+    out, maybe = [], np.zeros(len(R), bool)
     for k, c in enumerate(names):
         r = tabs[c]
         u = (R[:, 0] - r["t"][0]) * 10
@@ -41,13 +43,14 @@ def pairs(R, names, tabs, length):
         ok = (u >= 0) & (u < len(r["t"]) - 1) & (r["basis"][i] != "gap") & (r["basis"][i + 1] != "gap") & (r["cam"][i] != street_seen.CAM) & (R[:, 3] != k)
         s, d = (r[q][i] * (1 - u + i) + r[q][i + 1] * (u - i) for q in ("s", "d"))
         a, b = (R[:, 1] - s + length / 2) % length - length / 2, R[:, 2] - d
+        maybe |= (u >= 0) & (u < len(r["t"]) - 1) & (R[:, 3] != k) & (r["basis"][i] == "gap") & (r["reason"][i] != "") & (np.abs(a) < MAYBE)
         ok &= (np.abs(a) < GATE) & (np.abs(b) < 1.5)
         out.append(np.column_stack([np.where(ok, np.hypot(a, 2 * b), 1e9), a]))
     out = np.stack(out)
     who = out[:, :, 0].argmin(0)
     n = np.arange(len(R))
     best = np.sort(out[:, :, 0], 0)
-    ok = (best[0] < 1e8) & (best[1] > best[0] + CLEAR)           # which car it is must be beyond doubt
+    ok = (best[0] < 1e8) & (best[1] > best[0] + CLEAR) & ~(maybe & (best[0] > FITS))       # which car it is must be beyond doubt
     return np.column_stack([R[:, 0], R[:, 3], who, out[who, n, 1], R[:, 4]])[ok]
 
 

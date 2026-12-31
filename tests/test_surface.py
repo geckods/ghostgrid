@@ -94,6 +94,11 @@ class Seen(unittest.TestCase):
 
 
 class Pairs(unittest.TestCase):
+    def test_one_sighting_per_car_and_picture(self):
+        R = np.array([[1.0, 100, -3.0, 0, 20], [1.0, 101, 0.9, 0, 21], [1.1, 100, -3.0, 0, 20], [2.0, 100, -3.0, 0, 20], [2.0, 100.3, -2.6, 0, 20]])      # two cars side by side; one alone; one seen twice
+        near, cost = np.ones((1, 5), bool), np.array([[.1, .9, .1, .1, .2]])
+        self.assertEqual(street_seen.shared(near, cost, R).tolist(), [True, False, True, True, True])
+
     def test_a_wrong_distance_is_settled_between_the_two(self):
         rng, t = np.random.default_rng(3), np.arange(10, 20, .1)
         off = 2 * np.sin(t / 3)

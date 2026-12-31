@@ -10,6 +10,8 @@ from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
+from . import overlap
+
 GAME = Path("/mnt/data/f1-ghost-pack/ac/copy")           # our own copy of the game; the installed one is only read
 FPS = 50
 STILL = 20000.0                                          # ms: said to be the length of a row, so that the replay does not run on while a picture is drawn
@@ -61,6 +63,21 @@ class Scene:
 
     def row(self, t):
         return int(np.clip(round((t - self.t[0]) * FPS), 0, len(self.t) - 1))
+
+    def impossible(self, own, deep=.3, fade=.25):
+        """0..1 for every car and picture: how far a car is left out of the view from ``own``. Where one of the two places is not known and the bodies would be in each other, the
+        place is certainly wrong: the car is not drawn in the driver's lap. It fades within ``fade`` s. Two cars with known places are always shown as they are."""
+        out, x, h = np.zeros(self.known.shape), self.F[own, :, :3:2], self.F[own, :, 3]
+        ahead, left = np.column_stack([np.sin(h), np.cos(h)]), np.column_stack([np.cos(h), -np.sin(h)])
+        for c in range(len(self.F)):
+            d = self.F[c, :, :3:2] - x
+            k = np.flatnonzero((np.hypot(*d.T) < 6.5) & ((self.known[c] == 0) | (self.known[own] == 0)))
+            k = k[overlap.depth((d * ahead).sum(1)[k], (d * left).sum(1)[k], 0 * k, (self.F[c, :, 3] - h)[k]) > deep]
+            if c != own and len(k):
+                j = np.arange(len(h))
+                i = np.clip(np.searchsorted(k, j), 0, len(k) - 1)
+                out[c] = np.clip(1 - np.minimum(np.abs(j - k[i]), np.abs(j - k[np.maximum(i - 1, 0)])) / (fade * FPS), 0, 1)
+        return out
 
     def rotation(self, c):
         """Turns the car's own axes (x left, y up, z ahead) into the world's."""
@@ -326,7 +343,7 @@ class Words:
             x, y, far = q[c]
             if far < 1 or dist[c] > reach or (c == own and (v["kind"] in ("onboard", "real") or dist[c] < 4)) or not (-20 < x < self.size[0] + 20 and 0 < y < self.size[1] + 40):
                 continue
-            if self.hidden(v, c):
+            if self.hidden(v, c) or c in v.get("gone", ()):
                 continue
             if any(abs(a - x) < 78 and abs(b - y) < 32 for a, b in taken):
                 continue

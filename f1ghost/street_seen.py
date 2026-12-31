@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.ndimage import median_filter
+from scipy.optimize import linear_sum_assignment
 
 from . import street_check
 from .onboard_merge import CAMERA_LEFT
@@ -16,6 +17,7 @@ NEAREST, FARTHEST = 4.0, 34.0             # m ahead of the watching car
 OWN = (7.0, 4.0)                          # m along, m sideways: a sighting this near to a placed car is that car
 WRONG, SECOND = 25.0, 12.0                # m: how far the speed channel's place may be off; how much farther the next car without a place must be
 JUMP, REACH = 4.0, .55                    # m along against the running middle (2.5 finds 2.5 % fewer places, no better ones); s from the nearest sighting
+APART = 1.5                              # m sideways between two sightings in one picture that are two cars
 LEAST = 5                                 # sightings within +-1 s
 SIGMA = .35                               # m sideways, see ``trial``
 CAM = 4                                   # its number in street_export.CAMERAS
@@ -86,6 +88,25 @@ def readings(circuit, tabs, road, folders, avoid=(0, 0)):
     return np.vstack(out) if out else np.zeros((0, 5)), names
 
 
+def shared(near, cost, R):
+    """Which sightings are placed cars. In one picture a car is seen once: of two cars side by side next to one placed car only one is that car, and the
+    other may be a car without a place (Austria, 2699 s: LEC beside PIA). ``near``, ``cost``: car x sighting."""
+    taken = near.any(0)
+    o = np.lexsort((R[:, 0], R[:, 3]))
+    cut = np.flatnonzero(np.r_[True, (np.diff(R[o, 0]) != 0) | (np.diff(R[o, 3]) != 0), True])
+    for a, b in zip(cut, cut[1:]):
+        w = o[a:b]
+        if b - a < 2 or taken[w].sum() < 2:
+            continue
+        k = np.flatnonzero(near[:, w].any(1))
+        i, j = linear_sum_assignment(np.where(near[np.ix_(k, w)], cost[np.ix_(k, w)], 1e3))
+        j = j[near[k[i], w[j]]]
+        for q in np.setdiff1d(np.arange(len(w)), j):
+            if taken[w[q]] and np.abs(R[w[j], 2] - R[w[q], 2]).min() > APART:
+                taken[w[q]] = False
+    return taken
+
+
 def paths(R, tabs, names, length, lost):
     """{car: (t, metres to add to its rough place, sideways, distance seen from)}: which sightings are which car without a place. ``lost`` {car: samples}."""
     t0 = min(r["t"][0] for r in tabs.values())
@@ -102,7 +123,7 @@ def paths(R, tabs, names, length, lost):
     sg, me = s[:, i] * (1 - u) + s[:, i + 1] * u, R[:, 3].astype(int)
     a, b = near(R[:, 1] - sg), R[:, 2] - (d[:, i] * (1 - u) + d[:, i + 1] * u)
     is_known = known[:, i] & known[:, i + 1]
-    taken = (is_known & (np.abs(a) < OWN[0]) & (np.abs(b) < OWN[1])).any(0)
+    taken = shared(is_known & (np.abs(a) < OWN[0]) & (np.abs(b) < OWN[1]), np.hypot(a / OWN[0], b / OWN[1]), R)
     far = np.where(gone[:, i] & np.isfinite(a), np.abs(a), 1e9)
     far[me, np.arange(len(R))] = 1e9
     o = np.sort(far, axis=0)

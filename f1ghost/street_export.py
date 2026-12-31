@@ -237,6 +237,17 @@ def farther(s, d, known, slack=1.5, back=60, cost=10):
     return out
 
 
+def turned(t, known, yaw, speed, angle=.6, pace=15.0, lost=.5):
+    """Known samples after a spin: a car last seen ``angle`` rad across the road and then lost may stand backwards, and the map knows the road in one direction only: what is
+    recognised there is a false match (SAI in Monaco, "seen" facing the tunnel while the video looks back at the marshals). They count again once the car drives ``pace`` m/s."""
+    k, out = np.flatnonzero(known), np.zeros(len(t), bool)
+    for a, b in zip(k[:-1], k[1:]):
+        if abs(yaw[a]) > angle and t[b] - t[a] > lost and speed[a:b + 1].min() < pace and not out[a]:
+            fast = np.flatnonzero(speed[b:] > pace)
+            out[b:b + fast[0] if len(fast) else len(t)] = True
+    return out & known
+
+
 def slots(circuit, tabs, step=8.0):
     """{car: place on the grid} for cars no picture shows there. Known: the order on the grid (the feed's), and that slots are ``step`` m apart (the rules; the measured ones are).
     The ladder is laid through the cars that are seen. A car that started from the pit lane or late has no such place."""
@@ -441,14 +452,17 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
         log("distances seen by the car behind:", spaced, flush=True)
         log("seen by the car behind, s:", other, flush=True)
     if steady:
-        wrong = {}
+        from .session import Session
+        wrong, number = {}, {d["name_acronym"]: d["driver_number"] for d in Session(circuit.key).drivers}
         for c, r in tabs.items():
-            w = farther(r["s"], r["d"], r["basis"] != "gap")
+            f = street_steady.channel(circuit.key, number[c], circuit.facts.get("speed_dies", {}).get(c))
+            w = turned(r["t"], r["basis"] != "gap", np.nan_to_num(r["yaw"]), np.interp(r["t"] + .35, *f)) if len(f[0]) > 100 else np.zeros(len(r["t"]), bool)
+            w |= farther(r["s"], r["d"], (r["basis"] != "gap") & ~w)
             r["basis"][w], r["reason"][w] = "gap", "not_consistent"
             for k in ("d", "yaw", "sigma"):
                 r[k][w] = np.nan
             wrong[c] = int(w.sum())
-        log("farther sideways than driven, samples dropped:", wrong, flush=True)
+        log("after a spin or farther sideways than driven, samples dropped:", wrong, flush=True)
     if grid:
         start(tabs, out)
         tabs = {c: {k: x[v["t"] > -.01] if isinstance(x, np.ndarray) else x for k, x in v.items()} for c, v in tabs.items()}

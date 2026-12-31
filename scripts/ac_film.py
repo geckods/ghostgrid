@@ -142,13 +142,17 @@ def main():
         views = [cams.view("real", s.codes.index(who), t) if who else cams.film(t) for t in T]
     W = ac_film.Words(s, plain=what == "real", walls=TRACKS[where].get("walls", False))
     shots, parts, fades = [], [], []
+    wrong = s.impossible(views[0]["car"]) if what == "real" else np.zeros(s.known.shape)
     for v in views:
         i, q = s.row(v["t"]), W.seen(v)
         row = [i, *(round(float(x), 5) for x in (*v["at"], *v["look"], v["fov"]))]
-        lost = [int(c) for c in np.flatnonzero(s.known[:, i] == 0) if not (c == v["car"] and v["kind"] in ("onboard", "real")) and q[c, 2] > -8 and abs(q[c, 0] - 960) < 960 + 6000 / max(q[c, 2], 1)]
+        lost = [int(c) for c in np.flatnonzero((s.known[:, i] == 0) | (wrong[:, i] > 0)) if not (c == v["car"] and v["kind"] in ("onboard", "real")) and q[c, 2] > -8 and abs(q[c, 0] - 960) < 960 + 6000 / max(q[c, 2], 1)]
         shots.append(row)
         parts.append([len(shots)])
-        fades.append(min(1.0, max(s.depth[c, i] for c in lost) / .25) if lost else 0)            # it fades within a quarter of a second
+        fade = min(1.0, max(s.depth[c, i] for c in lost) / .25) if lost else 0                   # it fades within a quarter of a second
+        gone = max((wrong[c, i] for c in lost), default=0)
+        v["gone"] = {c for c in lost if wrong[c, i] > .5}
+        fades.append(fade * (1 - gone) + gone / .6)
         if lost:                                          # a car whose place is not known is drawn see-through: half of a picture with it, half of one without
             shots.append(row + [lost])
             parts[-1].append(len(shots))

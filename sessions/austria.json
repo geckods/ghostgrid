@@ -11,6 +11,8 @@
  "map": {"main": "ALO35", "laps": ["ALO35", "LAW17", "PIA50", "LEC66", "GAS33"]},
  "sightings": "multi/race/sightings/sightings_net.json",
  "paint_tables": "dataset/austria_2026_race",
+ "speed_dies": {"SAI": [[1736.5, 50.8], [1737.5, 50.8], [1738.5, 41.4], [1739.5, 30.5], [1740.5, 26], [1741.5, 17], [1742.5, 12], [1743.5, 5], [1744, 0]]},
+ "video_hangs": {"VER": [[767.3, 779.1, 0.2]]},
  "events": {"start": [[-10, 30]], "virtual_safety_car": [[1772, 1944], [3821, 3869]]},
  "scene": {"track": "ks_red_bull_ring", "files": ["ks_red_bull_ring.kn5", "1.kn5", "2.kn5", "3.kn5", "4.kn5", "6.kn5", "7.kn5", "8.kn5", "9.kn5", "100.kn5"], "spline": "layout_gp/ai/fast_lane.ai", "cameras": "layout_gp/data/cameras.ini", "placed_by": "transform"}
 }

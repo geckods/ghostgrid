@@ -18,7 +18,7 @@ print(m['car'],m['t_s'][0],m['t_s'][1],m['race'],'%02d_%s_%s'%(i+1,m['race'],m['
 import sys; sys.path.insert(0,'$R')
 import numpy as np
 from f1ghost.circuits import Circuit
-c=Circuit('$n'); t0=float($t0); T=np.arange(0,$t1-t0+5,4.); L=[float(c.late('$k',max(t0+t,0))) for t in T]
+c=Circuit('$n'); t0=float($t0); T=np.arange(0,$t1-t0+5,1.); L=[float(c.late('$k',max(t0+t,0))) for t in T]
 a=(round(float(c.frame('$k',t0-L[0])))+.5)/50
 y=[l-L[0] for l in L]
 print('%.3f'%a, '+'.join('between(T,%g,%g)*(%.4f+(T-%g)*%.6f)'%(p,q-1e-4,u,p,(v-u)/(q-p)) for p,q,u,v in zip(T,T[1:],y,y[1:])), c.video/'$k.mp4')")

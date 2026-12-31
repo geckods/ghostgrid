@@ -108,6 +108,14 @@ class Carried(unittest.TestCase):
         w = street_export.farther(s, d, np.ones(139, bool))
         self.assertEqual(list(np.flatnonzero(w)), list(range(50, 58)))
 
+    def test_after_a_spin_nothing_counts_until_the_car_drives_again(self):
+        t = np.arange(0, 30, .1)
+        yaw, speed, known = np.where(t > 9.5, -.8, 0) * (t < 10), np.interp(t, [0, 10, 12, 20, 25], [30, 8, 3, 3, 40]), (t < 10) | (t > 13)
+        w = street_export.turned(t, known, yaw, speed)
+        self.assertTrue(w[(t > 13.05) & (t < 21)].all())
+        self.assertFalse(w[(t < 10) | (t > 22)].any())
+        self.assertFalse(street_export.turned(t, known, 0 * yaw, speed).any())
+
 
 class Detour(unittest.TestCase):
     def test_an_escape_road_does_not_move_the_places_before_and_after(self):
@@ -124,6 +132,15 @@ class Detour(unittest.TestCase):
         self.assertLess(np.abs(np.interp(t, q, x) - s).max(), 4.0)
         v2 = np.where((t > 24) & (t < 34), 12, v)
         self.assertEqual(street_steady.detours(np.column_stack([t, np.cumsum(v2) * .1])[seen], (t, v2), 0.0), [])
+
+
+class Dead(unittest.TestCase):
+    def test_a_car_whose_feed_died_does_not_drive_on(self):
+        """SAI in Austria: the feed holds 52 m/s to the end of the race; the car stood beside the pit wall from 1744 s on."""
+        with lzma.open(ROOT / "dataset" / "austria_2026_street" / "SAI.csv.xz", "rt") as f:
+            s = {float(r["t_s"]): float(r["dist_m"]) for r in csv.DictReader(f) if r["dist_m"] and float(r["t_s"]) > 1735}
+        self.assertLess(abs(s[1800.0] - s[1746.0]), 5)
+        self.assertTrue(200 < s[1746.0] - s[1736.0] < 260)          # start line and grid boxes in the picture: 234 m
 
 
 class Start(unittest.TestCase):
