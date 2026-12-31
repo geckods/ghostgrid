@@ -55,7 +55,7 @@ Looked at and left out:
 
 ### His reports on the fifteen films (Dec 30, night), one by one
 
-*"for each of these issues, please diagnose, fix if applicable, and report why it can't be fixed if it's a real data quality issue"*. All seven had a cause that could be found. Every affected film was made again and compared with the real video at 6 to 14 moments each.
+*"for each of these issues, please diagnose, fix if applicable, and report why it can't be fixed if it's a real data quality issue"*. Every one had a cause that could be found. Every affected film was made again and compared with the real video at 6 to 14 moments each.
 
 **The common cause of 05, 08, 10, 11, 12, 13 and 14: a car's own camera places it only where the picture map knows the view.** The map was made from cars driving forward along the road. A car that spins, drives into an escape road, or whose camera looks back sees what the map does not know, so its place was a bridge made from speed alone. New is `f1ghost/street_spin.py`: such a car is followed through its own pictures, 50 a second. Points on the ground and on walls are found again from picture to picture, and one solution for the whole stretch says how the car moved and turned. It starts and ends at places the map does know. These places say `inferred`, camera `own_motion`.
 
