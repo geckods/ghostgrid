@@ -1,9 +1,12 @@
 """What the methods for cameras that look back share: the road from above as a grid with its walls (``Ground``), poses on it, the way such a camera usually points,
 a rough place from the timing data. (Comparing the road in the picture, laid flat, with the road from above was tried first as the whole method and given up: in Baku
 the asphalt shows nothing to hold on to.)"""
+from functools import lru_cache
+
 import numpy as np
 
 from . import visual
+from .circuits import Circuit
 from .street_map import frame
 from .surface import CELL, HALF
 
@@ -249,14 +252,16 @@ def flatten(circuit, code, rows, ground, mask, lens, most=30.0, batch=64):
     return out
 
 
-LENS = {("azerbaijan", "ALB"): (820.0, 640.5, 359.7, -.2), ("azerbaijan", "HAM"): (1050.0, 640.5, 359.7, -.083), ("azerbaijan", "LEC"): (1090.0, 640.5, 359.7, -.083),
-        "GAS": (905.0, 640.5, 359.7, -.249), "COL": (905.0, 640.5, 359.7, -.249)}          # the Alpines'; all others:
+LENS = {"GAS": (905.0, 640.5, 359.7, -.249), "COL": (905.0, 640.5, 359.7, -.249)}          # the Alpines' in every race; all others:
 USUAL = (1080.0, 640.5, 359.7, -.083)
 
 
+@lru_cache(None)
 def lens_of(race, code):
-    """The lens of the backward camera of one car in one race; one car may carry another lens in another race."""
-    return LENS.get((race, code), LENS.get(code, USUAL))
+    """The lens of the backward camera of one car in one race to begin with (the map solves it better); a session file can name another one (``backward``: ``lenses``)."""
+    own = Circuit(race).facts.get("backward", {}).get("lenses", {})
+    return tuple(own[code]) if code in own else LENS.get(code, USUAL)
+
 
 HIGH = 1.11                                       # m of the camera over the road
 

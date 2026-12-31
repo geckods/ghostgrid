@@ -9,6 +9,7 @@
  "why_rough_place": "the position feed of this session ends at t = 391 s; the speed feed goes on",
  "spans_s": [[0, 5520], [7870, 8800]],
  "lenses": {"GAS": 5, "ANT": 7, "BOT": 7, "NOR": 7, "PIA": 7, "RUS": 7},
+ "backward": {"search_m": 25, "drawing_search_m": 24},
  "map": {"main": "HAM31", "laps": ["HAM31", "OCO11", "HAD64", "ALO26", "HUL14"], "rear_laps": ["GAS12", "SAI36", "HAD20", "COL28", "GAS30", "ANT3"]},
  "tunnel": {"laps": ["HAM31", "OCO11", "HAD64", "ALO26", "HUL14", "PIA30", "LIN40", "COL20", "PER35", "ALB60", "RUS45"], "pictures_m": [1330, 2060], "solved_m": [1430, 1970]},
  "pit": {"laps": ["PER4", "BOT1", "BOR1", "BEA1", "ALO3", "STR4", "PER9", "OCO9", "HUL12"], "pictures_m": [2870, 90], "solved_m": [2950, 25], "windows_s": [[-1, 5520], [7700, 8800]], "longest_s": 120},

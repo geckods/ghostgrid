@@ -8,6 +8,7 @@
  "rough_place": "position",
  "spans_s": [[0, 5300]],
  "lenses": {"ANT": 6, "NOR": 6, "PIA": 6, "RUS": 6, "STR": 6, "VER": 6},
+ "backward": {"too_far_on_m": 1.4, "why_too_far_on_m": "no wall holds its map along the road; from the cars that followed LEC (391 sightings), the others' followers saw 1.55 m before and 0.15 m after it", "search_m": 14},
  "map": {"main": "ALO35", "laps": ["ALO35", "LAW17", "PIA50", "LEC66", "GAS33"]},
  "sightings": "multi/race/sightings/sightings_net.json",
  "paint_tables": "dataset/austria_2026_race",

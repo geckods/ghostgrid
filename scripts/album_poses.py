@@ -16,7 +16,6 @@ from f1ghost import street_album as A  # noqa: E402
 from f1ghost import street_map  # noqa: E402
 from f1ghost.circuits import Circuit  # noqa: E402
 
-LIMIT = {"monaco": 25.0, "azerbaijan": 14.0, "austria": 14.0}                          # m a picture may lie from its expected place along the road
 
 
 def main():
@@ -33,7 +32,7 @@ def main():
             old = np.vstack([r[r[:, 14] >= 40] for r in rows]) if rows else np.zeros((0, 27))
             old = old[np.argsort(old[:, 0])]
             old = old[(old[:, 0] >= z["t"][0] - 5) & (old[:, 0] <= z["t"][-1] + 5)]
-            off, limit = 0 * z["t"], LIMIT.get(sys.argv[1], 8.0)
+            off, limit = 0 * z["t"], c.facts.get("backward", {}).get("search_m", 8.0)          # m a picture may lie from its expected place along the road
             if len(old):                                                           # how far the rough place is off, from the pictures the drawing placed
                 o = (road.project(old[:, 2:5])[0] - np.interp(old[:, 0], z["t"], z["s0"]) + road.length / 2) % road.length - road.length / 2
                 off = np.interp(z["t"], old[:, 0], o)

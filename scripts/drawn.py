@@ -17,7 +17,8 @@ from f1ghost.circuits import Circuit  # noqa: E402
 
 
 def main():
-    c, out, reach = Circuit(sys.argv[1]), Path(sys.argv[2]), 24.0 if sys.argv[1] == "monaco" else 0.0
+    c, out = Circuit(sys.argv[1]), Path(sys.argv[2])
+    reach = c.facts.get("backward", {}).get("drawing_search_m", 0.0)
     out.mkdir(parents=True, exist_ok=True)
     ground, finders = F.Ground(c, 1), {}
     near, usual = F.rough(c, ground.road), D.line(c, ground.road)

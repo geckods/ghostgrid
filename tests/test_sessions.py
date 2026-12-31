@@ -57,8 +57,9 @@ class Sessions(unittest.TestCase):
             left, ahead, _ = street_export.offsets(c, "OCO")
             self.assertAlmostEqual(left[2], -.07)
             self.assertAlmostEqual(ahead[1], -2.2)
-            self.assertTrue(np.isnan(left[3]))              # the camera looking back is not good enough
+            self.assertAlmostEqual(left[3], .05)            # the camera looking back
             (Path(d) / "offsets.json").write_text(json.dumps(dict(all=dict(visor=.2))))
+            self.assertTrue(np.isnan(street_export.offsets(c, "OCO")[0][3]))        # not in the session's own file: no place
             self.assertAlmostEqual(street_export.offsets(c, "OCO")[0][2], .2)
 
     def test_situations(self):
