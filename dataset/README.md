@@ -21,7 +21,7 @@ Each folder holds one file per car (`<CAR>.csv.xz`, three-letter code, 10 rows a
 | `basis` | `measured`: from a picture within a moment of the sample. `inferred`: between two such places, or from an assumption that is named. `gap`: not known |
 | `sigma_m` | the method's own estimate of the error of `lateral_offset_m` |
 | `heading_rad` | direction of the car against the road; positive to the left |
-| `speed_mps` | speed; empty in some placed rows, mostly in Austria where only the white lines gave the place |
+| `speed_mps` | speed; empty in some placed rows (1 to 4 % in Monaco and Azerbaijan, about 17 % in Austria, looked up for one car) |
 | `nearest_car`, `nearest_along_m` | the nearest other car, and how far ahead (+) or behind (-) it is (not in Austria) |
 | `gap_reason` | why there is no place (below) |
 | `situation` | `start`, `safety_car`, `pit_lane`, `side_by_side`, `close_behind`, `lone`, `other_traffic` ... |
