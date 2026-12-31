@@ -119,6 +119,7 @@ The game has no Baku. The road is laid from our own map (`f1ghost/own_track.py`)
 - **BOT's crash (15):** the way there is measured, the hit is not; the game's car stops beside the barrier instead of in it.
 - **ALB's crash (11):** the hit is there now, on the right. In the 6 s before braking (3216.5 to 3222 s) ALB's place is a bridge and the car see-through.
 - **How far ahead another car is:** in Baku about 1.5 m of scatter along the road on the straight, 2.2 m in the median where a car was not seen for a minute.
+- **Film 07 at 5 to 8 s:** HAM is drawn some 4 m too close ahead of VER (6 m instead of about 10). Both places are measured; the clocks of the two videos differ by about 0.05 s there, and at 75 m/s that is 4 m. Found while checking, not solved.
 - **Not measured at all:** steering, gears, hands and helmets, the look of houses and walls in Baku, tyre colours, damage, smoke, flags. The cars are the game's 2015 Ferrari in team colours.
 - **Short freezes in the recordings.** Most videos hang for 7 to 20 pictures now and then (seen in LAW, SAI, PIA, VER, ALB). Where the picture shakes the lag cannot be measured cleanly, so it is not corrected. It may be part of the scatter along the road: 0.1 s is 8 m at full speed.
 
