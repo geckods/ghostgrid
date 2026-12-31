@@ -154,15 +154,16 @@ def main():
     for v in views:
         i, q = s.row(v["t"]), W.seen(v)
         row = [i, *(round(float(x), 5) for x in (*v["at"], *v["look"], v["fov"]))]
+        roll = [round(v["roll"], 5), v.get("hide", [])] if v.get("roll") or v.get("hide") else []
         lost = [int(c) for c in np.flatnonzero((s.known[:, i] == 0) | (wrong[:, i] > 0)) if not (c == v["car"] and v["kind"] in ("onboard", "real")) and (np.linalg.norm(s.F[c, i, :3] - v["at"]) < 12 or q[c, 2] > -8 and abs(q[c, 0] - 960) < 960 + 6000 / max(q[c, 2], 1))]
-        shots.append(row)
+        shots.append(row + [[], *roll] if roll else row)
         parts.append([len(shots)])
         fade = min(1.0, max(s.depth[c, i] for c in lost) / .25) if lost else 0                   # it fades within a quarter of a second
         gone = max((wrong[c, i] for c in lost), default=0)
         v["gone"] = {c for c in lost if wrong[c, i] > .5}
         fades.append(fade * (1 - gone) + gone / .6)
         if lost:                                          # a car whose place is not known is drawn see-through: half of a picture with it, half of one without
-            shots.append(row + [lost])
+            shots.append(row + [lost, *roll])
             parts[-1].append(len(shots))
     print(f"{len(views)} pictures, {len(shots)} shots", flush=True)
     done, t0 = play(dict(mode="film", out="Z:/dev/shm/f1film/", shots=shots, wait=int(os.environ.get("WAIT", 12 if what == "stills" else 2)), log=log, halo=True), 60), time.time()

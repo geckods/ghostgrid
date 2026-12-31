@@ -36,7 +36,7 @@ for p in sorted(folder.glob("*.mp4")):
         out.append(dict(film=p.name, races=list(CIRCUIT), what='cut from the other films in this folder'))
     else:
         m = moments[int(p.stem.split("_")[1]) - 1] if p.stem.startswith("moment_") else None
-        out.append(dict(film=p.name, race=race, **(dict(car=m["car"], t_s=m["t_s"], what=m["what"]) if m else dict(what="lap 1" + ", from the circuit's own trackside cameras" * p.stem.endswith("_trackside"))), **data[race], circuit=CIRCUIT[race], road=ROAD[race]))
+        out.append(dict(film=p.name, race=race, **(dict(car=m["car"], t_s=m["t_s"], what=m["what"]) if m else dict(what="lap 1" + ", from the circuit's own trackside cameras" * p.stem.endswith("_trackside") + ", on the cameras of the official broadcast" * p.stem.endswith("_broadcast"))), **data[race], circuit=CIRCUIT[race], road=ROAD[race]))
     length = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)], capture_output=True, text=True).stdout.strip()
     broadcast = kind == "comparison" and p.name.split("_")[0] in ("moment", "side")
     out[-1].update(code_commit=code, broadcast_pictures=broadcast or kind == "comparison" and race in ("monaco", "azerbaijan") and "in the road surface", seconds=round(float(length), 1),

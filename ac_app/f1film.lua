@@ -1,5 +1,5 @@
 -- CSP app: films a replay picture by picture. Puts the replay on a row and the camera on its place, waits until both are drawn, takes the picture.
--- job.json says which; every row is {row, camera x y z, direction x y z, field of view, list of cars to leave out: their place is not known}. It decides nothing itself.
+-- job.json says which; every row is {row, camera x y z, direction x y z, field of view, list of cars to leave out: their place is not known, roll, meshes of the circuit to leave out}. It decides nothing itself.
 local dir = ac.getFolder(ac.FolderID.ScriptOrigin)
 local job = JSON.parse(io.load(dir .. '/job.json', '{}'))
 local sim, state, t0, k, left, cam, places, body = ac.getSim(), 0, 0, 1, 0, nil, {}, {}
@@ -11,9 +11,16 @@ local function dress()
     if job.halo then local b = body[i]:findNodes('BODYTR'); (b:empty() and body[i] or b):loadKN5(dir .. '/halo.kn5') end
   end
 end
+local gone = {}
+local function clear(names)                             -- a wire fence of the game right in front of a lens that in truth looks past it
+  local key = table.concat(names, ','); if key == gone.key then return end
+  for _, m in ipairs(gone) do m:setVisible(true) end
+  gone = { key = key }; for _, n in ipairs(names) do local m = ac.findMeshes(n); m:setVisible(false); gone[#gone + 1] = m; ac.log('f1film: without ' .. n .. ', ' .. #m) end
+end
 local function aim(q)
+  clear(q[11] or {})
   ac.setReplayPosition(q[1], 0)
-  cam.transform.position:set(q[2], q[3], q[4]); cam.transform.look:set(q[5], q[6], q[7]); cam.transform.up:set(0, 1, 0); cam.fov = q[8]; cam.ownShare = 1; cam.dofFactor = 0
+  cam.transform.position:set(q[2], q[3], q[4]); cam.transform.look:set(q[5], q[6], q[7]); local r = q[10] or 0; cam.transform.up:set(-q[7] * math.sin(r), math.cos(r), q[5] * math.sin(r)); cam.fov = q[8]; cam.ownShare = 1; cam.dofFactor = 0
   local off = {}; if q[9] then for _, c in ipairs(q[9]) do off[c] = true end end
   for i = 0, sim.carsCount - 1 do
     local on = not off[i]

@@ -102,6 +102,32 @@ class Film(unittest.TestCase):
             self.assertTrue(1.4 < v["fov"] < 50.1)
         self.assertNotEqual(cam.film(1.6)["car"], first)
 
+    def test_broadcast_camera_goes_through_its_solved_views(self):
+        path = [[10. * k, -k, .5, 4. * 1.5 ** k, 100. + k, 5., 2. * k] for k in range(5)]
+        cam = ac_film.Cameras(self.s, [[-9, "broadcast", 1, dict(at=[0, 0, 0], since=0., every=.5, path=path, hide=["fence"])], [1.2, "broadcast", 1, dict(at=[7, 8, 9], since=1., every=.5, path=[q[:4] for q in path])]])
+        for k, q in enumerate(path[:3]):
+            v = cam.film(.5 * k)
+            np.testing.assert_allclose(v["at"], q[4:], atol=1e-6)
+            self.assertAlmostEqual(v["fov"], q[3], places=6)
+            self.assertAlmostEqual(np.degrees(np.arctan2(v["look"][0], v["look"][2])), q[0], places=6)
+            self.assertAlmostEqual(np.degrees(np.arcsin(v["look"][1])), q[1], places=6)
+        self.assertEqual((v["hide"], round(np.degrees(v["roll"]), 6)), (["fence"], .5))
+        self.assertAlmostEqual(cam.film(.25)["at"][0], 100.5, places=6)         # it travels in between
+        self.assertEqual((cam.film(1.3)["at"].tolist(), cam.film(1.3)["hide"]), ([7, 8, 9], []))
+        self.assertAlmostEqual(cam.film(99)["fov"], path[-1][3], places=6)      # after the last view it stays
+
+    def test_broadcast_cameras_are_well_formed(self):
+        for p in (Path(__file__).resolve().parents[1] / "web").glob("broadcast_*.json"):
+            cuts = json.loads(p.read_text())
+            when = [q[0] for q in cuts]
+            self.assertTrue(when == sorted(set(when)) and when[0] < -4, p.name)
+            for (a, kind, _, o), b in zip(cuts, when[1:] + [None]):
+                q = np.array([r[:4] for r in o["path"]])
+                self.assertEqual((kind, len({len(r) for r in o["path"]})), ("broadcast", 1))
+                self.assertTrue(o["since"] <= max(a, -4) + .5 and (b is None or o["since"] + o["every"] * (len(q) - 1) > b - .1), (p.name, a))
+                self.assertTrue((q[:, 3] > 1).all() and (q[:, 3] < 60).all() and np.abs(q[:, 1:3]).max() < 30, (p.name, a))
+                self.assertLess(np.abs(np.diff(q[:, 0])).max(), 25, (p.name, a))                        # no jump by a whole turn
+
     def test_cut_lists_of_the_trackside_films_are_well_formed(self):
         for p in (Path(__file__).resolve().parents[1] / "web").glob("feed_*.json"):
             cuts = json.loads(p.read_text())

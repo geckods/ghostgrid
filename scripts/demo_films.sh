@@ -1,5 +1,5 @@
 #!/bin/bash
-# Films that may be shown in public: only our own render, no picture of the broadcast, the measured road as a drawing. demo_films.sh moment:<race>_<id> | lap:<race> | feed:<race> ...
+# Films that may be shown in public: only our own render, no picture of the broadcast, the measured road as a drawing. demo_films.sh moment:<race>_<id> | lap:<race> | feed:<race> | broadcast:<race> ...
 # A moment: high behind the car, the driver's view inset. Folder: DEMO, or public/ beside the other films. scripts/film_list.py writes what each film was made from.
 R=$(cd "$(dirname "$0")/.." && pwd); cd $R; S=$(python3 -m ghostgrid.local data)/scene; O=${DEMO:-$(python3 -m ghostgrid.local films)/public}; mkdir -p $O; export OMP_NUM_THREADS=1
 credit() {                                                 # race, film, finished film: who made it, and whose map the town is from
@@ -10,6 +10,9 @@ for x in "$@"; do IFS=: read what n <<<"$x"
   # lap 1 from the circuit's own trackside cameras, cut like the international feed (web/feed_<race>.json); up to two seconds after the last car's lap
   if [ $what = feed ]; then to=$(python3 -c "import json; print(max(json.load(open('$S/$n/cars.json'))['end'])+2)")
     python3 scripts/ac_film.py $n film $S/demo_feed_$n.mp4 -4 $to --log --drawn --cuts web/feed_$n.json && credit $n $S/demo_feed_$n.mp4 $O/lap1_${n}_trackside.mp4 && echo DONE $x; continue; fi
+  # lap 1 from the places, directions and zooms of the broadcast's own cameras, solved from its pictures (web/broadcast_<race>.json): start to end of the same 15 shots
+  if [ $what = broadcast ]; then
+    python3 scripts/ac_film.py $n film $S/demo_broadcast_$n.mp4 -4 ${TO:-86} --log --drawn --cuts web/broadcast_$n.json && credit $n $S/demo_broadcast_$n.mp4 $O/lap1_${n}_broadcast.mp4 && echo DONE $x; continue; fi
   if [ $what = lap ]; then python3 scripts/ac_film.py $n film $S/demo_lap1_$n.mp4 --log --drawn && credit $n $S/demo_lap1_$n.mp4 $O/lap1_$n.mp4 && echo DONE $x; continue; fi
   IFS=$'\t' read k t0 t1 race to say <<<$(python3 -c "
 import json

@@ -228,7 +228,7 @@ class Cameras:
 
     def view(self, kind, c, t, o={}):  # noqa: B006
         """Car, place, direction, vertical field of view in degrees."""
-        up, f, fov = np.array([0, 1.0, 0]), self.soft_head(c, t), 40
+        up, f, fov, roll = np.array([0, 1.0, 0]), self.soft_head(c, t), 40, 0.0
         g = lambda k, d: o.get(k, d)  # noqa: E731
         side = np.array([f[2], 0, -f[0]])
         if kind == "chase":
@@ -258,6 +258,16 @@ class Cameras:
             w = lambda s: (lambda v: v / v.sum())(np.exp(-.5 * (np.linspace(-1.2, 1.2, 25) / s) ** 2))  # noqa: E731
             yaw, pitch, fov = w(.2) @ q[:, 0], w(.3) @ q[:, 1], np.degrees(np.exp(w(.5) @ q[:, 2]))      # the hand on the zoom is slower than the pan
             look = at + 100 * np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)])
+        elif kind == "broadcast":                         # a real camera of the broadcast, solved from its own pictures (web/broadcast_<race>.json)
+            q = np.array(o["path"])                       # yaw, pitch, roll, vertical field of view in degrees, every ``every`` s from ``since`` on; then the place, if the camera travels
+            x = np.clip((t - o["since"]) / o["every"], 0, len(q) - 1)
+            i = int(np.clip(np.floor(x), 1, max(1, len(q) - 3)))
+            k = np.arange(i - 1, min(i + 3, len(q)))      # the cubic through the four values around
+            w = np.array([np.prod([(x - b) / (a - b) for b in k if b != a]) for a in k])
+            yaw, pitch, roll = np.radians(w @ q[k, :3])
+            at = w @ q[k, 4:7] if q.shape[1] > 4 else np.array(o["at"])
+            fov = np.exp(w @ np.log(q[k, 3]))
+            look = at + 100 * np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)])
         elif kind == "tv":                                # the circuit's own trackside cameras
             u = (np.interp(t, self.s.t, self.s.F[c, :, 7]) / self.s.lap + self.s.info["first"]) % 1
             k = next((q for q in self.s.info["tv"] if (q["a"] <= u < q["b"] if q["a"] <= q["b"] else u >= q["a"] or u < q["b"])), self.s.info["tv"][0])
@@ -266,7 +276,7 @@ class Cameras:
         else:
             raise ValueError(kind)
         d = look - at
-        return dict(car=c, kind=kind, at=at, look=d / np.linalg.norm(d), fov=float(fov), t=float(t))
+        return dict(car=c, kind=kind, at=at, look=d / np.linalg.norm(d), fov=float(fov), t=float(t), roll=float(roll), hide=list(g("hide", [])))
 
 
 def liveries(car, teams, codes, log=print):
@@ -393,7 +403,7 @@ class Words:
         q, taken = self.seen(v), []
         dist = np.linalg.norm(s.F[:, i, :3] - v["at"], axis=1)
         reach = 420 * 40 / v["fov"]
-        for c in np.argsort(dist) if v["kind"] != "feed" else ():      # television shows no names above the cars
+        for c in np.argsort(dist) if v["kind"] not in ("feed", "broadcast") else ():      # television shows no names above the cars
             x, y, far = q[c]
             if far < 1 or dist[c] > reach or (c == own and (v["kind"] in ("onboard", "real") or dist[c] < 4)) or not (-20 < x < self.size[0] + 20 and 0 < y < self.size[1] + 40):
                 continue
@@ -412,6 +422,13 @@ class Words:
             d.rounded_rectangle((self.size[0] / 2 - w / 2 - 16, 74, self.size[0] / 2 + w / 2 + 16, 116), 8, fill=(150, 30, 20, 215))
             d.text((self.size[0] / 2, 95), say, font=self.big, fill="white", anchor="mm")
         if self.plain:
+            return im
+        if v["kind"] == "broadcast":                      # nothing in front of the cars that the broadcast does not have there: a clock where it shows the lap
+            d.rectangle((91, 44, 335, 178), fill=(10, 12, 16, 205))
+            d.text((213, 86), "LAP 1", font=self.big, fill="white", anchor="mm")
+            d.text((213, 134), f"{t:.1f} s", font=self.big, fill=(200, 206, 212), anchor="mm")
+            d.rounded_rectangle((60, self.size[1] - 40, 84 + d.textlength(self.note, font=self.tiny), self.size[1] - 12), 8, fill=(10, 12, 16, 150))
+            d.text((72, self.size[1] - 26), self.note, font=self.tiny, fill=(255, 255, 255, 215), anchor="lm")
             return im
         n = len(s.codes)
         d.rounded_rectangle((36, 36, 266, 98 + n * 31), 12, fill=(10, 12, 16, 200))
