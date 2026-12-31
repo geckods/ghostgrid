@@ -9,7 +9,7 @@ Labels: **MEASURED** (read off the picture), **INFERRED** (interpolated across a
 **SYNTHETIC** (the previous model's value, from LATERAL.md).
 
 ```sh
-cd ~/githome/code/f1-ghost-pack
+cd ~/githome/code/ghostgrid
 python3 scripts/onboard.py all        # map, track, check, merge, render: about 3 min on 16 cores
 python3 scripts/onboard.py calibrate  # optional: refit the camera on two halves of the frames
 python3 scripts/onboard.py controls   # optional: the wrong-map tests

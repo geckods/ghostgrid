@@ -203,7 +203,7 @@ give them.
 ## Reproduce
 
 ```sh
-cd ~/githome/code/f1-ghost-pack
+cd ~/githome/code/ghostgrid
 python3 scripts/ac_align.py            # once: game frame transform, read-only
 python3 scripts/lateral_evidence.py    # sections 1-2; also downloads the corner numbers
 python3 scripts/run.py lateral         # the model and its checks
