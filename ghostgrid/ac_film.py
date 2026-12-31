@@ -159,7 +159,8 @@ def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t
 class Cameras:
     """The views of the films: trackside, chase, onboard and so on. Every one follows a car's drawn place; none is set by hand to a picture."""
 
-    def __init__(self, scene, cuts=None, pitch=-19.5):
+    def __init__(self, scene, cuts=None, pitch=-19.5, sets=None):
+        self.sets = sets or {}                            # the circuit's trackside cameras by the name of their set (``scene.tv``)
         self.s, self.pitch, self.cuts = scene, np.radians(pitch), cuts or json.loads((scene.folder / "cuts.json").read_text())
         self.ways, self.trail = {}, {}
 
@@ -206,7 +207,24 @@ class Cameras:
         k = [q for q in self.cuts if q[0] <= t] or self.cuts[:1]
         when, kind, who, *o = k[-1]
         c = int(self.order(when + .01)[min(who, len(self.s.codes)) - 1]) if isinstance(who, (int, float)) else self.s.codes.index(who)
-        return self.view(kind, c, t, o[0] if o else {})
+        o = dict(o[0]) if o else {}
+        if kind == "feed":                                # the cars it holds are chosen at the cut and stay the same until the next
+            o["cars"] = [c] + [int(q) for q in self.order(when + .01)[o["cars"][0] - 1:o["cars"][1]] if q != c] if "cars" in o else [c]
+        return self.view(kind, c, t, o)
+
+    def operator(self, at, cars, t, close=8.0, wide=30.0, room=.62):
+        """Where a camera that stands at ``at`` points, and how far it is zoomed in, to hold ``cars``; the first is the one that must not leave the picture.
+        ``close`` and ``wide``: the least and the most metres of height the picture shows at that car; ``room``: share of the picture's width for the cars."""
+        d = np.array([self.pos(c, t) for c in cars]) + [0, .6, 0] - at
+        far = np.linalg.norm(d, axis=1)
+        yaw, pitch = np.arctan2(d[:, 0], d[:, 2]), np.arcsin(d[:, 1] / far)
+        yaw = yaw[0] + (yaw - yaw[0] + np.pi) % (2 * np.pi) - np.pi
+        least, most = (2 * np.arctan(q / 2 / far[0]) for q in (close, wide))
+        span = min(np.ptp(yaw) / room, 2.4)
+        fov = np.clip(2 * np.arctan(np.tan(span / 2) * 9 / 16), max(least, np.radians(1.5)), min(most, np.radians(50)))
+        across = np.arctan(np.tan(fov / 2) * 16 / 9)      # half the picture's width
+        off = np.clip((yaw.max() + yaw.min()) / 2 - yaw[0], -.45 * across, .45 * across)   # not behind the timing tower
+        return np.array([yaw[0] + off, pitch[0] + np.clip((pitch.max() + pitch.min()) / 2 - pitch[0], -.28 * fov, .28 * fov), np.log(fov)])
 
     def view(self, kind, c, t, o={}):  # noqa: B006
         """Car, place, direction, vertical field of view in degrees."""
@@ -233,6 +251,13 @@ class Cameras:
             b, f = self.soft_pos(c, t, 2.5), self.soft_head(c, t, 3)
             side = np.array([f[2], 0, -f[0]])
             at, look, fov = b + f * g("back", -34) + side * g("side", 16) + up * g("up", 26), b + f * g("ahead", 14), g("fov", 46)
+        elif kind == "feed":                              # one of the circuit's trackside cameras with somebody at it: cuts say which one
+            at = np.array(self.sets[o["set"]][o["camera"]]["at"])
+            q = np.array([self.operator(at, o.get("cars", [c]), t + e, **{k: o[k] for k in ("close", "wide", "room") if k in o}) for e in np.linspace(-1.2, 1.2, 25)])
+            q[:, 0] = np.unwrap(q[:, 0])
+            w = lambda s: (lambda v: v / v.sum())(np.exp(-.5 * (np.linspace(-1.2, 1.2, 25) / s) ** 2))  # noqa: E731
+            yaw, pitch, fov = w(.2) @ q[:, 0], w(.3) @ q[:, 1], np.degrees(np.exp(w(.5) @ q[:, 2]))      # the hand on the zoom is slower than the pan
+            look = at + 100 * np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)])
         elif kind == "tv":                                # the circuit's own trackside cameras
             u = (np.interp(t, self.s.t, self.s.F[c, :, 7]) / self.s.lap + self.s.info["first"]) % 1
             k = next((q for q in self.s.info["tv"] if (q["a"] <= u < q["b"] if q["a"] <= q["b"] else u >= q["a"] or u < q["b"])), self.s.info["tv"][0])
@@ -368,7 +393,7 @@ class Words:
         q, taken = self.seen(v), []
         dist = np.linalg.norm(s.F[:, i, :3] - v["at"], axis=1)
         reach = 420 * 40 / v["fov"]
-        for c in np.argsort(dist):
+        for c in np.argsort(dist) if v["kind"] != "feed" else ():      # television shows no names above the cars
             x, y, far = q[c]
             if far < 1 or dist[c] > reach or (c == own and (v["kind"] in ("onboard", "real") or dist[c] < 4)) or not (-20 < x < self.size[0] + 20 and 0 < y < self.size[1] + 40):
                 continue

@@ -88,6 +88,29 @@ class Film(unittest.TestCase):
             self.assertLess(np.abs(own[[0, 2]] - [0, -.15]).max(), .05)
         self.assertEqual((cam.film(1.2)["kind"], cam.film(1.2)["car"], cam.film(0)["kind"]), ("real", 1, "chase"))
 
+    def test_trackside_camera_stands_still_and_holds_its_cars(self):
+        at = [330., 15., -230.]
+        cuts = [[-9, "feed", 1, dict(set="A", camera=0, cars=[1, 2])], [1.5, "feed", 2, dict(set="A", camera=0)]]
+        cam = ac_film.Cameras(self.s, cuts, sets=dict(A=[dict(at=at)]))
+        words, first = ac_film.Words(self.s), cam.film(-.5)["car"]
+        for t in np.arange(-.9, 1.5, .1):
+            v = cam.film(t)
+            np.testing.assert_allclose(v["at"], at)
+            self.assertEqual(v["car"], first)             # chosen at the cut, kept until the next one
+            x, y, far = words.seen(v)[first]
+            self.assertTrue(300 < x < 1770 and 100 < y < 980 and far > 0, (t, x, y, far))
+            self.assertTrue(1.4 < v["fov"] < 50.1)
+        self.assertNotEqual(cam.film(1.6)["car"], first)
+
+    def test_cut_lists_of_the_trackside_films_are_well_formed(self):
+        for p in (Path(__file__).resolve().parents[1] / "web").glob("feed_*.json"):
+            cuts = json.loads(p.read_text())
+            when = [q[0] for q in cuts]
+            self.assertTrue(when == sorted(set(when)) and when[0] < -4, p.name)
+            for _, kind, who, o in cuts:
+                self.assertEqual((kind, o["cars"][0] <= who <= o["cars"][1]), ("feed", True))
+                self.assertLessEqual(set(o), {"set", "camera", "cars", "close", "wide", "room"})
+
     def test_model_written_read_and_patched(self):
         ac_film.halo(self.d / "halo.kn5")
         k = kn5.load(self.d / "halo.kn5")

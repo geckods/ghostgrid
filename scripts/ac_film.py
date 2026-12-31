@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Films in Assetto Corsa from our tables (after scripts/scene.py has placed the cars in the circuit's model).
-ac_film.py <scene> liveries | template | film <out.mp4> [from to] | real <CAR> <out.mp4> [from to] | above <CAR> <out.mp4> [from to] | stills <folder> t:view:CAR ...   (<scene>: a race, or race_id of data/moments.json; --drawn: on the drawn road, for films without anything of the videos; --log: also what the game says about the cars' places)"""
+ac_film.py <scene> liveries | template | film <out.mp4> [from to] | real <CAR> <out.mp4> [from to] | above <CAR> <out.mp4> [from to] | stills <folder> t:view:CAR ...   (<scene>: a race, or race_id of data/moments.json; --cuts <file>: another cut list than the scene's; --drawn: on the drawn road, for films without anything of the videos; --log: also what the game says about the cars' places)"""
 import json
 import os
 import re
@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ghostgrid import ac_film, local  # noqa: E402
+from ghostgrid import ac_film, local, scene  # noqa: E402
 
 DATA, AC, APP = local.path("data"), local.path("game"), Path(__file__).resolve().parents[1] / "ac_app"
 GAME, HERE = ac_film.GAME, ac_film.GAME / "apps/lua/f1film"
@@ -114,7 +114,10 @@ def ready(args):
 def main():
     global W
     log = "--log" in sys.argv
-    A = [a for a in sys.argv[1:] if a not in ("--log", "--drawn")]
+    A, cuts = [a for a in sys.argv[1:] if a not in ("--log", "--drawn")], None
+    if "--cuts" in A:
+        k = A.index("--cuts")
+        cuts, A = json.loads(Path(A[k + 1]).read_text()), A[:k] + A[k + 2:]
     name, what, rest = A[0], A[1], A[2:]
     if what == "template":
         settings(name)
@@ -131,7 +134,8 @@ def main():
         return ac_film.liveries(GAME / "content/cars/ks_ferrari_sf15t", s.info["teams"], s.codes)
     ac_film.write_replay(DOCS / "replay" / f"{name}.acreplay", s, AC / "template" / f"{'monaco' if T.get('own') else where}.acreplay", {c: f"f1_{c}" for c in s.codes}, sun=sun, track=T["track"] if T.get("own") or T.get("other") else None, things=not T.get("own"))
     settings(where, f"{name}.acreplay", sun)
-    cams = ac_film.Cameras(s)
+    data = GAME / "content/tracks" / T["track"] / T["layout"] / "data"
+    cams = ac_film.Cameras(s, cuts, sets={f.stem: scene.tv(f) for f in sorted(data.glob("cameras*.ini"))})
     if what == "stills":
         out, views = Path(rest[0]), []
         out.mkdir(parents=True, exist_ok=True)
