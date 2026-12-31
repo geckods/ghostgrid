@@ -1,5 +1,5 @@
 -- CSP app: films a replay picture by picture. Puts the replay on a row and the camera on its place, waits until both are drawn, takes the picture.
--- job.json says which; every row is {row, camera x y z, direction x y z, field of view, 1 = leave out the cars whose place is not known}. It decides nothing itself.
+-- job.json says which; every row is {row, camera x y z, direction x y z, field of view, list of cars to leave out: their place is not known}. It decides nothing itself.
 local dir = ac.getFolder(ac.FolderID.ScriptOrigin)
 local job = JSON.parse(io.load(dir .. '/job.json', '{}'))
 local sim, state, t0, k, left, cam, places, body = ac.getSim(), 0, 0, 1, 0, nil, {}, {}
@@ -15,7 +15,10 @@ local function aim(q)
   ac.setReplayPosition(q[1], 0)
   cam.transform.position:set(q[2], q[3], q[4]); cam.transform.look:set(q[5], q[6], q[7]); cam.transform.up:set(0, 1, 0); cam.fov = q[8]; cam.ownShare = 1; cam.dofFactor = 0
   local off = {}; if q[9] then for _, c in ipairs(q[9]) do off[c] = true end end
-  for i = 0, sim.carsCount - 1 do local on = not off[i]; if body[i] and body[i .. 'on'] ~= on then body[i]:setVisible(on); body[i .. 'on'] = on end end
+  for i = 0, sim.carsCount - 1 do
+    local on = not off[i]
+    if (body[i .. 'on'] ~= false) ~= on then body[i]:getChildren():setVisible(on, false); body[i .. 'on'] = on end     -- the root itself is switched on again by the game
+  end
 end
 function script.update(dt)
   if job.mode == 'record' then

@@ -12,7 +12,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from f1ghost import ac_film  # noqa: E402
@@ -100,11 +100,12 @@ def ready(args):
     """One finished picture: the game's, blended with the one without the unknown cars, with the words on it."""
     v, fade, files = args
     a = [Image.open(f).convert("RGB") for f in files]
+    same = len(a) > 1 and max(q[1] for q in ImageChops.difference(*(x.crop((0, 0, 1880, 1080)).reduce(4) for x in a)).getextrema()) < 25      # hiding the unknown cars changed nothing
     im = a[0] if len(a) == 1 else Image.blend(a[1], a[0], 1 - .6 * fade)
     for f in files:
         os.unlink(f)
     im.paste(im.crop((1890, 1040, 1905, 1080)), (1905, 1040))      # a mark of the game's own in the corner of its window
-    return W.draw(im, v, v["car"]).tobytes()
+    return W.draw(im, v, v["car"]).tobytes(), len(a) > 1, same
 
 
 def main():
@@ -146,7 +147,7 @@ def main():
     for v in views:
         i, q = s.row(v["t"]), W.seen(v)
         row = [i, *(round(float(x), 5) for x in (*v["at"], *v["look"], v["fov"]))]
-        lost = [int(c) for c in np.flatnonzero((s.known[:, i] == 0) | (wrong[:, i] > 0)) if not (c == v["car"] and v["kind"] in ("onboard", "real")) and q[c, 2] > -8 and abs(q[c, 0] - 960) < 960 + 6000 / max(q[c, 2], 1)]
+        lost = [int(c) for c in np.flatnonzero((s.known[:, i] == 0) | (wrong[:, i] > 0)) if not (c == v["car"] and v["kind"] in ("onboard", "real")) and (np.linalg.norm(s.F[c, i, :3] - v["at"]) < 12 or q[c, 2] > -8 and abs(q[c, 0] - 960) < 960 + 6000 / max(q[c, 2], 1))]
         shots.append(row)
         parts.append([len(shots)])
         fade = min(1.0, max(s.depth[c, i] for c in lost) / .25) if lost else 0                   # it fades within a quarter of a second
@@ -172,7 +173,9 @@ def main():
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1920x1080", "-r", str(ac_film.FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
                                "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
     with Pool(4) as pool:
-        for i, raw in enumerate(pool.imap(ready, finished())):
+        count = np.zeros(2, int)
+        for i, (raw, two, same) in enumerate(pool.imap(ready, finished())):
+            count += two, same
             if what == "stills":
                 Image.frombytes("RGB", (1920, 1080), raw).save(out / f"{rest[1 + i].replace(':', '_')}.jpg", quality=93)
             else:
@@ -180,6 +183,8 @@ def main():
     if what != "stills":
         ff.stdin.close()
         ff.wait()
+    if count[0]:
+        print(f"{count[0]} pictures with cars of unknown place, {count[1]} in which leaving them out changed nothing" + (" - ARE THEY HIDDEN AT ALL?" if count[1] > .5 * count[0] else ""))
     if log:
         L = [np.array(r.split(), float) for r in (SHM / "places.txt").read_text().splitlines()]
         e = np.array([np.linalg.norm(r[1:].reshape(-1, 3) - s.F[:, int(r[0]), :3], axis=1) for r in L])
