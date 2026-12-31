@@ -1,6 +1,7 @@
 """The second look of a camera that looks back. Pictures placed by the drawing of road and walls (``street_drawn.py``) become an album: every point of such a picture has a
 place on the road or on a wall. The other pictures of cameras that look back show the same place on another lap from almost the same spot, so they are recognised far
-more often than the drawing is. Only pictures placed by the drawing are in the album: no place rests on another that was itself taken from the album."""
+more often than the drawing is. A second generation of pages (pictures that two or more pages placed) can be added where the first leaves holes."""
+import os
 import subprocess
 from binascii import crc32
 from concurrent.futures import ThreadPoolExecutor
@@ -11,14 +12,16 @@ from .street_drawn import H, HOLD, TOP, W, WIDE, follow, solve
 
 LEAST = 40                                        # points a picture needs to enter the album
 PAIRS = 4                                         # pages of the album per picture
+MOST = int(os.environ.get("F1GHOST_POINTS", 1024))      # points per picture that are compared (the clearest first); half of them cost a quarter of the time
 
 
 def points(path, frames, step, finder, name=None, part=40, workers=6):
     """The points (place, description, score) of the pictures ``frames`` (every ``step``-th), read on the processor and kept in the file ``name``."""
     if name is not None and name.exists():
         z = np.load(name)
-        if len(z["frames"]) == len(frames) and (z["frames"] == frames).all():
-            return z["xy"], z["des"], z["score"]
+        n = len(frames)
+        if len(z["frames"]) >= n and (z["frames"][:n] == frames).all():
+            return z["xy"][:n], z["des"][:n], z["score"][:n]
 
     def read(x):
         cmd = ["ffmpeg", "-v", "error", "-threads", "2", "-ss", f"{(frames[x] + .5) / 50:.4f}", "-i", str(path), "-frames:v", str(len(frames[x:x + part])),
@@ -41,9 +44,9 @@ def points(path, frames, step, finder, name=None, part=40, workers=6):
     return xy, des, score
 
 
-def cards(seen, which):
+def cards(seen, which, n=1024):
     import torch
-    return torch.from_numpy(seen[0][which].astype(np.float32)).cuda(), torch.from_numpy(seen[1][which]).cuda(), torch.from_numpy(seen[2][which].astype(np.float32)).cuda()
+    return torch.from_numpy(seen[0][which][:, :n].astype(np.float32)).cuda(), torch.from_numpy(seen[1][which][:, :n]).cuda(), torch.from_numpy(seen[2][which][:, :n].astype(np.float32)).cuda()
 
 
 class Album:
@@ -105,16 +108,16 @@ class Album:
         return self.ready()
 
 
-def matches(album, finder, code, t, s, d, seen, m, batch=24):
+def matches(album, finder, code, t, s, d, seen, m, batch=24, which=None):
     """The card's part: what the pictures (their points ``seen``) near the places ``s``, ``d`` have in common with the album. ``m`` = the camera's (tilt, roll, height) on
-    this car. Per pair of picture and page: number of the picture, page, the pose to begin from (page's place, this camera's attitude there), points."""
+    this car, ``which`` = only these pictures. Per pair of picture and page: number of the picture, page, the pose to begin from (page's place, this camera's attitude there), points."""
     import torch
-    G, jobs, out = album.G, [(i, p) for i in range(len(t)) for p in album.choose(s[i], d[i], t[i], code)], []
+    G, jobs, out = album.G, [(i, p) for i in (range(len(t)) if which is None else which) for p in album.choose(s[i], d[i], t[i], code)], []
     for x in range(0, len(jobs), batch):
         J = jobs[x:x + batch]
         i = [j for j, _ in J]
-        b, db, sb = (torch.stack([album.pages[p][q] for _, p in J]).cuda() for q in range(3))
-        a, da, sa = cards(seen, i)
+        b, db, sb = (torch.stack([album.pages[p][q][:MOST] for _, p in J]).cuda() for q in range(3))
+        a, da, sa = cards(seen, i, MOST)
         M = finder.match(a, da, sa, b, db, sb)[0].cpu().numpy()
         for n, (j, p) in enumerate(J):
             k = np.flatnonzero(M[n] >= 0)
@@ -130,31 +133,47 @@ def matches(album, finder, code, t, s, d, seen, m, batch=24):
                 xy=np.concatenate([v[2] for v in out]), X=np.concatenate([v[3] for v in out]), wall=np.concatenate([v[4] for v in out]))
 
 
+NEAR = (400., 100., 30., 12., 6., 3., 3., 2.5)                    # rounds of ``solve`` for one page, whose own place is the start
+
+
 def _pose(job):
-    """One picture from its pages: the start most points agree with wins."""
-    xy, X, wall, page, R, C, along, yaw, lens, hold = job
+    """One picture from its pages. Advertisements repeat: a page 20 m away may show the same letters on the next panel. So every page is asked alone first, answers further
+    than ``limit`` m from where the car should be are dropped, and the answer that most points of all pages agree with wins."""
+    xy, X, wall, page, R, C, along, yaw, off, lens, hold, limit = job
     best = None
     for n in range(len(R)):
-        r = solve(xy, X, wall, lens, R[n], C[n], along[n], hold, rounds=WIDE)
-        if best is None or r[2].sum() > best[0][2].sum():
-            best = r, yaw[n]
-        if r[2].mean() > .7:
-            break
-    (Rn, Cn, good, dx, sure), y = best
-    return Rn, Cn, good.sum(), len(xy), dx + np.array([0, 0, y, 0, 0, 0]), sure, len(np.unique(page[good])), (good & wall).sum()
+        k = page == n
+        if k.sum() < 12:
+            continue
+        Rn, Cn, good, dx, _ = solve(xy[k], X[k], wall[k], lens, R[n], C[n], along[n], hold, rounds=NEAR)
+        if good.sum() < 12 or abs(off[n] + dx[0]) > limit:
+            continue
+        # the attitude stays held to the car's own, so the second look begins from the page again, moved to the answer
+        x = np.array([dx[0], dx[1], 0, 0, 0, 0])
+        C1 = C[n] + along[n] * x[0] + np.array([-along[n][1], along[n][0], 0]) * x[1]
+        r = solve(xy, X, wall, lens, R[n], C1, along[n], hold, rounds=(12., 6., 3., 3., 2.5))
+        if abs(off[n] + dx[0] + r[3][0]) <= limit and (best is None or r[2].sum() > best[0][2].sum()):
+            best = r, yaw[n], x
+    if best is None:
+        return None
+    (Rn, Cn, good, dx, sure), y, x = best
+    agree = sum(((good & (page == n)).sum() >= 12) and good[page == n].mean() > .5 for n in range(len(R)))
+    return Rn, Cn, good.sum(), len(xy), dx + x + np.array([0, 0, y, 0, 0, 0]), sure, agree, (good & wall).sum()
 
 
-def poses(z, lens, pool, hold=HOLD):
-    """The processor's part: {number of the picture: pose} from what ``matches`` kept."""
+def poses(z, lens, pool, length, off=0.0, limit=8.0, hold=HOLD):
+    """The processor's part: {number of the picture: pose} from what ``matches`` kept. ``off``: how far the pictures should be from their rough place (m)."""
     e = np.r_[0, np.cumsum(z["n"])]
     first = np.flatnonzero(np.r_[True, np.diff(z["picture"]) != 0])
+    from_there = (z["start"][:, 0] - (z["s0"] + off)[z["picture"]] + length / 2) % length - length / 2
     jobs, who = [], []
     for a, b in zip(first, np.r_[first[1:], len(z["picture"])]):
         w = slice(e[a], e[b])
-        if e[b] - e[a] >= 25:
-            jobs.append((z["xy"][w].astype(float), z["X"][w], z["wall"][w], np.repeat(np.arange(b - a), z["n"][a:b]), z["R"][a:b], z["C"][a:b], z["along"][a:b], z["start"][a:b, 2], lens, hold))
+        if e[b] - e[a] >= 12:
+            jobs.append((z["xy"][w].astype(float), z["X"][w], z["wall"][w], np.repeat(np.arange(b - a), z["n"][a:b]), z["R"][a:b], z["C"][a:b], z["along"][a:b], z["start"][a:b, 2], from_there[a:b],
+                         lens, hold, limit))
             who.append(int(z["picture"][a]))
-    return dict(zip(who, pool.map(_pose, jobs, chunksize=8)))
+    return {i: r for i, r in zip(who, pool.map(_pose, jobs, chunksize=8)) if r is not None}
 
 
 def rough(circuit, code, f, rows, near, road):
@@ -167,7 +186,7 @@ def rough(circuit, code, f, rows, near, road):
     return t, near(code, t), np.interp(t, old[:, 0], off) if len(old) else 0 * t
 
 
-def way(t, f, s0, res, road, least=25, share=.4):
+def way(t, f, s0, res, road, least=25, share=.4, slow=3.0):
     """Rows as in ``street_drawn.stretch`` (17 = pages that agree) of the poses ``res`` that lie on one way."""
     L = road.length
 
@@ -175,7 +194,7 @@ def way(t, f, s0, res, road, least=25, share=.4):
         s, d, _ = road.project(res[i][1][None])
         return i, (s[0] - s0[i] + L / 2) % L - L / 2, d[0], res[i][2]
     keep = [told(i) for i in sorted(res) if res[i][2] >= least and res[i][2] > share * res[i][3]]
-    on, out = {int(keep[i][0]) for i in follow(t, s0, keep)}, []
+    on, out = {int(keep[i][0]) for i in follow(t, s0, keep, slow=slow)}, []
     for i in range(len(f)):
         x = res.get(i)
         out.append(np.r_[t[i], f[i], x[1], x[0].ravel(), x[2], x[3], s0[i], x[6], x[4], x[5][:3]] if i in on else

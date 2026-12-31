@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Reads the points of the backward pictures ahead of drawn.py and album.py: points.py <session> <car:from:to> ... -> multi/<session>/points/ (decodes on the processor)"""
+import os
 import sys
 import time
 from pathlib import Path
@@ -7,6 +8,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
+
+if os.environ.get("F1GHOST_CARD") == "0":
+    from f1ghost import nocard  # noqa: E402, F401
 
 from f1ghost import street_album as A  # noqa: E402
 from f1ghost import street_drawn as D  # noqa: E402

@@ -313,13 +313,14 @@ def stretch(circuit, code, a, b, finder, near, tilt, usual, roll=0.0, high=1.11,
     points on walls, along and across against what was expected, change of heading, tilt, roll, height, uncertainty along, across, heading."""
     from concurrent.futures import ThreadPoolExecutor
     first, last = (int(circuit.frame(code, t - float(circuit.late(code, t)))) for t in (a, b))
-    first += -first % step
+    first += -first % max(step, 40)                                               # the same first picture whatever the step
     dense = keep_points[1] if keep_points else step
     times, count, kept = step // dense, (last - first) // step + 1, []
     ready = None
     if keep_points and keep_points[0].exists():                                    # the points were read before (``scripts/points.py``): no pictures needed
         z = np.load(keep_points[0])
-        if z["frames"][0] == first and z["frames"][-1] >= first + (count - 1) * step:
+        if z["frames"][0] == first and z["frames"][-1] > last - 3 * max(step, 40):
+            count = min(count, int(z["frames"][-1] - first) // step + 1)
             n = (count - 1) * times + 1
             ready = z["xy"][:n], z["des"][:n], z["score"][:n]
     G = pictures(circuit.video / f"{code}.mp4", first, count * times, dense) if ready is None else range(len(ready[0]))
