@@ -1,7 +1,9 @@
 """Where is a car whose camera looks back? The road from above (``surface.py``) and the faces of its walls (``street_walls.py``), both made from the cameras that look
 forward, are drawn as this camera would see them from about where the car is. The points a picture has in common with the drawing have known places, so they give
 its pose. Nothing is needed from another camera of the same car."""
+import os
 import subprocess
+from itertools import islice
 
 import numpy as np
 
@@ -18,8 +20,9 @@ def pictures(path, first, count, every):
     """Grey strips (H, W) of the pictures ``first, first + every, ...`` at full size."""
     if count * every > 400:
         visual.ahead(path, first, count * every)
-    vf = f"select='not(mod(n,{every}))',hwdownload,format=nv12,crop={W}:{H}:0:{TOP}"
-    cmd = ["ffmpeg", "-v", "error", "-threads", "1", "-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-ss", f"{(first + .5) / 50:.4f}", "-i", str(path),
+    card = os.environ.get("F1GHOST_DECODE", "card") == "card"
+    vf = f"select='not(mod(n,{every}))',{'hwdownload,format=nv12,' if card else ''}crop={W}:{H}:0:{TOP}{'' if card else ',format=gray'}"
+    cmd = ["ffmpeg", "-v", "error", "-threads", *(["1", "-hwaccel", "cuda", "-hwaccel_output_format", "cuda"] if card else ["5"]), "-ss", f"{(first + .5) / 50:.4f}", "-i", str(path),
            "-frames:v", str(count), "-vf", vf, "-vsync", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=W * H) as p:
         for _ in range(count):
@@ -27,6 +30,13 @@ def pictures(path, first, count, every):
             if len(b) < W * H:
                 break
             yield np.frombuffer(b, np.uint8).reshape(H, W)
+
+
+def blocks(items, n):
+    """Lists of ``n`` items, none lost between two lists (``zip(items, range(n))`` takes one too many each time: that cost a night's results)."""
+    items = iter(items)
+    while part := list(islice(items, n)):
+        yield part
 
 
 def covered(lens, grow=8):
@@ -63,12 +73,15 @@ class Drawing:
         self.sharp = None if G.sharp is None else [torch.from_numpy(v).cuda().float() for v in G.sharp]          # right, left
         self.first = G.wall + 6 if G.wall else 0                                                              # first column of the road itself
 
-    def __call__(self, q):
-        """(drawing (H, W), cell along and column of every pixel at half size (nan: nothing)) for one pose ``q`` (``street_flat.KEYS``)."""
+    def __call__(self, q, at=None):
+        """(drawing (H, W), cell along and column of every pixel at half size (nan: nothing)) for one pose ``q`` (``street_flat.KEYS``)
+        or, near ``q[0]``, for a rotation and centre ``at`` (map)."""
         import torch
         G = self.G
         R, C = G.pose(torch.from_numpy(np.asarray(q, float)[None]).cuda())
         R, C = R[0], C[0]
+        if at is not None:
+            R, C = (torch.from_numpy(np.asarray(v, np.float32)).cuda() for v in (at[0], at[1] - G.origin))
         i0 = int(np.floor(q[0] / G.step))
         idx = torch.arange(i0 - int(FAR / G.step), i0 - int(2 / G.step), device="cuda")
         j = idx % G.n
@@ -154,7 +167,38 @@ class Drawing:
         high = torch.where(road, 0., torch.where(c < G.wall, (G.wall - .5 - col) * .1 + .05, (col - (self.columns - G.wall)) * .1 + .1))
         return torch.stack([p[:, 0] - al[:, 1] * left, p[:, 1] + al[:, 0] * left, p[:, 2] + up * left + high], 1).double() + torch.from_numpy(G.origin).cuda(), ~road
 
+    def exact(self, xy, s, col, R, C, rounds=5):
+        """Cells (``s``, ``col``, from a drawing at the pose ``R``, ``C``) moved along the road or up and along the wall until they lie on the pixels ``xy``; (places, on a
+        wall, True where that worked). The drawing itself is only good to some pixels: it takes the walls as upright in the picture."""
+        import torch
+        G = self.G
+        f, cx, cy, k = self.lens
+        R, C = torch.from_numpy(np.asarray(R, float)).cuda(), torch.from_numpy(np.asarray(C, float)).cuda()
+        s, col, xy = s.double(), col.double(), xy.double()
+        kind = torch.round(col)
+        lo = torch.where(kind < G.wall, -.49, torch.where(kind >= self.columns - G.wall, self.columns - G.wall - .49, G.wall - .49)).double()
+        hi = torch.where(kind < G.wall, G.wall - .51, torch.where(kind >= self.columns - G.wall, self.columns - .51, self.columns - G.wall - .51)).double()
 
+        def seen(s, col):
+            q = (self.places(s, col)[0] - C) @ R.T
+            a = q[:, :2] / q[:, 2:].clamp(min=.5)
+            a = a * (1 + k * (a * a).sum(1, True))
+            return torch.stack([(a[:, 0] * f + cx) * K - .5, (a[:, 1] * f + cy) * K - TOP - .5], 1), q[:, 2]
+        for _ in range(rounds):
+            e = xy - seen(s, col)[0]
+            h = .2
+            c1 = torch.where(col + h > hi, col - h, col + h)                      # the difference stays on the same surface
+            a, b = (seen(s + h, col)[0] - seen(s - h, col)[0]) / (2 * h), (seen(s, c1)[0] - seen(s, col)[0]) / (c1 - col)[:, None]
+            det = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+            det = torch.where(det.abs() < 1e-6, 1e-6, det)
+            ds, dc = (e[:, 0] * b[:, 1] - e[:, 1] * b[:, 0]) / det, (a[:, 0] * e[:, 1] - a[:, 1] * e[:, 0]) / det
+            s, col = s + ds.clamp(-20, 20), torch.minimum(torch.maximum(col + dc.clamp(-4, 4), lo), hi)
+        p, z = seen(s, col)
+        X, wall = self.places(s, col)
+        return X, wall, ((p - xy).norm(dim=1) < 1.5) & (z > 1.5)
+
+
+WIDE = (400., 150., 60., 30., 15., 8., 5., 3., 3., 2.5, 2.5)          # rounds of ``solve`` from a start that may be 20 m off
 HOLD = np.array([np.inf, np.inf, .15, .008, .008, .04])          # how far a pose may lie from what is expected (1 sigma): along, across, heading, tilt, roll, height
 
 
@@ -230,8 +274,10 @@ class Finder:
         self.draw, self.lens, self.hold = Drawing(ground, lens), lens, HOLD
         self.points, self.match = visual.Points(n, covered(lens), rows=H), visual.Matcher(size=(H, W))
 
-    def look(self, strips):
-        return self.points(np.asarray(strips))
+    def look(self, strips, few=8):
+        import torch
+        parts = [self.points(np.asarray(strips[x:x + few])) for x in range(0, len(strips), few)]          # few at once: the card's memory
+        return tuple(torch.cat(v) for v in zip(*parts))
 
     def __call__(self, seen, poses):
         """``seen`` = ``look`` of the strips, ``poses`` (n, 6) to draw from: [(R, centre, points that agree, points in common, changes, how sure, on a wall, xy, X) or None]."""
@@ -260,13 +306,17 @@ class Finder:
         return out
 
 
-def stretch(circuit, code, a, b, finder, near, tilt, usual, roll=0.0, high=1.11, reach=12.0, step=20, chunk=150, batch=15, log=print):
+def stretch(circuit, code, a, b, finder, near, tilt, usual, roll=0.0, high=1.11, reach=12.0, step=20, chunk=150, batch=15, keep_points=None):
     """Every ``step``-th picture of a car from ``a`` to ``b`` s on its own. Rows: t, frame, centre (3), rotation (9), points that agree, points in common, rough place,
+    ``reach`` = 0: the rough place is good to a few metres, every picture is tried there. ``keep_points`` = (file, every how many frames): the points of the pictures are
+    kept for the album (``street_album.py``).
     points on walls, along and across against what was expected, change of heading, tilt, roll, height, uncertainty along, across, heading."""
     from concurrent.futures import ThreadPoolExecutor
     first, last = (int(circuit.frame(code, t - float(circuit.late(code, t)))) for t in (a, b))
     first += -first % step
-    G, road, L = pictures(circuit.video / f"{code}.mp4", first, (last - first) // step + 1, step), finder.draw.G.road, finder.draw.G.length
+    dense = keep_points[1] if keep_points else step
+    times, count, kept = step // dense, (last - first) // step + 1, []
+    G, road, L = pictures(circuit.video / f"{code}.mp4", first, count * times, dense), finder.draw.G.road, finder.draw.G.length
     out, done, before = [], first, None
 
     def ask(seen, which, q):
@@ -279,32 +329,35 @@ def stretch(circuit, code, a, b, finder, near, tilt, usual, roll=0.0, high=1.11,
     def told(g, s0):
         s, d, _ = road.project(g[1][None])
         return (s[0] - s0 + L / 2) % L - L / 2, d[0]
+    parts = blocks(G, chunk * times)
     with ThreadPoolExecutor(1) as pool:
-        load = lambda: np.array([p for p, _ in zip(G, range(chunk))])  # noqa: E731
+        load = lambda: np.array(next(parts, []))  # noqa: E731
         soon = pool.submit(load)
         while True:
             P = soon.result()
             if len(P) < 2:
                 break
-            soon, n = pool.submit(load), len(P)
+            soon, n = pool.submit(load), (len(P) + times - 1) // times
             f = done + np.arange(n) * step
             done += n * step
             t = circuit.time(code, f)
             t = t + circuit.late(code, t)
             s0, g = near(code, t), np.arange(n)
             import torch
-            parts = [finder.look(P[x:x + 16]) for x in range(0, n, 16)]
-            seen = tuple(torch.cat(v) for v in zip(*parts))
+            seen = finder.look(P)
+            if keep_points:
+                kept.append((done - n * step + np.arange(len(P)) * dense, *(v.cpu().numpy().astype(q) for v, q in zip(seen, (np.uint16, np.float16, np.float16)))))
+            seen = tuple(v[::times] for v in seen)
             base = lambda w, off, d, yaw: np.column_stack([s0[w] + off, d, yaw, np.full(len(w), tilt), np.full(len(w), roll), np.full(len(w), high)])  # noqa: E731
             # where along? every fifth picture from several places
-            some, cand = g[::5], []
+            some, cand = g[::5] if reach else g, []
             for off in np.arange(-reach, reach + .1, 6.0):
-                off = off + (before or 0.0)
+                off = off + (before or 0.0) * (reach > 0)
                 for w, r in zip(some, ask(seen, some, base(some, off, usual(s0[some] + off), 0 * some))):
                     if r is not None and r[2].sum() >= 20 and r[2].mean() > .5:
                         cand.append((w, *told(r, s0[w]), r[2].sum()))
             way = follow(t, s0, cand)
-            if len(way) < 2:
+            if len(way) < (2 if reach else 1):
                 before = None
                 out += [np.r_[t[i], f[i], np.full(12, np.nan), 0, 0, s0[i], np.zeros(10)] for i in g]
                 continue
@@ -331,7 +384,13 @@ def stretch(circuit, code, a, b, finder, near, tilt, usual, roll=0.0, high=1.11,
                     out.append(np.r_[t[i], f[i], np.full(12, np.nan), 0, 0 if x is None else x[3], s0[i], np.zeros(10)])
                 else:
                     out.append(np.r_[t[i], f[i], x[1], x[0].ravel(), x[2].sum(), x[3], s0[i], (x[2] & x[6]).sum(), x[4], x[5][:3]])
-    return np.array(out)
+    out = np.array(out)
+    if keep_points and len(out):
+        k = [np.concatenate(v) for v in zip(*kept)]
+        on = k[0] <= out[-1, 1]
+        keep_points[0].parent.mkdir(parents=True, exist_ok=True)
+        np.savez(keep_points[0], frames=k[0][on].astype(int), xy=k[1][on], des=k[2][on], score=k[3][on])
+    return out
 
 
 def line(circuit, road, cell=5.0):

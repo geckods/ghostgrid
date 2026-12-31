@@ -10,7 +10,7 @@ from .surface import CELL, HALF, limits
 FINE = 2                                          # surface cells taken together: 0.1 m
 STEP = CELL * FINE
 NEAR, FAR = 3.0, 32.0                             # m behind the camera that are compared
-CLEAR = .4                                        # how clear a wall must be to be used
+CLEAR = .2                                        # how clear a wall must be to be used
 PLAIN = 40.0                                      # brightness squared: what varies less than this is asphalt and says little
 WALLS = 2.5                                       # weight of the walls' faces against the road
 ACROSS = .25                                      # m sideways between the trials of the first look
@@ -425,8 +425,15 @@ def fit(P, w, q, ground, lens, mask, expect, loose=LOOSE, rounds=8, hold=(), bat
     return tuple(np.concatenate(v) for v in zip(*out))
 
 
-LENS = {"GAS": (905.0, 640.5, 359.7, -.249), "COL": (905.0, 640.5, 359.7, -.249)}          # the Alpines'; all others:
+LENS = {("azerbaijan", "ALB"): (820.0, 640.5, 359.7, -.2), ("azerbaijan", "HAM"): (1050.0, 640.5, 359.7, -.083), ("azerbaijan", "LEC"): (1090.0, 640.5, 359.7, -.083),
+        "GAS": (905.0, 640.5, 359.7, -.249), "COL": (905.0, 640.5, 359.7, -.249)}          # the Alpines'; all others:
 USUAL = (1080.0, 640.5, 359.7, -.083)
+
+
+def lens_of(race, code):
+    """The lens of the backward camera of one car in one race; one car may carry another lens in another race."""
+    return LENS.get((race, code), LENS.get(code, USUAL))
+
 HIGH = 1.11                                       # m of the camera over the road
 
 
