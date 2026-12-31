@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from f1ghost import own_track, scene, street_export, street_map  # noqa: E402
+from f1ghost import own_track, scene, street_export, street_map, street_steady  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 COLUMNS = "t_s lap s_m dist_m lateral_offset_m basis sigma_m heading_rad speed_mps situation".split()
@@ -107,6 +107,23 @@ class Carried(unittest.TestCase):
         d[100:] = np.linspace(0, 9, 39)                       # a real change of line at speed
         w = street_export.farther(s, d, np.ones(139, bool))
         self.assertEqual(list(np.flatnonzero(w)), list(range(50, 58)))
+
+
+class Detour(unittest.TestCase):
+    def test_an_escape_road_does_not_move_the_places_before_and_after(self):
+        """PIA at Baku's first corner: 60 m into the escape road and back while the place along the road stood still."""
+        t = np.arange(0, 60, .1)
+        v = np.interp(t, [0, 20, 24, 34, 38, 60], [80, 80, 12, 12, 60, 60])
+        s = np.cumsum(np.where((t > 24) & (t < 34), 0, v)) * .1
+        seen = (t < 24) | (t > 33)
+        A = np.column_stack([t, s])[seen]
+        g = np.arange(0, 6000, 25.0)
+        free = street_steady.detours(A, (t, v), 0.0)
+        self.assertEqual(len(free), 1)
+        q, x = street_steady.path(A, (t, v), 0.0, (g, np.ones(len(g))), 6000.0, lambda m: np.interp(m, t, s), free=free)
+        self.assertLess(np.abs(np.interp(t, q, x) - s).max(), 4.0)
+        v2 = np.where((t > 24) & (t < 34), 12, v)
+        self.assertEqual(street_steady.detours(np.column_stack([t, np.cumsum(v2) * .1])[seen], (t, v2), 0.0), [])
 
 
 class Start(unittest.TestCase):

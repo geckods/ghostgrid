@@ -26,10 +26,10 @@
   "pairs": 115
  },
  "overlap": {
-  "side_by_side_s": 338.3,
-  "overlapping_s": 23.4,
-  "share": 0.0692,
-  "cases": 48,
+  "side_by_side_s": 338.6,
+  "overlapping_s": 22.9,
+  "share": 0.0676,
+  "cases": 47,
   "longest": [
    [
     0.0,
@@ -71,7 +71,7 @@
     4062.4,
     "LAW",
     "LIN",
-    0.94
+    1.11
    ],
    [
     4516.4,
@@ -179,13 +179,6 @@
     1.07
    ],
    [
-    4619.2,
-    4619.5,
-    "HAD",
-    "PIA",
-    1.86
-   ],
-   [
     4621.1,
     4621.4,
     "BEA",
@@ -205,6 +198,13 @@
     "BEA",
     "HUL",
     1.38
+   ],
+   [
+    4619.6,
+    4619.8,
+    "BEA",
+    "LIN",
+    0.72
    ]
   ]
  },
@@ -247,7 +247,7 @@
    "median_m": 0.25,
    "within_half_m": 0.822,
    "over_1_m": 0.056,
-   "bias_m": -0.003,
+   "bias_m": -0.004,
    "pairs": 8
   },
   "1200": {
@@ -316,7 +316,7 @@
   },
   "5200": {
    "checks": 105,
-   "median_m": 0.233,
+   "median_m": 0.232,
    "within_half_m": 0.838,
    "over_1_m": 0.019,
    "bias_m": 0.053,
@@ -340,7 +340,7 @@
    "checks": 1465,
    "median_m": 0.298,
    "within_half_m": 0.662,
-   "over_1_m": 0.177,
+   "over_1_m": 0.178,
    "bias_m": -0.004,
    "pairs": 83
   },
@@ -364,17 +364,17 @@
    "checks": 0
   },
   "stopped": {
-   "car_seconds": 7.8,
-   "measured": 0.385,
-   "inferred": 0.128,
-   "gap": 0.487,
+   "car_seconds": 20.9,
+   "measured": 0.225,
+   "inferred": 0.383,
+   "gap": 0.392,
    "checks": 0
   },
   "side_by_side": {
-   "car_seconds": 847.8,
-   "measured": 0.362,
-   "inferred": 0.179,
-   "gap": 0.459,
+   "car_seconds": 847.1,
+   "measured": 0.364,
+   "inferred": 0.178,
+   "gap": 0.458,
    "checks": 399,
    "median_m": 0.268,
    "within_half_m": 0.732,
@@ -383,7 +383,7 @@
    "pairs": 27
   },
   "close_behind": {
-   "car_seconds": 3625.5,
+   "car_seconds": 3622.6,
    "measured": 0.44,
    "inferred": 0.127,
    "gap": 0.433,
@@ -395,14 +395,14 @@
    "pairs": 43
   },
   "lone": {
-   "car_seconds": 39217.5,
+   "car_seconds": 39217.3,
    "measured": 0.429,
    "inferred": 0.276,
    "gap": 0.294,
    "checks": 0
   },
   "other_traffic": {
-   "car_seconds": 47445.8,
+   "car_seconds": 47436.5,
    "measured": 0.399,
    "inferred": 0.223,
    "gap": 0.378,

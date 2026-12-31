@@ -407,7 +407,7 @@ def build(circuit, own, edge, scene_folder, out, tree_from, log=print):
         for n, d in (("AC_START", 0.), ("AC_PIT", 3.)) + ((("AC_HOTLAP_START", 0.),) if k == 0 else ()):
             a = np.array([own.road.length - 30. - 8 * k])
             p, q = own(a, np.array([d]))[0], own(a + 1, np.array([d]))[0]
-            y = float(own.height(a)[0]) + .5
+            y = float(own.height(a)[0]) + (.5 if n != "AC_PIT" else -60)      # the game puts its mechanics beside the pit boxes: not onto the road
             f2 = (q - p) / np.linalg.norm(q - p)
             M = np.eye(4)
             M[0, :3], M[2, :3], M[3, :3] = (f2[1], 0, -f2[0]), (f2[0], 0, f2[1]), (p[0], y, p[1])

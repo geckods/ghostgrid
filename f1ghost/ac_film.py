@@ -112,7 +112,7 @@ def write_replay(path, scene, template, skins, sun=None, model="ks_ferrari_sf15t
         row[:, :12], row[:, 12:18] = full(body), half(_angles(R))
         ahead = np.gradient(F[:, 3], 1 / FPS)
         ahead = np.convolve(np.pad(ahead, 7, mode="edge"), np.ones(15) / 15, "valid")
-        steer = np.where(v > 3, np.clip(np.arctan(BASE * ahead / np.maximum(v, 3)), -.35, .35), 0)   # for show: what the bend driven asks for, not a measurement
+        steer = np.clip((v - 3) / 7, 0, 1) * np.clip(np.arctan(BASE * ahead / np.maximum(v, 3)), -.35, .35)   # for show: what the bend driven asks for, not a measurement; a creeping car says nothing
         for k in range(4):
             at = full(F[:, :3] + R.apply(np.tile(HUBS[k], (n, 1))))
             hub = R * Rotation.from_euler("Y", steer) if k < 2 else R

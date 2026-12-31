@@ -72,9 +72,26 @@ def scale(rows, length):
     return g, gaussian_filter1d(np.clip(m, .8, 1.25), 1.0, mode="wrap")
 
 
-def path(A, feed, late, line, length, rough, rounds=6, error=None, anchors=None, tails=None):
+def detours(A, feed, late, slow=25.0, least=25.0):
+    """[(from, to)]: slow stretches in which a car drove at least ``least`` m more than it got ahead: an escape road and back, a spin. The pictures of the 8 s before and the
+    12 s after say so, each among themselves at one. Ordinary corners cost up to 20 m (the inside line). There the distance driven says nothing about the place."""
+    T = np.arange(A[0, 0], A[-1, 0], 1 / RATE)
+    v = np.interp(T + late, *feed)
+    o = A[:, 1] - np.interp(A[:, 0], T, np.cumsum(v) / RATE)
+    e = np.flatnonzero(np.diff(np.r_[0, v < slow, 0].astype(int)))
+    out = []
+    for i, j in zip(e[::2], e[1::2] - 1):
+        b, f = o[(A[:, 0] > T[i] - 8) & (A[:, 0] <= T[i])], o[(A[:, 0] >= T[j]) & (A[:, 0] < T[j] + 12)]
+        if len(b) < 8 or len(f) < 8 or np.median(f) - np.median(b) > -least:
+            continue
+        if max(np.median(np.abs(q - np.median(q))) for q in (b, f)) < 6:
+            out.append((T[i], T[j]))
+    return out
+
+
+def path(A, feed, late, line, length, rough, rounds=6, error=None, anchors=None, tails=None, free=()):
     """(t, place) ten times a second from the first to the last picture. ``rough``: function of t, only used to look up the scale of the line.
-    ``anchors``: places of the feed, rows like A. ``tails``: rough places before the first and after the last picture, so that the path goes on there."""
+    ``free``: stretches of time in which the distance driven does not count (``detours``). ``anchors``: places of the feed, rows like A. ``tails``: rough places before the first and after the last picture, so that the path goes on there."""
     size = np.full(len(A), PICTURE) if error is None else np.interp(A[:, 1] % length, *error, period=length)
     if anchors is not None and len(anchors):
         k = (anchors[:, 0] > A[:, 0].min()) & (anchors[:, 0] < A[:, 0].max())
@@ -90,6 +107,9 @@ def path(A, feed, late, line, length, rough, rounds=6, error=None, anchors=None,
     known = np.interp(m + late, feed[0], np.r_[np.diff(feed[0]), 0]) < 1.5
     w = 1 / (ROLL ** 2 + (np.abs(a[1:] + a[:-1]) / 2 * LATE / RATE) ** 2)
     w = np.where(known, w, 1.0)                        # the feed is silent: 1 m a step
+    for a, b in free:
+        k = (m > a) & (m < b)
+        w[k], go[k] = 1.0, 0.0
     u = (A[:, 0] - t[0]) * RATE
     j = np.minimum(u.astype(int), n - 2)
     u = u - j
@@ -186,7 +206,7 @@ def _second(a):
     if slot is not None and A[0, 0] > lights:           # not seen on the grid: it stood in its slot
         w = np.arange(min(t[0], lights - 5), lights + .2, .1)
         tails = np.vstack([np.column_stack([w, np.full(len(w), slot)])] * 5 + [tails])
-    q, x = path(B, feed, late, line, length, lambda m: np.interp(m, t, s), error=error, anchors=anchors, tails=tails)
+    q, x = path(B, feed, late, line, length, lambda m: np.interp(m, t, s), error=error, anchors=anchors, tails=tails, free=detours(A, feed, late))
     return np.where((t >= q[0]) & (t <= q[-1]), np.interp(t, q, x), np.nan)
 
 
