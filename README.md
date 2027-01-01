@@ -136,6 +136,14 @@ The game moves nothing: a replay is a list of places. Against our tables the car
 This is an unofficial project. It is not associated in any way with the Formula 1 companies, the FIA, any team or driver, or Kunos Simulazioni.
 F1, FORMULA 1 and related marks are trade marks of Formula One Licensing B.V. No broadcast picture or video is in this repository.
 
+## Who wrote it
+
+Claude, Anthropic's models (Opus 5.6 for nearly all of it), wrote the code, ran the passes and wrote the logs in
+`docs/log/`, working as an agent under geckods' direction. `git log` records it as co-author on 155 of the 171
+commits. geckods set the questions and the targets, chose what to try and what to publish, and owns the result:
+the licence, the name, the release and every claim made here. What the agent tried, what it got wrong and what
+it threw away is in `docs/log/` beside what worked.
+
 ## Licence
 
 **The whole repository — code, tables and documentation — is [CC BY-NC-SA 4.0](LICENSE), with the credit line in
