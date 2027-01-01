@@ -10,51 +10,51 @@
    "PIA": 0.076,
    "HAD": 0.136,
    "ANT": 0.075,
-   "BOR": 0.15,
-   "GAS": 0.133,
+   "BOR": 0.148,
+   "GAS": 0.134,
    "LEC": 0.082,
    "HAM": 0.028,
-   "RUS": 0.104,
-   "LAW": 0.066,
+   "RUS": 0.103,
+   "LAW": 0.067,
    "LIN": 0.154,
    "HUL": 0.076,
    "BEA": 0.131,
-   "COL": 0.073,
+   "COL": 0.072,
    "OCO": 0.066,
    "ALB": 0.071,
-   "ALO": 0.055,
+   "ALO": 0.054,
    "STR": 0.122,
    "SAI": 0.086,
    "PER": 0.053,
-   "BOT": 0.185
+   "BOT": 0.184
   },
   "moved_median_m": 0.08,
-  "moved_95_m": 1.55,
+  "moved_95_m": 1.5,
   "places_of_the_feed": 30822,
   "picture_error_m": [
    0.15,
-   0.16,
-   1.01
+   0.15,
+   0.99
   ]
  },
  "distances_between_cars": {
-  "distances": 28801,
-  "scatter_m": 1.208,
-  "scatter_held_out_m": 0.918,
+  "distances": 28824,
+  "scatter_m": 1.206,
+  "scatter_held_out_m": 0.917,
   "moved_m": [
    0.41,
-   1.7
+   1.71
   ]
  },
  "seen_by_other_cars_s": {
   "NOR": 9.0,
-  "HAD": 44.7,
+  "HAD": 44.9,
   "ANT": 93.0,
-  "GAS": 271.0,
+  "GAS": 270.8,
   "LEC": 1.4,
-  "HAM": 15.6,
+  "HAM": 15.7,
   "HUL": 3.4,
-  "COL": 17.2,
+  "COL": 17.5,
   "OCO": 3.0,
   "ALB": 55.3,
   "SAI": 124.8,
@@ -104,7 +104,7 @@
    "samples": 87699,
    "camera_height_m": 1.033,
    "measured": 0.5566,
-   "inferred": 0.0387,
+   "inferred": 0.0388,
    "gap": 0.4046,
    "gap_reasons": {
     "no_picture_processed": 0.2679,
@@ -146,12 +146,12 @@
    "camera_height_m": 1.038,
    "measured": 0.4711,
    "inferred": 0.0714,
-   "gap": 0.4575,
+   "gap": 0.4576,
    "gap_reasons": {
     "no_picture_processed": 0.2685,
     "not_consistent": 0.0616,
     "not_recognised": 0.0042,
-    "other_picture": 0.1216,
+    "other_picture": 0.1217,
     "rear_camera": 0.0016
    }
   },
@@ -249,8 +249,8 @@
    "samples": 87776,
    "camera_height_m": 1.035,
    "measured": 0.6218,
-   "inferred": 0.0356,
-   "gap": 0.3426,
+   "inferred": 0.0357,
+   "gap": 0.3425,
    "gap_reasons": {
     "no_picture_processed": 0.2608,
     "not_consistent": 0.0395,

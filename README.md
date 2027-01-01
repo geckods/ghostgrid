@@ -33,9 +33,9 @@ in this repository. Every film, with the tables and the commit it was made from,
 
 | race (2026) | measured | inferred | gap | checks by other cars | median difference | within 0.5 m | score J |
 |---|---|---|---|---|---|---|---|
-| Austria | 91.2 % | 4.1 % | 4.7 % | 22,553 | 0.25 m | 73 % | 0.701 |
-| Monaco | 63.9 % | 4.4 % | 31.7 % | 13,864 | 0.21 m | 79 % | 0.710 |
-| Azerbaijan | 45.3 % | 24.1 % | 30.6 % | 4,329 | 0.28 m | 70 % | 0.483 |
+| Austria | 91.2 % | 4.1 % | 4.7 % | 22,560 | 0.25 m | 73 % | 0.702 |
+| Monaco | 63.9 % | 4.4 % | 31.7 % | 13,868 | 0.21 m | 79 % | 0.710 |
+| Azerbaijan | 45.3 % | 24.1 % | 30.6 % | 4,324 | 0.28 m | 70 % | 0.484 |
 
 The first three columns are shares of all samples. Monaco's include 39 minutes of red flag that were not processed; J leaves them out.
 A *difference* holds the errors of both sides: the place from the car's own camera, and the reading of that car in the picture of the one behind.

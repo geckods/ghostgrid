@@ -2,15 +2,15 @@
  "J": 0.71,
  "placed": 0.8942,
  "all": {
-  "checks": 13864,
-  "median_m": 0.21,
+  "checks": 13868,
+  "median_m": 0.209,
   "within_half_m": 0.794,
-  "over_1_m": 0.073,
-  "bias_m": -0.003,
+  "over_1_m": 0.074,
+  "bias_m": -0.002,
   "pairs": 134
  },
  "straight_ahead_6_to_22_m": {
-  "checks": 4181,
+  "checks": 4182,
   "median_m": 0.14,
   "within_half_m": 0.932,
   "over_1_m": 0.026,
@@ -18,17 +18,17 @@
   "pairs": 86
  },
  "turned_cars_corrected": {
-  "checks": 13864,
-  "median_m": 0.204,
-  "within_half_m": 0.817,
-  "over_1_m": 0.061,
-  "bias_m": 0.016,
+  "checks": 13868,
+  "median_m": 0.203,
+  "within_half_m": 0.818,
+  "over_1_m": 0.062,
+  "bias_m": 0.017,
   "pairs": 134
  },
  "overlap": {
-  "side_by_side_s": 466.7,
-  "overlapping_s": 38.7,
-  "share": 0.0829,
+  "side_by_side_s": 471.0,
+  "overlapping_s": 39.9,
+  "share": 0.0847,
   "cases": 48,
   "longest": [
    [
@@ -60,39 +60,39 @@
     1.64
    ],
    [
-    3917.7,
+    3917.6,
     3919.3,
     "ALB",
     "HUL",
-    0.9
+    0.91
    ],
    [
     9.5,
-    10.6,
+    10.7,
     "LAW",
     "SAI",
-    0.77
+    0.78
    ],
    [
     3192.0,
     3193.1,
     "HUL",
     "LIN",
-    0.99
+    1.0
    ],
    [
     3763.3,
     3764.4,
     "HUL",
     "LIN",
-    0.83
+    0.84
    ],
    [
     3287.6,
     3288.7,
     "NOR",
     "RUS",
-    1.37
+    1.36
    ],
    [
     8253.7,
@@ -106,7 +106,7 @@
     3110.6,
     "LIN",
     "SAI",
-    1.71
+    1.7
    ],
    [
     2786.9,
@@ -120,7 +120,7 @@
     3682.0,
     "HUL",
     "LIN",
-    0.97
+    1.01
    ],
    [
     43.6,
@@ -130,11 +130,25 @@
     1.81
    ],
    [
+    3923.5,
+    3924.3,
+    "ALB",
+    "HUL",
+    2.05
+   ],
+   [
+    5067.8,
+    5068.6,
+    "ANT",
+    "BOR",
+    1.23
+   ],
+   [
     2945.2,
     2946.0,
     "HUL",
     "LIN",
-    1.08
+    1.1
    ],
    [
     330.3,
@@ -155,14 +169,14 @@
     2207.4,
     "GAS",
     "NOR",
-    1.1
+    1.45
    ],
    [
     63.7,
     64.4,
     "LIN",
     "PER",
-    0.58
+    0.59
    ],
    [
     3784.8,
@@ -172,39 +186,25 @@
     0.79
    ],
    [
+    3069.0,
+    3069.7,
+    "LIN",
+    "SAI",
+    0.77
+   ],
+   [
     5015.9,
     5016.5,
     "ANT",
     "HAD",
-    1.33
+    1.35
    ],
    [
     3150.7,
     3151.3,
     "LIN",
     "SAI",
-    0.52
-   ],
-   [
-    8048.4,
-    8049.0,
-    "LIN",
-    "SAI",
-    0.76
-   ],
-   [
-    1940.6,
-    1941.2,
-    "HAD",
-    "RUS",
-    1.62
-   ],
-   [
-    3476.1,
-    3476.7,
-    "ANT",
-    "BOR",
-    2.05
+    0.53
    ]
   ]
  },
@@ -218,11 +218,11 @@
    "pairs": 17
   },
   "elsewhere": {
-   "checks": 13722,
-   "median_m": 0.209,
+   "checks": 13726,
+   "median_m": 0.208,
    "within_half_m": 0.796,
    "over_1_m": 0.073,
-   "bias_m": -0.004,
+   "bias_m": -0.002,
    "pairs": 133
   }
  },
@@ -232,20 +232,20 @@
    "median_m": 0.169,
    "within_half_m": 0.833,
    "over_1_m": 0.068,
-   "bias_m": 0.051,
+   "bias_m": 0.052,
    "pairs": 93
   },
   "200": {
    "checks": 892,
-   "median_m": 0.278,
-   "within_half_m": 0.756,
+   "median_m": 0.277,
+   "within_half_m": 0.754,
    "over_1_m": 0.062,
    "bias_m": -0.133,
    "pairs": 10
   },
   "700": {
    "checks": 446,
-   "median_m": 0.275,
+   "median_m": 0.278,
    "within_half_m": 0.753,
    "over_1_m": 0.101,
    "bias_m": -0.058,
@@ -253,26 +253,26 @@
   },
   "1200": {
    "checks": 209,
-   "median_m": 0.305,
-   "within_half_m": 0.703,
-   "over_1_m": 0.129,
-   "bias_m": -0.002,
+   "median_m": 0.299,
+   "within_half_m": 0.699,
+   "over_1_m": 0.124,
+   "bias_m": -0.005,
    "pairs": 5
   },
   "1700": {
    "checks": 177,
    "median_m": 0.291,
-   "within_half_m": 0.672,
+   "within_half_m": 0.678,
    "over_1_m": 0.079,
-   "bias_m": -0.015,
+   "bias_m": -0.016,
    "pairs": 2
   },
   "2200": {
-   "checks": 287,
-   "median_m": 0.221,
+   "checks": 288,
+   "median_m": 0.222,
    "within_half_m": 0.847,
-   "over_1_m": 0.045,
-   "bias_m": 0.036,
+   "over_1_m": 0.049,
+   "bias_m": 0.039,
    "pairs": 4
   },
   "2700": {
@@ -280,7 +280,7 @@
    "median_m": 0.13,
    "within_half_m": 0.898,
    "over_1_m": 0.028,
-   "bias_m": 0.026,
+   "bias_m": 0.025,
    "pairs": 4
   },
   "3100": {
@@ -293,9 +293,9 @@
   },
   "3200": {
    "checks": 278,
-   "median_m": 0.225,
-   "within_half_m": 0.737,
-   "over_1_m": 0.083,
+   "median_m": 0.224,
+   "within_half_m": 0.741,
+   "over_1_m": 0.079,
    "bias_m": 0.074,
    "pairs": 8
   },
@@ -304,23 +304,23 @@
    "median_m": 0.182,
    "within_half_m": 0.828,
    "over_1_m": 0.032,
-   "bias_m": -0.015,
+   "bias_m": -0.016,
    "pairs": 2
   },
   "4200": {
    "checks": 503,
-   "median_m": 0.246,
+   "median_m": 0.245,
    "within_half_m": 0.755,
    "over_1_m": 0.087,
-   "bias_m": -0.103,
+   "bias_m": -0.102,
    "pairs": 9
   },
   "4500": {
    "checks": 118,
-   "median_m": 0.193,
+   "median_m": 0.188,
    "within_half_m": 0.873,
    "over_1_m": 0.025,
-   "bias_m": 0.058,
+   "bias_m": 0.077,
    "pairs": 1
   },
   "5100": {
@@ -328,39 +328,39 @@
    "median_m": 0.331,
    "within_half_m": 0.66,
    "over_1_m": 0.138,
-   "bias_m": -0.027,
+   "bias_m": -0.028,
    "pairs": 6
   },
   "5200": {
    "checks": 301,
-   "median_m": 0.289,
+   "median_m": 0.287,
    "within_half_m": 0.658,
    "over_1_m": 0.143,
-   "bias_m": -0.008,
+   "bias_m": -0.009,
    "pairs": 9
   },
   "7800": {
    "checks": 751,
-   "median_m": 0.196,
+   "median_m": 0.197,
    "within_half_m": 0.83,
-   "over_1_m": 0.044,
-   "bias_m": -0.03,
+   "over_1_m": 0.045,
+   "bias_m": -0.029,
    "pairs": 13
   },
   "7900": {
    "checks": 528,
-   "median_m": 0.284,
+   "median_m": 0.285,
    "within_half_m": 0.733,
-   "over_1_m": 0.089,
+   "over_1_m": 0.091,
    "bias_m": -0.219,
    "pairs": 15
   },
   "8000": {
-   "checks": 1428,
-   "median_m": 0.252,
+   "checks": 1431,
+   "median_m": 0.25,
    "within_half_m": 0.744,
    "over_1_m": 0.091,
-   "bias_m": -0.121,
+   "bias_m": -0.117,
    "pairs": 37
   },
   "8300": {
@@ -386,11 +386,11 @@
    "measured": 0.905,
    "inferred": 0.034,
    "gap": 0.061,
-   "checks": 4411,
-   "median_m": 0.164,
+   "checks": 4412,
+   "median_m": 0.163,
    "within_half_m": 0.84,
    "over_1_m": 0.062,
-   "bias_m": 0.068,
+   "bias_m": 0.07,
    "pairs": 87
   },
   "restart": {
@@ -401,8 +401,8 @@
    "checks": 824,
    "median_m": 0.203,
    "within_half_m": 0.819,
-   "over_1_m": 0.053,
-   "bias_m": -0.035,
+   "over_1_m": 0.056,
+   "bias_m": -0.033,
    "pairs": 15
   },
   "safety_car": {
@@ -414,7 +414,7 @@
    "median_m": 0.321,
    "within_half_m": 0.662,
    "over_1_m": 0.137,
-   "bias_m": -0.027,
+   "bias_m": -0.028,
    "pairs": 10
   },
   "pit_lane": {
@@ -425,53 +425,53 @@
    "checks": 0
   },
   "stopped": {
-   "car_seconds": 488.5,
-   "measured": 0.914,
-   "inferred": 0.086,
+   "car_seconds": 489.0,
+   "measured": 0.913,
+   "inferred": 0.087,
    "gap": 0.0,
    "checks": 0
   },
   "side_by_side": {
-   "car_seconds": 820.3,
-   "measured": 0.726,
+   "car_seconds": 826.0,
+   "measured": 0.727,
    "inferred": 0.057,
-   "gap": 0.217,
-   "checks": 542,
-   "median_m": 0.262,
-   "within_half_m": 0.673,
-   "over_1_m": 0.17,
-   "bias_m": -0.051,
+   "gap": 0.216,
+   "checks": 544,
+   "median_m": 0.266,
+   "within_half_m": 0.669,
+   "over_1_m": 0.165,
+   "bias_m": -0.025,
    "pairs": 46
   },
   "close_behind": {
-   "car_seconds": 6900.8,
+   "car_seconds": 6886.5,
    "measured": 0.848,
    "inferred": 0.052,
    "gap": 0.1,
-   "checks": 2623,
+   "checks": 2621,
    "median_m": 0.195,
    "within_half_m": 0.797,
    "over_1_m": 0.058,
-   "bias_m": -0.073,
+   "bias_m": -0.07,
    "pairs": 72
   },
   "lone": {
-   "car_seconds": 47077.5,
+   "car_seconds": 47071.1,
    "measured": 0.855,
    "inferred": 0.054,
    "gap": 0.09,
    "checks": 0
   },
   "other_traffic": {
-   "car_seconds": 47512.9,
+   "car_seconds": 47527.4,
    "measured": 0.819,
    "inferred": 0.061,
    "gap": 0.12,
-   "checks": 4771,
+   "checks": 4774,
    "median_m": 0.246,
    "within_half_m": 0.778,
    "over_1_m": 0.076,
-   "bias_m": -0.052,
+   "bias_m": -0.053,
    "pairs": 69
   }
  },
