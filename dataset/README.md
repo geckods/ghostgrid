@@ -44,3 +44,26 @@ contradicts what comes before and after), `rear_camera`, `helmet_camera`. In Aus
 - Use `measured` rows alone for anything quantitative, and look at `sigma_m`.
 - Do not take contact between cars from these tables: side by side, two cars agree to about 0.3 m (median).
 - `austria_2026_race_lines` has slightly different names (`lateral_basis` for `basis`).
+
+## Versions
+
+A version is a git tag, and the release it points at records the numbers of the tables as they stand and
+what moved since the version before. `manifest.json` in each folder says where that folder came from:
+
+| field | meaning |
+|---|---|
+| `version` | the release the folder ships in, `0.1.0` here |
+| `commit` | the commit that last wrote this folder's tables |
+
+`scripts/dataset_state.py --stamp <version>` writes both before a release is committed, and
+`race_export.py` and `street_export.py` keep them when they write a manifest again. The same script prints
+the numbers and a checksum for each folder: sha256 of the folder's tables in name order, which
+`LC_ALL=C cat $(LC_ALL=C ls *.csv.xz) | sha256sum` gives in the folder itself.
+
+How the number moves: a correction that changes what a table says is a patch (`0.1.1`); a race or a session
+added is a minor (`0.2.0`); a change that makes two versions not comparable with each other — the reference
+line, the clock, the columns — is a major (`1.0.0`).
+
+| version | date | what changed |
+|---|---|---|
+| v0.1.0 | 2026-12-31 | first version: Austria, Monaco and Azerbaijan, 2026, whole race, ten samples a second |

@@ -511,7 +511,9 @@ def write(circuit, folder, out, stop=1e9, workers=8, steady=True, log=print):
         why, cnt = np.unique(r["reason"][r["reason"] != ""], return_counts=True)
         manifest[c] = dict(samples=m, camera_height_m=round(r["height"], 3), **{b: round(float(np.mean(r["basis"] == b)), 4) for b in ("measured", "inferred", "gap")},
                            gap_reasons={str(a): round(float(b / m), 4) for a, b in zip(why, cnt)})
-    (out / "manifest.json").write_text(json.dumps(dict(session=circuit.key, circuit=circuit.name, rate_hz=RATE, lap_m=L, along_the_road=done, distances_between_cars=spaced, seen_by_other_cars_s=other, reference="lateral_offset_m is left of the path of the map's main car", cars=manifest), indent=1))
+    old = out / "manifest.json"
+    keep = {k: v for k, v in (json.loads(old.read_text()).items() if old.exists() else []) if k in ("version", "commit")}  # written by scripts/dataset_state.py --stamp
+    (out / "manifest.json").write_text(json.dumps(dict(keep, session=circuit.key, circuit=circuit.name, rate_hz=RATE, lap_m=L, along_the_road=done, distances_between_cars=spaced, seen_by_other_cars_s=other, reference="lateral_offset_m is left of the path of the map's main car", cars=manifest), indent=1))
     np.savez(out / "walls.npz", s=g, left=wl, right=wr)
     log({b: round(float(np.mean(np.concatenate([v["basis"] for v in tabs.values()]) == b)), 4) for b in ("measured", "inferred", "gap")}, "walls known:", np.isfinite(wl).mean().round(2), np.isfinite(wr).mean().round(2), flush=True)
     return tabs

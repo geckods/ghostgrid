@@ -38,17 +38,20 @@ in this repository. Every film, with the tables and the commit it was made from,
 
 | race (2026) | measured | inferred | gap | checks by other cars | median difference | within 0.5 m | score J |
 |---|---|---|---|---|---|---|---|
-| Austria | 91.2 % | 4.1 % | 4.7 % | 22,560 | 0.25 m | 73 % | 0.702 |
+| Austria | 91.2 % | 4.0 % | 4.7 % | 22,560 | 0.25 m | 73 % | 0.702 |
 | Monaco | 63.9 % | 4.4 % | 31.7 % | 13,868 | 0.21 m | 79 % | 0.710 |
 | Azerbaijan | 45.3 % | 24.1 % | 30.6 % | 4,324 | 0.28 m | 70 % | 0.484 |
 
-The first three columns are shares of all samples. Monaco's include 39 minutes of red flag that were not processed; J leaves them out.
+The first three columns are shares of all samples, rounded to one decimal, so they may add up to 99.9 %. Monaco's include 39 minutes of red flag that were not processed; J leaves them out.
 A *difference* holds the errors of both sides: the place from the car's own camera, and the reading of that car in the picture of the one behind.
 **J** = share of car-time with a place × share of checks within 0.5 m. Azerbaijan is clearly the weakest of the three.
 
 ## The tables
 
 `dataset/<race>/<CAR>.csv.xz`, 10 samples a second. [dataset/README.md](dataset/README.md) explains every column.
+
+A version is a git tag, and the release it points at carries the numbers above and what moved since the last one;
+[dataset/README.md](dataset/README.md#versions) has the list, and [CITATION.cff](CITATION.cff) is how to cite a version.
 
 ```python
 import lzma, csv
@@ -115,7 +118,7 @@ The game moves nothing: a replay is a list of places. Against our tables the car
 
 | | |
 |---|---|
-| `dataset/` | the tables, with `manifest.json` (shares per car) and `score.json` (all checks) |
+| `dataset/` | the tables, with `manifest.json` (shares per car, the version and the commit) and `score.json` (all checks) |
 | `sessions/` | facts of each race: cars, spans, laps for the map, lenses |
 | `data/` | small measured inputs: readings by hand, white-line corrections, the list of filmed moments |
 | `ghostgrid/`, `scripts/` | the code, and the commands that run it |

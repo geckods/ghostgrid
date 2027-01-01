@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use these tables, cite the release you used as below."
+type: dataset
+title: "ghostgrid: where every car was across the road, measured from its onboard video"
+authors:
+  - name: "geckods"
+version: 0.1.0
+date-released: 2026-12-31
+license: CC-BY-NC-SA-4.0
+repository-code: "https://github.com/geckods/ghostgrid"
+keywords:
+  - formula 1
+  - lateral position
+  - onboard video
+  - computer vision
+abstract: >-
+  The sideways position of all 22 cars over a whole Formula 1 race, ten samples a second, measured from
+  the cars' own onboard videos: Austria, Monaco and Azerbaijan, 2026. Each sample carries the basis it
+  rests on, the method's own estimate of its error, and the gaps marked as gaps.

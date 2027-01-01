@@ -202,7 +202,9 @@ def write(key, tabs, folder="positions"):
                 laps[lap] = {b: round(float(np.mean(r["basis"][q] == b)), 3) for b in ("measured", "inferred", "gap")} | {"processed": round(float(np.mean(r["reason"][q] != "not_processed")), 3)}
         manifest[c] = dict(samples=len(r["t"]), sources={k: round(float(np.mean(r["source"] == k)), 4) for k in kinds}, **{b: round(float(np.mean(r["basis"] == b)), 4) for b in ("measured", "inferred", "gap")},
                            not_processed=round(float(np.mean(r["reason"] == "not_processed")), 4), median_sigma_m=round(float(np.nanmedian(r["sigma"])), 3) if np.isfinite(r["sigma"]).any() else None, laps=laps)
-    (out / "manifest.json").write_text(json.dumps(dict(session=key, rate_hz=RATE, bridge_s=BRIDGE, basis=dict(measured="placed picture within 0.13 s", inferred="between two placed pictures at most 1 s apart", gap="no value; see gap_reason", synthetic="never used in these files"), cars=manifest), indent=1))
+    old = out / "manifest.json"
+    keep = {k: v for k, v in (json.loads(old.read_text()).items() if old.exists() else []) if k in ("version", "commit")}  # written by scripts/dataset_state.py --stamp
+    (out / "manifest.json").write_text(json.dumps(dict(keep, session=key, rate_hz=RATE, bridge_s=BRIDGE, basis=dict(measured="placed picture within 0.13 s", inferred="between two placed pictures at most 1 s apart", gap="no value; see gap_reason", synthetic="never used in these files"), cars=manifest), indent=1))
     return manifest
 
 
