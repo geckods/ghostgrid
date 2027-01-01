@@ -10,7 +10,29 @@ replayed, for example as a film in Assetto Corsa.
 
 ## Films
 
-Two clips, drawn in Assetto Corsa from the tables in `dataset/`. The game moves nothing: each picture is one row of the replay,
+Two films drawn straight from the tables in `dataset/`, no game and no renderer between the numbers and the picture: every
+dot is a row, and each film labels what is measured, what is inferred and what is arranged.
+
+**Every lap of the race, started at the same moment.** 1,140 dots, one per lap of Austria 2026, leave the line together on
+the road drawn to scale; on the straights they stretch out, in the slow corners they bunch up, and when the quickest lap
+reaches the line time stops and they fall onto a chart of lap times. The crowd is the place across the road: it is what
+this dataset has and timing data has not — 49 s:
+
+https://github.com/user-attachments/assets/bc1c6e6d-d7da-43d8-b162-544f69a91694
+
+[![the quickest lap and where it sits against the rest](docs/figures/austria_2026_every_lap_at_once_chart.png)]
+(docs/figures/austria_2026_every_lap_at_once_chart.png)
+
+**Every pass of the race, seen from the car being passed.** The passed car is held still in the middle, drawn to scale, so
+what is left to look at is how far to the side the other car went by. All 156 passes of the race arrive from behind and
+part: the dark space in the middle was not drawn by anyone — 40 s:
+
+https://github.com/user-attachments/assets/80076d0a-6d7b-4227-9f28-a52655572c75
+
+[![the gap in the middle is not drawn](docs/figures/austria_2026_every_pass_the_gap.png)]
+(docs/figures/austria_2026_every_pass_the_gap.png)
+
+Two more clips, drawn in Assetto Corsa from the tables in `dataset/`. The game moves nothing: each picture is one row of the replay,
 and a car whose place is not known at that moment is drawn see-through rather than guessed.
 
 Verstappen dives past Hamilton at turn three, Hamilton comes back, Verstappen passes for good — Austria 2026, 42 s:
@@ -30,8 +52,9 @@ The same lap as F1 cut it: every opening lap of the 2026 season, Austria at 22:2
 
 [![Every Opening Lap Of The 2026 F1 Season](https://img.youtube.com/vi/ibQvoJZsPYo/maxresdefault.jpg)](https://youtu.be/ibQvoJZsPYo?t=1346)
 
-Both clips are 720p at 30 pictures a second, under 10 MB each so that GitHub can serve them as players; the rest of the films are not
-in this repository. Every film, with the tables and the commit it was made from, is in [docs/log/FILMS.md](docs/log/FILMS.md).
+All four clips are under 10 MB each so that GitHub can serve them as players; the two from the game are 720p at 30 pictures a
+second. The rest of the films are not in this repository: the ones from the game, with the tables and the commit each was made
+from, are in [docs/log/FILMS.md](docs/log/FILMS.md).
 
 ## Results
 
