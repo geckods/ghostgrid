@@ -40,15 +40,11 @@ this dataset has and timing data has not — 49 s:
 
 https://github.com/user-attachments/assets/bc1c6e6d-d7da-43d8-b162-544f69a91694
 
-[![the quickest lap and where it sits against the rest](docs/figures/austria_2026_every_lap_at_once_chart.png)](docs/figures/austria_2026_every_lap_at_once_chart.png)
-
 **Every pass of the race, seen from the car being passed.** The passed car is held still in the middle, drawn to scale, so
 what is left to look at is how far to the side the other car went by. All 156 passes of the race arrive from behind and
 part: the dark space in the middle was not drawn by anyone — 40 s:
 
 https://github.com/user-attachments/assets/80076d0a-6d7b-4227-9f28-a52655572c75
-
-[![the gap in the middle is not drawn](docs/figures/austria_2026_every_pass_the_gap.png)](docs/figures/austria_2026_every_pass_the_gap.png)
 
 All four clips are under 10 MB each so that GitHub can serve them as players; the two from the game are 720p at 30 pictures a
 second. The rest of the films are not in this repository: the ones from the game, with the tables and the commit each was made
