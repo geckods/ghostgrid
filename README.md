@@ -17,9 +17,10 @@ Verstappen dives past Hamilton at turn three, Hamilton comes back, Verstappen pa
 
 https://github.com/user-attachments/assets/e4209f62-d467-4c1e-b895-1e01b0a7fd3e
 
-The first lap of the same race from the circuit's own trackside cameras, cut the way a broadcast does — 91 s:
+The first lap of the same race, shot on the cameras of the official broadcast — 15 shots, our cuts landing on the same picture as
+the feed's, with each camera's place, direction and zoom solved from the broadcast's own pictures — 90 s:
 
-https://github.com/user-attachments/assets/e7a435a4-d590-4a06-94f7-ed23098ea203
+https://github.com/user-attachments/assets/0b47f969-0ab9-4b55-9295-3d1b98dd53f7
 
 The same lap as F1 cut it: every opening lap of the 2026 season, Austria at 22:26:
 
