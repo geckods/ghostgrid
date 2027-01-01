@@ -139,7 +139,8 @@ F1, FORMULA 1 and related marks are trade marks of Formula One Licensing B.V. No
 
 ## Licence
 
-**The whole repository — code, tables and documentation — is [CC BY-NC-SA 4.0](LICENSE):** attribution,
+**The whole repository — code, tables and documentation — is [CC BY-NC-SA 4.0](LICENSE), with the credit line in
+[NOTICE](NOTICE):** attribution,
 non-commercial, share-alike. Read it, run it, change it, publish what you make with it, as long as you credit
 it, do not sell it, and license your version the same way. That is already the licence the timing data
 carried, so one licence now covers everything here.
