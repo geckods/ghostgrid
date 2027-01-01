@@ -40,8 +40,7 @@ this dataset has and timing data has not — 49 s:
 
 https://github.com/user-attachments/assets/bc1c6e6d-d7da-43d8-b162-544f69a91694
 
-[![the quickest lap and where it sits against the rest](docs/figures/austria_2026_every_lap_at_once_chart.png)]
-(docs/figures/austria_2026_every_lap_at_once_chart.png)
+[![the quickest lap and where it sits against the rest](docs/figures/austria_2026_every_lap_at_once_chart.png)](docs/figures/austria_2026_every_lap_at_once_chart.png)
 
 **Every pass of the race, seen from the car being passed.** The passed car is held still in the middle, drawn to scale, so
 what is left to look at is how far to the side the other car went by. All 156 passes of the race arrive from behind and
@@ -49,8 +48,7 @@ part: the dark space in the middle was not drawn by anyone — 40 s:
 
 https://github.com/user-attachments/assets/80076d0a-6d7b-4227-9f28-a52655572c75
 
-[![the gap in the middle is not drawn](docs/figures/austria_2026_every_pass_the_gap.png)]
-(docs/figures/austria_2026_every_pass_the_gap.png)
+[![the gap in the middle is not drawn](docs/figures/austria_2026_every_pass_the_gap.png)](docs/figures/austria_2026_every_pass_the_gap.png)
 
 All four clips are under 10 MB each so that GitHub can serve them as players; the two from the game are 720p at 30 pictures a
 second. The rest of the films are not in this repository: the ones from the game, with the tables and the commit each was made
@@ -67,37 +65,6 @@ from, are in [docs/log/FILMS.md](docs/log/FILMS.md).
 The first three columns are shares of all samples, rounded to one decimal, so they may add up to 99.9 %. Monaco's include 39 minutes of red flag that were not processed; J leaves them out.
 A *difference* holds the errors of both sides: the place from the car's own camera, and the reading of that car in the picture of the one behind.
 **J** = share of car-time with a place × share of checks within 0.5 m. Azerbaijan is clearly the weakest of the three.
-
-## Pictures
-
-Lap 22 in motion - the Verstappen-Hamilton fight, 46 seconds, the field on the circuit above and their places
-across the road below: [austria_lap22_fight.mp4](https://github.com/user-attachments/assets/902fdac6-5f99-40bb-8ae7-b5847fe7f32f)
-(`scripts/lap_across_the_road.py --shape motion --lap 22 --t-from 1553 --t-to 1599 --line <sessions centerline.json>`).
-
-
-[![one corner, every lap: Austria 2026, turn 3](docs/figures/austria_2026_turn3_every_lap.png)]
-(docs/figures/austria_2026_turn3_every_lap.png)
-
-One corner - the turn whose apex is at 1,158 m, the one where Verstappen went by - through the whole race:
-1,312 car-laps in their drivers' colours, the bold line each driver's middle, and below it where every car
-was at the apex, lap by lap. `--shape corner --apex 1158` draws it.
-
-[![where the field drives, the Austrian Grand Prix 2026](docs/figures/austria_2026_where_the_field_drives.png)]
-(docs/figures/austria_2026_where_the_field_drives.png)
-
-Where the field drives: every car, every lap of Austria, 902,240 samples, counted in 4 m of road by 0.3 m across it.
-
-[![one lap on the circuit, lap 22 of Austria](docs/figures/austria_2026_lap22_on_the_circuit.png)]
-(docs/figures/austria_2026_lap22_on_the_circuit.png)
-
-One lap, one line per car, with the three places where Verstappen and Hamilton changed order.
-
-[![where every car was across the road, lap 22](docs/figures/austria_2026_lap22_across_the_road.png)]
-(docs/figures/austria_2026_lap22_across_the_road.png)
-
-The same lap with the road's two white lines behind it, so the sideways numbers can be read off an axis.
-`python3 scripts/lap_across_the_road.py --shape heat --line <sessions centreline.json>` and the same with
-`--shape circuit` or `--shape strip` draws all three from the tables.
 
 ## The tables
 
