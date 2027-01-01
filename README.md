@@ -15,7 +15,7 @@ and a car whose place is not known at that moment is drawn see-through rather th
 
 Verstappen dives past Hamilton at turn three, Hamilton comes back, Verstappen passes for good — Austria 2026, 42 s:
 
-https://github.com/user-attachments/assets/e4209f62-d467-4c1e-b895-1e01b0a7fd3e
+https://github.com/user-attachments/assets/168e2362-979f-4763-a6ca-6a4a7e17ee3c
 
 The same fight as F1 cut it: their highlights of this race, from 3:05 (lap 22) — the aerial shot at 3:20 is the one
 the comments single out:
