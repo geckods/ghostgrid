@@ -291,6 +291,138 @@ def heat(out, dataset, line_path, title=None, first="VER", second="HAM"):
     print("wrote", out, "| samples", len(S), "| cells", H.shape, "| max count", int(H.max()))
 
 
+
+def corner(out, dataset, apex, window=130.0, title=None):
+    """One corner through the whole race, twice over: every driver's lines through it, and how the field's
+    line at the apex moved from the first lap to the last.
+
+    Top: every lap of every car as a thin line in that car's colour, and over them each car's middle line,
+    named where it leaves the corner. Bottom: where each car was at the apex, lap by lap.
+    """
+    folder = DATASET / dataset
+    lo, hi = apex - window, apex + window
+    rows = {}
+    for f in sorted(folder.glob("*.csv.xz")):
+        code = f.name.split(".")[0]
+        if code == "start" or not code.isalpha():
+            continue
+        keep = [r for r in read(folder, code)
+                if r["basis"] == "measured" and (r.get("route") or "track") == "track"
+                and lo <= num(r, "s_m") <= hi and np.isfinite(num(r, "lateral_offset_m"))]
+        if keep:
+            rows[code] = keep
+
+    BG, INK2, GREY2, ROAD = "#0d1016", "#f4f4f0", "#7d8798", "#1b2330"
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(10.6, 8.8), dpi=170, gridspec_kw=dict(height_ratios=[2.6, 1]))
+    fig.patch.set_facecolor(BG)
+    for a in (ax, bx):
+        a.set_facecolor(BG)
+        a.tick_params(labelsize=10, colors=GREY2)
+        a.grid(axis="y", color="#1a212c", lw=0.7, zorder=0)
+        for side in ("top", "right"):
+            a.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            a.spines[side].set_color("#37414f")
+
+    s_edge, left, right = edges(rows)
+    if len(s_edge):
+        ax.fill_between(s_edge, right, left, color=ROAD, zorder=0, linewidth=0)
+        for y in (left, right):
+            ax.plot(s_edge, y, color="#cfd6e2", lw=1.0, alpha=0.75, zorder=1)
+
+    codes = sorted(rows)
+    palette = [plt.get_cmap("tab20")(i / 20) for i in range(20)] + [plt.get_cmap("tab20b")(0.05), plt.get_cmap("tab20b")(0.55)]
+    colour = {c: palette[i % len(palette)] for i, c in enumerate(codes)}
+
+    ends = []
+    grid = np.arange(lo, hi + 1, 10.0)
+    for code in codes:
+        by_lap = defaultdict(list)
+        for r in rows[code]:
+            by_lap[int(r["lap"])].append(r)
+        for lap, rr in by_lap.items():
+            s = np.array([num(r, "s_m") for r in rr])
+            o = np.array([num(r, "lateral_offset_m") for r in rr])
+            k = np.argsort(s)
+            ax.plot(s[k], o[k], lw=0.6, color=colour[code], alpha=0.16, zorder=2)
+        # the car's middle line through the corner, from 10 m bins
+        allr = rows[code]
+        s = np.array([num(r, "s_m") for r in allr])
+        o = np.array([num(r, "lateral_offset_m") for r in allr])
+        mid = np.array([np.median(o[(s >= g - 5) & (s < g + 5)]) if np.any((s >= g - 5) & (s < g + 5)) else np.nan for g in grid])
+        ok = np.isfinite(mid)
+        if ok.sum() > 3:
+            ax.plot(grid[ok], mid[ok], lw=2.3, color=colour[code], alpha=1.0, zorder=5)
+            ends.append([grid[ok][-1], mid[ok][-1], code])
+
+    # names where the lines leave, pushed apart so that none sits on another
+    ends.sort(key=lambda e: e[1])
+    if ends:
+        step = 1.05
+        ys = [e[1] for e in ends]
+        for i in range(1, len(ys)):
+            if ys[i] - ys[i - 1] < step:
+                ys[i] = ys[i - 1] + step
+        shift = np.mean([e[1] for e in ends]) - np.mean(ys)
+        for (x, _, code), y in zip(ends, ys):
+            ax.annotate(code, (x, y), xytext=(8, 0), textcoords="offset points", fontsize=8.6, va="center",
+                        color=colour[code], fontweight="bold", zorder=6, annotation_clip=False)
+
+    ax.axvline(apex, color="#cfd6e2", lw=0.8, ls=(0, (3, 4)), zorder=3)
+    ax.set_xlim(lo, hi)
+    # the panel is drawn to the width of the road; laps that ran right off it are counted, not hidden
+    if len(s_edge):
+        ylo, yhi = float(np.nanmin(right)) - 1.6, float(np.nanmax(left)) + 1.6
+        ax.set_ylim(ylo, yhi)
+        outside = sum(1 for code in codes for lap in {int(r["lap"]) for r in rows[code]}
+                      if max(num(r, "lateral_offset_m") for r in rows[code] if int(r["lap"]) == lap) > yhi
+                      or min(num(r, "lateral_offset_m") for r in rows[code] if int(r["lap"]) == lap) < ylo)
+    else:
+        outside = 0
+    ax.set_xlabel("metres around the lap", fontsize=11, color=INK2)
+    ax.set_ylabel("metres from the reference line\n(+ left, − right)", fontsize=11, color=INK2)
+
+    per_lap = defaultdict(list)
+    for code, rs in rows.items():
+        best = {}
+        for r in rs:
+            s = num(r, "s_m")
+            lap = int(r["lap"])
+            if lap not in best or abs(s - apex) < abs(num(best[lap], "s_m") - apex):
+                best[lap] = r
+        for lap, r in best.items():
+            per_lap[lap].append(num(r, "lateral_offset_m"))
+    lx = sorted(per_lap)
+    mid = np.array([np.median(per_lap[l]) for l in lx])
+    low = np.array([np.percentile(per_lap[l], 10) for l in lx])
+    high = np.array([np.percentile(per_lap[l], 90) for l in lx])
+    for l in lx:
+        bx.plot([l] * len(per_lap[l]), per_lap[l], ".", ms=2.6, color="#5b6675", alpha=0.55, zorder=2)
+    bx.fill_between(lx, low, high, color="#243040", zorder=1, linewidth=0)
+    bx.plot(lx, mid, color="#ff9e3d", lw=1.8, zorder=4)
+    bx.set_xlim(min(lx) - 1, max(lx) + 1)
+    bx.set_xlabel("lap", fontsize=11, color=INK2)
+    bx.set_ylabel("at the apex, m", fontsize=11, color=INK2)
+
+    n_lines = sum(len({int(r["lap"]) for r in rs}) for rs in rows.values())
+    fig.text(0.012, 0.978, title or "One corner, every lap: Austria 2026, the turn whose apex is at %s m" % "{:,}".format(int(apex)),
+             fontsize=15, fontweight="bold", color=INK2, va="top")
+    fig.text(0.012, 0.948,
+             "Each thin line is one car on one lap (%s of them, %d cars, laps %d to %d) in that car's colour; the bold line is that car's\n"
+             "middle line. The band behind is the road between its white lines. Below: where every car was at the apex, lap by lap -\n"
+             "the orange line is the field's median and the shaded band the middle 80 %% of it.\n"
+             "%d of those laps ran right off the top or bottom of the panel; the axis is the width of the road."
+             % ("{:,}".format(n_lines), len(codes), min(lx), max(lx), outside),
+             fontsize=9.3, color=GREY2, va="top", linespacing=1.45)
+    fig.text(0.012, 0.018,
+             "Measured rows only, pit lane left out. Method error 0.2-0.3 m. github.com/geckods/ghostgrid, CC BY-NC-SA 4.0",
+             fontsize=9, color="#5d6675")
+    fig.tight_layout(rect=(0.0, 0.04, 0.97, 0.875))
+    fig.savefig(out, facecolor=fig.get_facecolor())
+    print("wrote", out, "| lines", n_lines, "| cars", len(codes), "| laps", min(lx), "-", max(lx),
+          "| apex median %.2f m, drift %.2f m" % (float(np.median(mid)), float(mid[-5:].mean() - mid[:5].mean())))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", default="austria_2026_race_pointmap")
@@ -299,13 +431,17 @@ def main():
     ap.add_argument("--first", default="VER")
     ap.add_argument("--second", default="HAM")
     ap.add_argument("--title", default=None)
-    ap.add_argument("--shape", choices=("strip", "circuit", "heat"), default="strip")
+    ap.add_argument("--shape", choices=("strip", "circuit", "heat", "corner"), default="strip")
+    ap.add_argument("--apex", type=float, default=1158.0, help="metres round the lap of the corner's apex")
+    ap.add_argument("--window", type=float, default=130.0)
     ap.add_argument("--line", default=None, help="centerline.json of the session, for --shape circuit")
     a = ap.parse_args()
     if a.shape == "circuit":
         return circuit(a.out, a.dataset, a.lap, a.line, a.first, a.second, a.title)
     if a.shape == "heat":
         return heat(a.out, a.dataset, a.line, a.title, a.first, a.second)
+    if a.shape == "corner":
+        return corner(a.out, a.dataset, a.apex, a.window, a.title)
 
     folder = DATASET / a.dataset
     cars, pit = lap_rows(folder, a.lap)

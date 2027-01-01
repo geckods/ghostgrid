@@ -47,6 +47,13 @@ A *difference* holds the errors of both sides: the place from the car's own came
 
 ## Pictures
 
+[![one corner, every lap: Austria 2026, turn 3](docs/figures/austria_2026_turn3_every_lap.png)]
+(docs/figures/austria_2026_turn3_every_lap.png)
+
+One corner - the turn whose apex is at 1,158 m, the one where Verstappen went by - through the whole race:
+1,312 car-laps in their drivers' colours, the bold line each driver's middle, and below it where every car
+was at the apex, lap by lap. `--shape corner --apex 1158` draws it.
+
 [![where the field drives, the Austrian Grand Prix 2026](docs/figures/austria_2026_where_the_field_drives.png)]
 (docs/figures/austria_2026_where_the_field_drives.png)
 
