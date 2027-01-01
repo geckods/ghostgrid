@@ -17,6 +17,11 @@ Verstappen dives past Hamilton at turn three, Hamilton comes back, Verstappen pa
 
 https://github.com/user-attachments/assets/e4209f62-d467-4c1e-b895-1e01b0a7fd3e
 
+The same fight as F1 cut it: their highlights of this race, from 3:05 (lap 22) — the aerial shot at 3:20 is the one
+the comments single out:
+
+[![Race Highlights | 2026 Austrian Grand Prix](https://img.youtube.com/vi/usP9O0zFVaA/maxresdefault.jpg)](https://youtu.be/usP9O0zFVaA?t=185)
+
 The first lap of the same race, shot on the cameras of the official broadcast — 15 shots, our cuts landing on the same picture as
 the feed's, with each camera's place, direction and zoom solved from the broadcast's own pictures — 90 s:
 
