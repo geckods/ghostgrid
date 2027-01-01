@@ -423,6 +423,193 @@ def corner(out, dataset, apex, window=130.0, title=None):
           "| apex median %.2f m, drift %.2f m" % (float(np.median(mid)), float(mid[-5:].mean() - mid[:5].mean())))
 
 
+
+def motion(out, dataset, line_path, lap, first, second, fps=20, trail_s=1.6, t_from=None, t_to=None, dpi=110, title=None):
+    """One lap in motion: the field on the circuit above, and their places across the road below.
+
+    Reads the same tables: for every car, `t_s`, `s_m` and `lateral_offset_m`, drawn at ten samples a second
+    and played at `fps` pictures a second, so the pictures between samples are straight lines between them.
+    """
+    import json
+    from matplotlib.animation import FFMpegWriter
+
+    xy = np.array(json.loads(Path(line_path).read_text())["xy"], float)
+    seg = np.roll(xy, -1, axis=0) - xy
+    seg_len = np.hypot(*seg.T)
+    arc = np.r_[0, np.cumsum(seg_len)]
+    lap_m = float(arc[-1])
+    tangent = np.vstack([seg[:, 0] / seg_len, seg[:, 1] / seg_len]).T
+    normal = np.c_[-tangent[:, 1], tangent[:, 0]]
+
+    def at(s, off=0.0):
+        s = np.mod(np.asarray(s, float), lap_m)
+        return np.c_[np.interp(s, arc[:-1], xy[:, 0]) + np.interp(s, arc[:-1], normal[:, 0]) * off,
+                     np.interp(s, arc[:-1], xy[:, 1]) + np.interp(s, arc[:-1], normal[:, 1]) * off]
+
+    folder = DATASET / dataset
+    cars, pit = lap_rows(folder, lap)
+    s_edge, left, right = edges(cars)
+
+    track = {}
+    for code, rows in cars.items():
+        rows = sorted(rows, key=lambda r: num(r, "t_s"))
+        tt = np.array([num(r, "t_s") for r in rows])
+        ss = np.array([num(r, "s_m") for r in rows])
+        oo = np.array([num(r, "lateral_offset_m") for r in rows])
+        ok = np.isfinite(tt) & np.isfinite(ss) & np.isfinite(oo)
+        if ok.sum() > 5:
+            track[code] = (tt[ok], ss[ok], oo[ok])
+
+    t0 = t_from if t_from is not None else min(v[0][0] for v in track.values())
+    t1 = t_to if t_to is not None else max(v[0][-1] for v in track.values())
+    n = int(round((t1 - t0) * fps))
+
+    BG, INK2, GREY2, ROAD = "#0d1016", "#f4f4f0", "#7d8798", "#1b2330"
+    HOT = {first: "#58a6ff", second: "#ff7a3d"}
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=(9.6, 9.2), dpi=dpi, gridspec_kw=dict(height_ratios=[1.55, 1]))
+    fig.patch.set_facecolor(BG)
+    for a in (ax, bx):
+        a.set_facecolor(BG)
+        a.tick_params(labelsize=9, colors=GREY2)
+        for side in ("top", "right"):
+            a.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            a.spines[side].set_color("#37414f")
+
+    ax.set_aspect("equal")
+    ax.axis("off")
+    if len(s_edge):
+        e, f = at(s_edge, left), at(s_edge, right)
+        ax.fill(np.r_[e[:, 0], f[::-1, 0]], np.r_[e[:, 1], f[::-1, 1]], color=ROAD, zorder=0, linewidth=0)
+        for g in (e, f):
+            ax.plot(g[:, 0], g[:, 1], color="#cfd6e2", lw=0.9, alpha=0.7, zorder=1)
+    # the start and finish line, so the circuit can be read
+    if len(s_edge):
+        g = at(np.array([0.0, 0.0]), np.array([float(np.nanmax(left)), float(np.nanmin(right))]))
+        ax.plot(g[:, 0], g[:, 1], color="#f4f4f0", lw=1.4, alpha=0.85, zorder=4)
+    pad = 90.0
+    ax.set_xlim(xy[:, 0].min() - pad, xy[:, 0].max() + pad)
+    ax.set_ylim(xy[:, 1].min() - pad, xy[:, 1].max() + pad)
+
+    if len(s_edge):
+        bx.fill_between(s_edge, right, left, color=ROAD, zorder=0, linewidth=0)
+        for y in (left, right):
+            bx.plot(s_edge, y, color="#cfd6e2", lw=0.9, alpha=0.7, zorder=1)
+    bx.set_xlim(0, lap_m)
+    bx.set_ylim(float(np.nanmin(right)) - 1.6, float(np.nanmax(left)) + 1.6)
+    bx.set_xlabel("metres around the lap", fontsize=10.5, color=INK2)
+    bx.set_ylabel("metres from the\nreference line", fontsize=10.5, color=INK2)
+    bx.grid(axis="y", color="#1a212c", lw=0.7, zorder=0)
+
+    # a close view of the two cars, since at the scale of the whole circuit a metre is a third of a pixel
+    ins = ax.inset_axes([0.665, 0.585, 0.315, 0.375])
+    ins.set_facecolor(BG)
+    ins.set_xticks([])
+    ins.set_yticks([])
+    ins.set_aspect("equal")
+    for sp in ins.spines.values():
+        sp.set_color("#37414f")
+    if len(s_edge):
+        e, f = at(s_edge, left), at(s_edge, right)
+        ins.fill(np.r_[e[:, 0], f[::-1, 0]], np.r_[e[:, 1], f[::-1, 1]], color=ROAD, zorder=0, linewidth=0)
+        for g in (e, f):
+            ins.plot(g[:, 0], g[:, 1], color="#cfd6e2", lw=0.9, alpha=0.7, zorder=1)
+    ins.text(0.03, 0.95, "close on the two cars", transform=ins.transAxes, fontsize=9, color=GREY2, va="top")
+
+    trails = {}
+    dots = {}
+    inner = {}
+    names = {}
+    key = []
+    for code in track:
+        hot = code in HOT
+        colour = HOT.get(code, "#5f6b7d")
+        (lt,) = ax.plot([], [], lw=1.9 if hot else 0.9, color=colour, alpha=0.95 if hot else 0.5,
+                        zorder=6 if hot else 3, solid_capstyle="round")
+        (dt,) = ax.plot([], [], marker="o", ms=9.5 if hot else 5.2, color=colour, mec=BG,
+                        mew=1.2 if hot else 0.6, zorder=7 if hot else 4)
+        (lb,) = bx.plot([], [], lw=1.9 if hot else 0.9, color=colour, alpha=0.95 if hot else 0.5,
+                        zorder=6 if hot else 3)
+        (db,) = bx.plot([], [], marker="o", ms=9.5 if hot else 5.2, color=colour, mec=BG,
+                        mew=1.2 if hot else 0.6, zorder=7 if hot else 4)
+        trails[code] = (lt, lb)
+        dots[code] = (dt, db)
+        if hot:
+            (it,) = ins.plot([], [], lw=2.0, color=colour, alpha=0.95, zorder=5, solid_capstyle="round")
+            (idot,) = ins.plot([], [], marker="o", ms=9.0, color=colour, mec=BG, mew=1.2, zorder=7)
+            inner[code] = (it, idot)
+        if hot:  # named in the key at the top, not beside a dot that another dot is sitting on
+            key.append((code, colour))
+
+    fig.text(0.012, 0.982, title or ("Lap %d of the Austrian Grand Prix 2026, in motion" % lap),
+             fontsize=13.5, fontweight="bold", color=INK2, va="top")
+    for i, (code, colour) in enumerate(key):
+        fig.text(0.012 + i * 0.075, 0.943, code, fontsize=11.5, fontweight="bold", color=colour, va="top")
+    fig.text(0.012, 0.912,
+             "Above: the field on the circuit. Below: the same moment, each car's place across the road against metres round the lap.\n"
+             "Ten samples a second, from each car's own onboard video, nothing smoothed; method error 0.2-0.3 m.",
+             fontsize=9.2, color=GREY2, va="top", linespacing=1.45)
+    gap = fig.text(0.985, 0.943, "", fontsize=10.5, color=INK2, ha="right", va="top", fontweight="bold")
+
+    # ffmpeg writes to a pipe here, so no faststart while writing (it needs to seek); the picture is padded to
+    # even width and height, which h264 with 4:2:0 wants. faststart is applied after, on the finished file.
+    writer = FFMpegWriter(fps=fps, codec="libx264", bitrate=-1,
+                          extra_args=["-crf", "24", "-preset", "slow", "-pix_fmt", "yuv420p",
+                                      "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"])
+    with writer.saving(fig, out, dpi):
+        for i in range(n):
+            t = t0 + i / fps
+            lo_t = t - trail_s
+            for code, (tt, ss, oo) in track.items():
+                m = (tt <= t) & (tt >= lo_t)
+                if not m.any():
+                    for o in (*trails[code], *dots[code]):
+                        o.set_data([], [])
+                    continue
+                if tt[0] > t or tt[-1] < t:
+                    for o in (*trails[code], *dots[code]):
+                        o.set_data([], [])
+                    continue
+                s_now = float(np.interp(t, tt, ss))
+                o_now = float(np.interp(t, tt, oo))
+                p_ = at(ss[m], oo[m])
+                q_ = at(np.array([s_now]), np.array([o_now]))[0]
+                trails[code][0].set_data(np.r_[p_[:, 0], q_[0]], np.r_[p_[:, 1], q_[1]])
+                dots[code][0].set_data([q_[0]], [q_[1]])
+                trails[code][1].set_data(np.r_[ss[m], s_now], np.r_[oo[m], o_now])
+                dots[code][1].set_data([s_now], [o_now])
+                if code in inner:
+                    inner[code][0].set_data(np.r_[p_[:, 0], q_[0]], np.r_[p_[:, 1], q_[1]])
+                    inner[code][1].set_data([q_[0]], [q_[1]])
+
+            if first in track:
+                ta_, sa_, oa_ = track[first]
+                if ta_[0] <= t <= ta_[-1]:
+                    c = at(np.array([float(np.interp(t, ta_, sa_))]),
+                           np.array([float(np.interp(t, ta_, oa_))]))[0]
+                    ins.set_xlim(c[0] - 50, c[0] + 50)
+                    ins.set_ylim(c[1] - 40, c[1] + 40)
+            stamp = "%.1f s into lap %d" % (t - t0, lap)
+            gap.set_text(stamp)
+            if first in track and second in track:
+                ta, sa, oa = track[first]
+                tb, sb, ob = track[second]
+                if ta[0] <= t <= ta[-1] and tb[0] <= t <= tb[-1]:
+                    da = float(np.interp(t, ta, sa))
+                    db_ = float(np.interp(t, tb, sb))
+                    oa_ = float(np.interp(t, ta, oa))
+                    ob_ = float(np.interp(t, tb, ob))
+                    gap.set_text("%s   |   %s %s by %.1f m, %.1f m apart across the road"
+                                 % (stamp, first if da > db_ else second, "ahead", abs(da - db_), abs(oa_ - ob_)))
+            writer.grab_frame()
+    import subprocess
+    tmp = str(out) + ".tmp.mp4"
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(out), "-c", "copy",
+                    "-movflags", "+faststart", tmp], check=True)
+    Path(tmp).replace(out)
+    print("wrote", out, "| frames", n, "| cars", len(track), "| %.1f s" % (t1 - t0))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", default="austria_2026_race_pointmap")
@@ -431,7 +618,10 @@ def main():
     ap.add_argument("--first", default="VER")
     ap.add_argument("--second", default="HAM")
     ap.add_argument("--title", default=None)
-    ap.add_argument("--shape", choices=("strip", "circuit", "heat", "corner"), default="strip")
+    ap.add_argument("--shape", choices=("strip", "circuit", "heat", "corner", "motion"), default="strip")
+    ap.add_argument("--fps", type=int, default=20)
+    ap.add_argument("--t-from", type=float, default=None)
+    ap.add_argument("--t-to", type=float, default=None)
     ap.add_argument("--apex", type=float, default=1158.0, help="metres round the lap of the corner's apex")
     ap.add_argument("--window", type=float, default=130.0)
     ap.add_argument("--line", default=None, help="centerline.json of the session, for --shape circuit")
@@ -442,6 +632,9 @@ def main():
         return heat(a.out, a.dataset, a.line, a.title, a.first, a.second)
     if a.shape == "corner":
         return corner(a.out, a.dataset, a.apex, a.window, a.title)
+    if a.shape == "motion":
+        return motion(a.out, a.dataset, a.line, a.lap, a.first, a.second, fps=a.fps,
+                      t_from=a.t_from, t_to=a.t_to, title=a.title)
 
     folder = DATASET / a.dataset
     cars, pit = lap_rows(folder, a.lap)

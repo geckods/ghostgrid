@@ -47,6 +47,11 @@ A *difference* holds the errors of both sides: the place from the car's own came
 
 ## Pictures
 
+Lap 22 in motion - the Verstappen-Hamilton fight, 46 seconds, the field on the circuit above and their places
+across the road below: [austria_lap22_fight.mp4](https://github.com/user-attachments/assets/902fdac6-5f99-40bb-8ae7-b5847fe7f32f)
+(`scripts/lap_across_the_road.py --shape motion --lap 22 --t-from 1553 --t-to 1599 --line <sessions centerline.json>`).
+
+
 [![one corner, every lap: Austria 2026, turn 3](docs/figures/austria_2026_turn3_every_lap.png)]
 (docs/figures/austria_2026_turn3_every_lap.png)
 
