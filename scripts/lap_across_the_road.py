@@ -119,6 +119,178 @@ def order_changes(a_rows, b_rows):
     return out
 
 
+
+def circuit(out, dataset, lap, line_path, first, second, title=None):
+    """The same lap drawn on the circuit's own shape, if the reference line's xy is at hand.
+
+    The line is the one the tables' `s_m` runs along (`out/<session>/centerline.json` of the data pack), so
+    `lateral_offset_m` is a straight sideways step from it. Dark ground, because this version is for looking at.
+    """
+    import json
+
+    xy = np.array(json.loads(Path(line_path).read_text())["xy"], float)
+    seg = np.roll(xy, -1, axis=0) - xy
+    seg_len = np.hypot(*seg.T)
+    arc = np.r_[0, np.cumsum(seg_len)]
+    lap_m = float(arc[-1])
+    tangent = np.vstack([seg[:, 0] / seg_len, seg[:, 1] / seg_len]).T
+    normal = np.c_[-tangent[:, 1], tangent[:, 0]]  # to the left of travel
+
+    def at(s, off=0.0):
+        s = np.mod(np.asarray(s, float), lap_m)
+        x = np.interp(s, arc[:-1], xy[:, 0])
+        y = np.interp(s, arc[:-1], xy[:, 1])
+        nx = np.interp(s, arc[:-1], normal[:, 0])
+        ny = np.interp(s, arc[:-1], normal[:, 1])
+        return np.c_[x + nx * off, y + ny * off]
+
+    folder = DATASET / dataset
+    cars, pit = lap_rows(folder, lap)
+    s_edge, left, right = edges(cars)
+
+    BG, ROAD, EDGE, INK2, GREY2 = "#11151c", "#242c38", "#3d4a5c", "#f2f2ee", "#7d8798"
+    HOT = {first: "#4da3ff", second: "#ff6b35"}
+
+    fig, ax = plt.subplots(figsize=(9.4, 9.4), dpi=170)
+    fig.patch.set_facecolor(BG)
+    ax.set_facecolor(BG)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+    if len(s_edge):
+        e = at(s_edge, left)
+        f = at(s_edge, right)
+        ax.fill(np.r_[e[:, 0], f[::-1, 0]], np.r_[e[:, 1], f[::-1, 1]], color=ROAD, zorder=0, linewidth=0)
+        for g in (e, f):
+            ax.plot(g[:, 0], g[:, 1], color=EDGE, lw=1.1, zorder=1)
+
+    for code, rows in sorted(cars.items()):
+        s = np.array([num(r, "s_m") for r in rows])
+        o = np.array([num(r, "lateral_offset_m") for r in rows])
+        m = np.array([r["basis"] == "measured" for r in rows]) & np.isfinite(o)
+        if not m.any():
+            continue
+        p_ = at(s[m], o[m])
+        hot = code in HOT
+        ax.plot(p_[:, 0], p_[:, 1], lw=2.4 if hot else 0.8, color=HOT.get(code, GREY2),
+                alpha=1.0 if hot else 0.5, zorder=5 if hot else 2, solid_capstyle="round")
+
+    changes = order_changes(cars[first], cars[second]) if first in cars and second in cars else []
+    for t_, s_, who in changes:
+        q = at(np.array([s_]), np.array([0.0]))[0]
+        name = first if who == "a" else second
+        ax.plot([q[0]], [q[1]], marker="o", ms=9, color=HOT.get(name, INK2), mec=BG, mew=1.6, zorder=8)
+        ax.annotate(name, q, xytext=(9, 6), textcoords="offset points", fontsize=11, fontweight="bold",
+                    color=HOT.get(name, INK2), zorder=9)
+
+    ax.autoscale_view()
+    fig.text(0.015, 0.972, title or "One lap of the Austrian Grand Prix 2026, every car's line, on the circuit",
+             fontsize=15.5, fontweight="bold", color=INK2, va="top")
+    fig.text(0.015, 0.936,
+             "Each line is one car's sideways place, measured from its own onboard video, ten times a second.\n"
+             "The dots are where %s and %s changed order; the band is the road between its white lines." % (first, second),
+             fontsize=9.6, color=GREY2, va="top", linespacing=1.45)
+    fig.text(0.015, 0.028,
+             "Lap %d, %d cars. Pit lane rows left out. Method error 0.2-0.3 m. "
+             "github.com/geckods/ghostgrid, CC BY-NC-SA 4.0" % (lap, len(cars)), fontsize=9, color="#5d6675")
+    fig.tight_layout(rect=(0.0, 0.05, 1.0, 0.9))
+    fig.savefig(out, facecolor=fig.get_facecolor())
+    print("wrote", out, "| circuit length %.0f m" % lap_m, "| cars", len(cars), "| order changes", len(changes))
+
+
+
+def heat(out, dataset, line_path, title=None, first="VER", second="HAM"):
+    """The whole race as one picture: how often a car was at each place across the road, every car and lap.
+
+    Where the field drives, the road glows; where only the outside of a corner goes, it stays dark. Nothing is
+    interpolated between samples: each cell counts the samples that fall in it.
+    """
+    import json
+
+    xy = np.array(json.loads(Path(line_path).read_text())["xy"], float)
+    seg = np.roll(xy, -1, axis=0) - xy
+    seg_len = np.hypot(*seg.T)
+    arc = np.r_[0, np.cumsum(seg_len)]
+    lap_m = float(arc[-1])
+    tangent = np.vstack([seg[:, 0] / seg_len, seg[:, 1] / seg_len]).T
+    normal = np.c_[-tangent[:, 1], tangent[:, 0]]
+
+    def _x(s, off=0.0):
+        s = np.mod(np.asarray(s, float), lap_m)
+        return np.interp(s, arc[:-1], xy[:, 0]) + np.interp(s, arc[:-1], normal[:, 0]) * off
+
+    def _y(s, off=0.0):
+        s = np.mod(np.asarray(s, float), lap_m)
+        return np.interp(s, arc[:-1], xy[:, 1]) + np.interp(s, arc[:-1], normal[:, 1]) * off
+
+    def at(s, off=0.0):
+        return np.c_[_x(s, off), _y(s, off)]
+
+    folder = DATASET / dataset
+    S, L = [], []
+    for f in sorted(folder.glob("*.csv.xz")):
+        code = f.name.split(".")[0]
+        if code == "start" or not code.isalpha():
+            continue
+        for r in read(folder, code):
+            if r["basis"] != "measured":
+                continue
+            if (r.get("route") or "track") != "track":
+                continue
+            o = num(r, "lateral_offset_m")
+            if np.isfinite(o):
+                S.append(num(r, "s_m"))
+                L.append(o)
+    S, L = np.array(S), np.array(L)
+
+    ds, dl = 4.0, 0.3
+    sb = np.arange(0, lap_m + ds, ds)
+    lb = np.arange(L.min() - dl, L.max() + dl, dl)
+    H, _, _ = np.histogram2d(S, L, bins=(sb, lb))
+    sc, lc = 0.5 * (sb[:-1] + sb[1:]), 0.5 * (lb[:-1] + lb[1:])
+    SS, LL = np.meshgrid(sc, lc, indexing="ij")
+    X, Y = _x(SS, LL), _y(SS, LL)
+
+    BG, INK2, GREY2 = "#0d1016", "#f4f4f0", "#7d8798"
+    fig, ax = plt.subplots(figsize=(9.6, 9.6), dpi=170)
+    fig.patch.set_facecolor(BG)
+    ax.set_facecolor(BG)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+    nz = H[H > 0]
+    top = float(np.percentile(nz, 99.0)) if len(nz) else 1.0
+    s_edge, left, right = edges(lap_rows(folder, 22)[0])
+    if len(s_edge):
+        e, f = at(s_edge, left), at(s_edge, right)
+        ax.fill(np.r_[e[:, 0], f[::-1, 0]], np.r_[e[:, 1], f[::-1, 1]], color="#1b2330", zorder=0, linewidth=0)
+    mesh = ax.pcolormesh(X, Y, H, cmap="magma", norm=matplotlib.colors.PowerNorm(0.32, vmin=1.0, vmax=top),
+                         shading="nearest", linewidth=0, rasterized=True, zorder=2)
+    cb = fig.colorbar(mesh, ax=ax, fraction=0.021, pad=0.01, extend="both")
+    cb.set_label("samples at that place, in 4 m of road and 0.3 m across it", fontsize=8.5, color=GREY2)
+    cb.ax.tick_params(labelsize=8, colors=GREY2)
+    cb.outline.set_visible(False)
+
+    if len(s_edge):
+        for y in (left, right):
+            g = at(s_edge, y)
+            ax.plot(g[:, 0], g[:, 1], color="#cfd6e2", lw=0.8, alpha=0.55, zorder=4)
+
+    ax.autoscale_view()
+    fig.text(0.015, 0.972, title or "Where the field drives: the Austrian Grand Prix 2026, every car, every lap",
+             fontsize=15.5, fontweight="bold", color=INK2, va="top")
+    fig.text(0.015, 0.938,
+             "%s samples, ten a second, from each car's own onboard video: how often a car was at each place across the road.\n"
+             "The pale lines are the road's two white lines." % "{:,}".format(len(S)),
+             fontsize=9.6, color=GREY2, va="top", linespacing=1.45)
+    fig.text(0.015, 0.028,
+             "Measured rows only, pit lane left out. Method error 0.2-0.3 m. github.com/geckods/ghostgrid, CC BY-NC-SA 4.0",
+             fontsize=9, color="#5d6675")
+    fig.tight_layout(rect=(0.0, 0.05, 1.0, 0.9))
+    fig.savefig(out, facecolor=fig.get_facecolor())
+    print("wrote", out, "| samples", len(S), "| cells", H.shape, "| max count", int(H.max()))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", default="austria_2026_race_pointmap")
@@ -127,7 +299,13 @@ def main():
     ap.add_argument("--first", default="VER")
     ap.add_argument("--second", default="HAM")
     ap.add_argument("--title", default=None)
+    ap.add_argument("--shape", choices=("strip", "circuit", "heat"), default="strip")
+    ap.add_argument("--line", default=None, help="centerline.json of the session, for --shape circuit")
     a = ap.parse_args()
+    if a.shape == "circuit":
+        return circuit(a.out, a.dataset, a.lap, a.line, a.first, a.second, a.title)
+    if a.shape == "heat":
+        return heat(a.out, a.dataset, a.line, a.title, a.first, a.second)
 
     folder = DATASET / a.dataset
     cars, pit = lap_rows(folder, a.lap)

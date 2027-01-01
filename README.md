@@ -45,11 +45,24 @@ The first three columns are shares of all samples, rounded to one decimal, so th
 A *difference* holds the errors of both sides: the place from the car's own camera, and the reading of that car in the picture of the one behind.
 **J** = share of car-time with a place × share of checks within 0.5 m. Azerbaijan is clearly the weakest of the three.
 
-## One lap, across the road
+## Pictures
 
-[![where every car was across the road, lap 22 of Austria](docs/figures/austria_2026_lap22_across_the_road.png)](docs/figures/austria_2026_lap22_across_the_road.png)
+[![where the field drives, the Austrian Grand Prix 2026](docs/figures/austria_2026_where_the_field_drives.png)]
+(docs/figures/austria_2026_where_the_field_drives.png)
 
-Lap 22 of Austria, every car, one line each, against the road's two white lines. `python3 scripts/lap_across_the_road.py --lap 22 --out lap.png` draws it from the tables.
+Where the field drives: every car, every lap of Austria, 902,240 samples, counted in 4 m of road by 0.3 m across it.
+
+[![one lap on the circuit, lap 22 of Austria](docs/figures/austria_2026_lap22_on_the_circuit.png)]
+(docs/figures/austria_2026_lap22_on_the_circuit.png)
+
+One lap, one line per car, with the three places where Verstappen and Hamilton changed order.
+
+[![where every car was across the road, lap 22](docs/figures/austria_2026_lap22_across_the_road.png)]
+(docs/figures/austria_2026_lap22_across_the_road.png)
+
+The same lap with the road's two white lines behind it, so the sideways numbers can be read off an axis.
+`python3 scripts/lap_across_the_road.py --shape heat --line <sessions centreline.json>` and the same with
+`--shape circuit` or `--shape strip` draws all three from the tables.
 
 ## The tables
 
