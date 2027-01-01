@@ -10,7 +10,27 @@ replayed, for example as a film in Assetto Corsa.
 
 ## Films
 
-Two films drawn straight from the tables in `dataset/`, no game and no renderer between the numbers and the picture: every
+Two clips, drawn in Assetto Corsa from the tables in `dataset/`. The game moves nothing: each picture is one row of the replay,
+and a car whose place is not known at that moment is drawn see-through rather than guessed.
+
+Verstappen dives past Hamilton at turn three, Hamilton comes back, Verstappen passes for good — Austria 2026, 42 s:
+
+https://github.com/user-attachments/assets/168e2362-979f-4763-a6ca-6a4a7e17ee3c
+
+The same fight as F1 cut it: their highlights of this race, from 2:49 (lap 22):
+
+[![Race Highlights | 2026 Austrian Grand Prix](https://img.youtube.com/vi/usP9O0zFVaA/maxresdefault.jpg)](https://youtu.be/usP9O0zFVaA?t=169)
+
+The first lap of the same race, shot on the cameras of the official broadcast — 15 shots, our cuts landing on the same picture as
+the feed's, with each camera's place, direction and zoom solved from the broadcast's own pictures — 90 s:
+
+https://github.com/user-attachments/assets/0b47f969-0ab9-4b55-9295-3d1b98dd53f7
+
+The same lap as F1 cut it: every opening lap of the 2026 season, Austria at 22:26:
+
+[![Every Opening Lap Of The 2026 F1 Season](https://img.youtube.com/vi/ibQvoJZsPYo/maxresdefault.jpg)](https://youtu.be/ibQvoJZsPYo?t=1346)
+
+Two more films, drawn straight from the tables in `dataset/`, no game and no renderer between the numbers and the picture: every
 dot is a row, and each film labels what is measured, what is inferred and what is arranged.
 
 **Every lap of the race, started at the same moment.** 1,140 dots, one per lap of Austria 2026, leave the line together on
@@ -31,26 +51,6 @@ https://github.com/user-attachments/assets/80076d0a-6d7b-4227-9f28-a52655572c75
 
 [![the gap in the middle is not drawn](docs/figures/austria_2026_every_pass_the_gap.png)]
 (docs/figures/austria_2026_every_pass_the_gap.png)
-
-Two more clips, drawn in Assetto Corsa from the tables in `dataset/`. The game moves nothing: each picture is one row of the replay,
-and a car whose place is not known at that moment is drawn see-through rather than guessed.
-
-Verstappen dives past Hamilton at turn three, Hamilton comes back, Verstappen passes for good — Austria 2026, 42 s:
-
-https://github.com/user-attachments/assets/168e2362-979f-4763-a6ca-6a4a7e17ee3c
-
-The same fight as F1 cut it: their highlights of this race, from 2:49 (lap 22):
-
-[![Race Highlights | 2026 Austrian Grand Prix](https://img.youtube.com/vi/usP9O0zFVaA/maxresdefault.jpg)](https://youtu.be/usP9O0zFVaA?t=169)
-
-The first lap of the same race, shot on the cameras of the official broadcast — 15 shots, our cuts landing on the same picture as
-the feed's, with each camera's place, direction and zoom solved from the broadcast's own pictures — 90 s:
-
-https://github.com/user-attachments/assets/0b47f969-0ab9-4b55-9295-3d1b98dd53f7
-
-The same lap as F1 cut it: every opening lap of the 2026 season, Austria at 22:26:
-
-[![Every Opening Lap Of The 2026 F1 Season](https://img.youtube.com/vi/ibQvoJZsPYo/maxresdefault.jpg)](https://youtu.be/ibQvoJZsPYo?t=1346)
 
 All four clips are under 10 MB each so that GitHub can serve them as players; the two from the game are 720p at 30 pictures a
 second. The rest of the films are not in this repository: the ones from the game, with the tables and the commit each was made
