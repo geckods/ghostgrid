@@ -6,10 +6,10 @@ Austria 2026, session 11315. Extends `ONBOARD.md` (method) and `LATERAL_MULTI.md
 
 ## STATE (read this first when resuming)
 
-Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** ("The camera that looks back" below). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); pass 19 added one film ("Lap 1 through the trackside cameras"). **Pass 20 corrected Austria's tables (a frozen speed reading; "Turn 6 of lap 1") and filmed lap 1 on the broadcast's own cameras ("Lap 1 on the broadcast's cameras")**; Monaco and Azerbaijan are still the tables of pass 17.
+Written Dec 31. Last work on the data: **pass 17, the camera that looks back as a source of its own** ("The camera that looks back" below). Pass 18 prepared the repository for publication and filmed the demo set ("Release preparation" below); pass 19 added one film ("Lap 1 through the trackside cameras"). **Pass 20 corrected Austria's tables (a frozen speed reading; "Turn 6 of lap 1") and filmed lap 1 on the broadcast's own cameras ("Lap 1 on the broadcast's cameras")**. **Pass 21 made Monaco's and Azerbaijan's tables again with the same correction** ("Repeated speed readings in Monaco and Azerbaijan") and filmed the Austrian moments 06 to 10 and the private lap films of Austria again.
 
-- **Result:** measured share Azerbaijan 41.9 -> 45.3 %, Monaco 60.9 -> 63.9 %, Austria 90.0 -> 91.2 %; J 0.4592 -> 0.4831, 0.6818 -> 0.7100, 0.6899 -> 0.7010 (0.7020 after pass 20); accuracy unchanged.
-- **Open from pass 20:** Monaco and Azerbaijan have the same frozen speed readings (611 stretches, 308 s; 688 stretches, 420 s) and were not made again with the correction; the fifteen moments were filmed before it (in the Austrian ones cars moved by 5.6 m at most, mostly for 1 to 4 s).
+- **Result:** measured share Azerbaijan 41.9 -> 45.3 %, Monaco 60.9 -> 63.9 %, Austria 90.0 -> 91.2 %; J 0.4592 -> 0.4831 (0.4844 after pass 21), 0.6818 -> 0.7100 (the same after pass 21), 0.6899 -> 0.7010 (0.7020 after pass 20); accuracy unchanged.
+- **Open from pass 21:** the films of Monaco and Azerbaijan (lap 1, moments 01 to 05 and 11 to 15, both sets) and the reel are still from the tables before the correction; most visible in lap 1 of Azerbaijan (at samples with a place BEA up to 44 m and OCO up to 17 m). ANT in lap 1 of Monaco, 15 to 38 s, and COL in Azerbaijan, 1692 to 1704 s, probably got worse. A flat-out speed that is repeated and then *rises* still counts as a reading (see there).
 - **Open from pass 17:** cars in each other in Monaco, 8.0 -> 38.7 s, mostly followers a metre too close in slow corners. The backward picture shows the follower: its distance would settle this.
 - **Open, seen while checking film 07 (older than this pass):** at 757 to 760 s in Austria HAM is 5 to 8 m too far back beside VER, about 0.08 s; the real picture has HAM ahead on the left at 757 s, the game picture shows HAM almost a second later. Both are forward cameras; cause not looked for yet.
 - **A bug that cost two hours, do not repeat:** `zip(pictures, range(n))` takes one picture more than it gives; everything after the first block of a stretch was one step late.
@@ -17,7 +17,7 @@ Written Dec 31. Last work on the data: **pass 17, the camera that looks back as 
 - **To look at:** two sets, filmed in pass 18 from the tables of pass 17; lap 1 of Austria (public) again in pass 20 from the corrected ones. [FILMS.md](FILMS.md) names the tables' commit and the code's commit for every film.
   - *Comparison, private:* `<films>/`: fifteen moments and two whole laps beside the real video, lap 1 of Austria and Monaco. They hold broadcast pictures. Files ending in `_before` or `_threejs` are older.
   - *Public:* `<films>/public/`: the same fifteen moments from high behind the car with the driver's view inset, lap 1 of all three races, lap 1 of Austria once more from the trackside cameras (pass 19) and on the broadcast's cameras (pass 20), a short reel. No broadcast picture; Monaco and Baku on the drawn road.
-- **Banked:** `dataset/monaco_2026_race_pointmap/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_race_pointmap/` (J 0.7020, placed 95.6 %), `dataset/azerbaijan_2026_race_pointmap/` (J 0.4831, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race_lines/` is the older paint method alone.
+- **Banked:** `dataset/monaco_2026_race_pointmap/` (J 0.7100, placed 89.4 %), `dataset/austria_2026_race_pointmap/` (J 0.7020, placed 95.6 %), `dataset/azerbaijan_2026_race_pointmap/` (J 0.4844, placed 69.4 %), whole race, 22 cars each. `dataset/austria_2026_race_lines/` is the older paint method alone.
 - **New in the tables:** places with camera `own_motion`, basis `inferred`: a car followed through its own pictures from one known place to the next (`ghostgrid/street_spin.py`; list per race: `spins` in `sessions/<race>.json`).
 - **Not processed:** the three qualifying sessions and Sao Paulo's race (videos complete, no map made; each circuit needs roughly a night of the graphics card).
 - **If work goes on, in this order:** (0) what is found when watching the films; (1) the same following for STR and LEC in Monaco (02, 03) and BOT in Baku (15): only the entries in the session files are missing; (2) the distance of the car behind, read in the backward picture; (3) Azerbaijan's three fast stretches and the 30 joints with a denser map from ten laps; (4) the kink in Monaco's map at 1229 to 1252 m; (5) the short freezes of the recordings; (6) Sao Paulo and the qualifying sessions.
@@ -58,6 +58,27 @@ Public film `<films>/public/lap1_austria_broadcast.mp4`, 90 s, 50 pictures a sec
 - The game's circuit is older: kerbs, painted run-off, bridges and boards differ, and so do trees and light.
 - The game draws no bent lines; the lenses bend them by 1 to 6 % (the cable camera about 11 %). The zoom is the best compromise, up to about 30 px off at the edge.
 - Cars are a 2015 model in team colours. No blur, no crowd noise, no tower, no names. A small box shows the lap and our clock where the feed shows its lap.
+
+## Repeated speed readings in Monaco and Azerbaijan (pass 21, Dec 31)
+
+The defect of Austria's turn 6 (below), same rule (`frozen` in `ghostgrid/street_steady.py`, unchanged), clocks as banked before.
+
+**Is the rule right there?** Where pictures cover a stretch that is left out, the repeated speed is off by 2.5 m/s (median) in Monaco and 7.1 in Azerbaijan; a straight line between the readings before and after is off by 1.4 and 3.9. 655 stretches of 532 s in Monaco, 762 of 669 s in Azerbaijan. (Counted from the first of the repeated readings to the next new one; the 308 and 420 s given in pass 20 were counted otherwise.)
+
+| | Monaco before | now | Azerbaijan before | now |
+|---|---|---|---|---|
+| J | 0.7100 | 0.7100 | 0.4831 | 0.4844 |
+| placed | 89.4 % | 89.4 % | 69.4 % | 69.4 % |
+| checks within half a metre | 79.4 % | 79.4 % | 69.6 % | 69.8 % |
+| cars in each other | 38.7 s | 39.9 s | 24.6 s | 16.3 s |
+| car-time moved by more than 0.5 / 1 / 2 / 5 m | | 863 / 293 / 64 / 4 s | | 5263 / 2743 / 1153 / 244 s |
+| own pictures where a car moved more than 2 m | 3.24 m away | 1.72 m (273, 71 % nearer) | 4.36 m away | 3.60 m (2610, 60 % nearer) |
+
+- **Azerbaijan gains, Monaco hardly changes.** Most of Azerbaijan's large errors sat on the straight from 3000 to 3600 m, where pictures are rare and the speed has to carry the car. LEC (4580 to 4596 s) and BEA (4691 to 4707 s, and lap 1, 78 to 95 s) were 24 to 56 m away from their own pictures at the next corner, now mostly under 3 m. In between both versions have a leap (samples marked `gap`), the new one at about 330 km/h for 2 s where the channel says 220 to 270.
+- **Probably worse: ANT, Monaco, lap 1, 15 to 38 s.** Moved back by up to 14.5 m. ANT's backward camera contradicts itself (17 to 18 s: 23 m behind the old path, from 20 s on: 2 m); the new path follows the first. At 20 to 27 s it is now 3 to 12 m too far back. Only 2 of these 23 s have a place at all (17.2 to 19.1 s), the rest is `gap`; ANT still leads HAM, by 36 m instead of 49 m at 18 s.
+- **Mixed: COL, Azerbaijan, 1692 to 1704 s:** 13 m off its own pictures at 1700 s (was 1), 30 m at 1703 s (was 46).
+- **Tried, not taken: a flat-out speed that is repeated and then rises.** The rule keeps every repeated speed above 69 m/s at full throttle, since a car at the end of a straight does keep its speed until it brakes. That holds where the speed then falls, in Austria and Azerbaijan; where it rises, the line is nearer in 70 to 74 % (83 stretches with pictures). Leaving those out too moves 2 s in Monaco, 368 s in Azerbaijan (J 0.4837) and 53 s in Austria by more than half a metre: no gain in the score, and Austria's tables and films would have to be made again.
+- **A trap:** the work folder `multi/monaco/street` held tables of an abandoned trial, not the banked ones. Compare with `dataset/`, not with the work folder.
 
 ## Turn 6 of lap 1: LEC did not pass (pass 20)
 
